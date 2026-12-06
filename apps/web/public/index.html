@@ -1,0 +1,2236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FactLot OS — Institutional Commercial Real Estate Platform · Greater Houston</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" id="os-monogram">FL</div>
+        <div>
+          <div class="brand-name" id="os-firm-label">FactLot OS &middot; Bayou Commercial Partners</div>
+          <div class="brand-sub">Greater Houston Institutional Backbone &middot; RLS Isolated</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="nav-tabs">
+        <button class="nav-tab active" data-view="broker">Broker Deal OS</button>
+        <button class="nav-tab" data-view="admin">Admin</button>
+        <button class="nav-tab" data-view="owner">Owner OS</button>
+        <button class="nav-tab" data-view="stakeholders">Stakeholders</button>
+        <button class="nav-tab" data-view="growth">Growth &amp; API</button>
+        <button class="nav-tab" data-view="houston">Houston</button>
+        <button class="nav-tab" data-view="ai">AI Analyst</button>
+        <button class="nav-tab" data-view="exchange">Custody</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span class="live-pill" id="workspace-mode-pill"><span class="live-dot"></span>Postgres Live</span>
+        <select id="org-switcher-select" style="display:none;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:0.35rem 0.6rem;font-size:0.78rem"></select>
+        <button class="btn btn-secondary" id="btn-open-auth">Sign In / Create Firm</button>
+        <a class="btn btn-gold" id="top-public-site-btn" href="/broker-site.html">Live Broker Homepage &#8599;</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- =========================================================
+         VIEW 1: BROKER DEAL OS, CRM, COMMISSIONS & CUSTOM DOMAINS
+         ========================================================= -->
+    <section class="view active" id="view-broker">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Brokerage Back-End Operating System &middot; Multi-Tenant PostgreSQL 17 RLS</div>
+          <h1 class="page-title" id="broker-hero-title">Bayou Commercial Partners — Deal &amp; Domain OS</h1>
+          <p class="page-sub">
+            Your custom-domain public brokerage website, institutional deal pipeline, integer-cent commission cap engine, and Draft-First AI approvals — unified on the live Greater Houston FactLot backbone.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+          <button class="btn btn-secondary" id="btn-open-new-deal">+ New Deal</button>
+          <button class="btn btn-emerald" id="btn-quick-add-listing">+ Publish Website Property</button>
+          <button class="btn btn-secondary" id="btn-jump-admin">Agents &amp; Admin &rarr;</button>
+          <a class="btn btn-gold" id="hero-public-site-btn" href="/broker-site.html">Open Visitor Homepage &#8599;</a>
+        </div>
+      </div>
+
+      <!-- Broker KPI Strip -->
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Active Deal Pipeline</div>
+          <div class="kpi-val gold num" id="bk-kpi-vol">$68.4M</div>
+          <div class="kpi-sub" id="bk-kpi-count">6 institutional Houston mandates</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Projected Firm GCI</div>
+          <div class="kpi-val emerald num" id="bk-kpi-fee">$1.94M</div>
+          <div class="kpi-sub">Integer-cent ledger &middot; 0058 cap-aware</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">AI Drafts Awaiting Review</div>
+          <div class="kpi-val num" id="bk-kpi-drafts">3</div>
+          <div class="kpi-sub">1-click human approval &middot; untruncated flags</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Custom Domain Status</div>
+          <div class="kpi-val" style="font-size:1.35rem;padding-top:0.2rem" id="bk-kpi-domain">bayoucommercial.com</div>
+          <div class="kpi-sub">Cloudflare SaaS TLS &middot; W-4 isolated</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Houston Parcel Backbone</div>
+          <div class="kpi-val num" id="kpi-hou-parcels">123,690</div>
+          <div class="kpi-sub">$411.3B value &middot; 5-yr HCAD history</div>
+        </div>
+      </section>
+
+      <!-- Live Cross-Stakeholder Flow Banner: Incoming Owner Mandates & Investor LOIs -->
+      <div class="card" id="broker-incoming-flow-card" style="display:none;border-color:rgba(201,168,106,0.45)">
+        <div class="card-head">
+          <div>
+            <h2>Incoming Cross-Stakeholder Flow &middot; Owner Mandates &amp; Investor LOIs</h2>
+            <div class="muted">Real-time PostgreSQL 17 RLS handoffs published from Owner Asset OS and Institutional Investors — accept in 1 click to mint a persisted Deal OS pipeline card.</div>
+          </div>
+          <span class="tag gold" id="broker-incoming-count">0 pending</span>
+        </div>
+        <div id="broker-incoming-list" style="display:grid;gap:0.55rem"></div>
+      </div>
+
+      <!-- Broker <-> Tenant Space Requirements (Hand-off #9) & Confidential Sale Memo (OM) NDA Control -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Incoming Tenant Space Requirements (Hand-off #9)</h2>
+              <div class="muted">Requirements submitted by Commercial Tenants — send FactLot-backed space proposals back or convert into a Tenant Rep deal.</div>
+            </div>
+            <span class="tag green">Tenant &harr; Broker</span>
+          </div>
+          <div id="broker-tenant-reqs-list" style="display:grid;gap:0.55rem">
+            <div class="muted">Loading tenant space requirements...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Confidential Sale Memorandum (OM) NDA Releases</h2>
+              <div class="muted">No public OM link — named recipients must accept NDA terms, and offerings above <strong>$10,000,000</strong> wait for Managing Broker sign-off.</div>
+            </div>
+            <span class="tag gold">&gt;$10M Broker Gate</span>
+          </div>
+          <form id="broker-om-release-form" class="form-stack" style="margin-top:0;margin-bottom:0.85rem">
+            <div class="form-row-2">
+              <div class="field"><label>Offering Name</label><input name="listing_name" value="Portway Logistics Center — Bldg A" required /></div>
+              <div class="field"><label>Asking Price ($)</label><input name="asking_price_dollars" type="number" value="19200000" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Named Recipient</label><input name="recipient_name" placeholder="e.g., Claire Sterling" required /></div>
+              <div class="field"><label>Buyer Firm</label><input name="recipient_firm" placeholder="e.g., Gulf Industrial REIT" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Recipient Email</label><input name="recipient_email" type="email" placeholder="c.sterling@gulfreit.example" required /></div>
+              <div class="field" style="display:flex;align-items:flex-end">
+                <label class="check-row" style="margin:0"><input type="checkbox" name="nda_accepted" checked /><span>Recipient accepted NDA / Confidentiality Terms</span></label>
+              </div>
+            </div>
+            <div id="broker-om-err" style="display:none;color:#fb7185;font-size:0.78rem"></div>
+            <button type="submit" class="btn btn-gold btn-sm">Issue Tracked Confidential OM Release</button>
+          </form>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Offering</th><th>Named Recipient</th><th class="num">Price</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="broker-om-releases-rows"><tr><td colspan="5" class="muted">Loading confidential OM releases...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Deal Pipeline Kanban -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Institutional Deal Pipeline</h2>
+            <div class="muted">Every deal links to a verified FactLot Record ID (<code>par_*</code>), TREC intermediary control, and integer-cent fee waterfall. Click <strong>Advance &rarr;</strong> to move a mandate through closing.</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+            <span class="tag green">FORCE ROW LEVEL SECURITY</span>
+            <span class="tag gold">TREC Compliant</span>
+          </div>
+        </div>
+        <div class="kanban" id="broker-kanban"></div>
+      </div>
+
+      <!-- Bottom Split: Custom-Domain Studio + Commission Waterfall | AI Draft Queue -->
+      <div class="grid-2-eq">
+        <div>
+          <!-- Live Custom-Domain Website Studio -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Custom-Domain Brokerage Website Studio</h2>
+                <div class="muted">Rebrand live during a broker pitch — updates the visitor homepage and custom domain instantly.</div>
+              </div>
+              <span class="tag green">platform_site_ro</span>
+            </div>
+
+            <div class="site-preview-card" id="studio-preview-card">
+              <div class="site-preview-bg"></div>
+              <div class="site-preview-scrim"></div>
+              <div class="browser-bar">
+                <div class="browser-dots"><span></span><span></span><span></span></div>
+                <span id="preview-url">https://bayoucommercial.com</span>
+                <span class="tag green" style="font-size:0.62rem;padding:0.1rem 0.45rem">SSL Live</span>
+              </div>
+              <div class="site-preview-body">
+                <div style="font-size:0.66rem;letter-spacing:0.2em;text-transform:uppercase;color:#e5c67e;margin-bottom:0.25rem">Greater Houston Institutional CRE</div>
+                <div id="preview-firm-title" style="font-family:var(--serif);font-size:1.7rem;font-weight:600;color:#fff;line-height:1.1">Bayou Commercial Partners</div>
+                <div style="font-size:0.78rem;color:rgba(255,255,255,0.75);margin-top:0.25rem">4 Curated Houston Offerings &middot; Live HCAD 5-Yr Provenance &middot; TREC IABS/CPN</div>
+              </div>
+            </div>
+
+            <div class="toolbar">
+              <div class="field" style="flex:1;min-width:170px">
+                <label>Brokerage Firm Name</label>
+                <input id="dom-firm" value="Bayou Commercial Partners" />
+              </div>
+              <div class="field" style="flex:1;min-width:155px">
+                <label>Custom Domain</label>
+                <input id="dom-host" value="bayoucommercial.com" />
+              </div>
+              <div class="field" style="min-width:160px">
+                <label>Editorial Theme</label>
+                <select id="dom-theme">
+                  <option value="portfolio">Portfolio (Ivory &amp; Brass)</option>
+                  <option value="principal">Principal (Navy &amp; Gold)</option>
+                  <option value="gallery">Gallery (Pure White)</option>
+                  <option value="index">Index (Midnight Dark)</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap">
+              <a class="btn btn-gold" id="btn-launch-broker-site" href="/broker-site.html" target="_blank">Launch Full Visitor Homepage &#8599;</a>
+              <a class="btn btn-secondary" href="/site/?org=bayou-commercial" target="_blank">Inspect SSR API Route &#8599;</a>
+            </div>
+          </div>
+
+          <!-- Visual Commission Waterfall (0058 Live API) -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Commission Split &amp; Annual Cap Engine (0058)</h2>
+                <div class="muted">Live integer-cent split arithmetic via <code>POST /api/v1/broker/commissions/calculate</code> — handles mid-deal cap crossings accurately.</div>
+              </div>
+              <span class="tag gold" id="comm-cap-badge">Calculating...</span>
+            </div>
+
+            <div class="toolbar">
+              <div class="field" style="width:128px">
+                <label>Firm Fee ($)</label>
+                <input id="comm-fee" type="number" value="100000" step="5000" />
+              </div>
+              <div class="field" style="width:92px">
+                <label>Agent %</label>
+                <input id="comm-pct" type="number" value="70" min="1" max="100" />
+              </div>
+              <div class="field" style="width:118px">
+                <label>Annual Cap ($)</label>
+                <input id="comm-cap" type="number" value="25000" step="1000" />
+              </div>
+              <div class="field" style="width:128px">
+                <label>House YTD ($)</label>
+                <input id="comm-ytd" type="number" value="20000" step="1000" />
+              </div>
+              <button class="btn btn-gold" id="btn-comm-calc">Recalculate</button>
+            </div>
+
+            <div class="comm-metrics" id="comm-visual">
+              <div class="mini-stat">
+                <div class="mini-stat-lbl">Agent Net Payout</div>
+                <div class="mini-stat-val" style="color:#34d399" id="cm-agent">$90,833.33</div>
+                <div class="mini-stat-sub" id="cm-agent-pct">90.8% effective split</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-lbl">Brokerage House Share</div>
+                <div class="mini-stat-val" style="color:var(--gold-bright)" id="cm-house">$9,166.67</div>
+                <div class="mini-stat-sub" id="cm-house-pct">9.2% after cap crossing</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-lbl">Remaining Annual Cap</div>
+                <div class="mini-stat-val" id="cm-rem">$0.00</div>
+                <div class="mini-stat-sub" id="cm-post-note">Post-cap split: 95 / 5</div>
+              </div>
+            </div>
+
+            <div class="split-bar-wrap">
+              <div class="split-bar">
+                <div class="split-bar-agent" id="cm-bar-agent" style="width:90.8%"></div>
+                <div class="split-bar-house" id="cm-bar-house" style="width:9.2%"></div>
+              </div>
+              <div class="split-legend">
+                <span id="cm-leg-agent">Agent Share: 90.8%</span>
+                <span id="cm-leg-house">House Share: 9.2%</span>
+              </div>
+            </div>
+
+            <details class="proof-json">
+              <summary>View Integer-Cent API Proof Payload</summary>
+              <pre id="comm-raw-json">Loading...</pre>
+            </details>
+          </div>
+        </div>
+
+        <!-- Right Column: Draft-First AI Queue + Immutable Audit Ledger -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>AI Agent Draft Approval Queue</h2>
+                <div class="muted">AI researches Houston records, extracts leases, and prepares CRM writes. Humans inspect untruncated <code>computeDraftFlags()</code> compliance checks and 1-click approve.</div>
+              </div>
+              <span class="tag warn">Draft-First Autonomy</span>
+            </div>
+
+            <div class="draft-list" id="draft-list"></div>
+
+            <div class="notice">
+              PostgreSQL <code>FORCE ROW LEVEL SECURITY</code> guarantees Org A can never view, approve, or leak Org B's CRM pipeline, client emails, or commission plans.
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Immutable Activity Ledger</h2>
+                <div class="muted">Append-only brokerage audit trail (`app.activity_log`) recording every approved AI draft and stage transition.</div>
+              </div>
+              <span class="tag mono">RFC 8785 Ready</span>
+            </div>
+            <div style="max-height:220px;overflow-y:auto">
+              <table>
+                <thead><tr><th>Time</th><th>Action</th><th>Actor</th></tr></thead>
+                <tbody id="activity-ledger-rows">
+                  <tr>
+                    <td class="muted num">Just now</td>
+                    <td>Published <strong>Portway Logistics Center</strong> to <code>bayoucommercial.com</code></td>
+                    <td><span class="tag green">Verified</span></td>
+                  </tr>
+                  <tr>
+                    <td class="muted num">12m ago</td>
+                    <td>Synced 5-yr HCAD roll for <code>par_GKAQ9YCGEMN95</code></td>
+                    <td><span class="tag gold">FactLot AI</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 1B: BROKERAGE ADMIN — WEBSITE LISTINGS CMS & AGENTS
+         ========================================================= -->
+    <section class="view" id="view-admin">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Brokerage Administration &middot; Live Website CMS &amp; Licensed Roster</div>
+          <h1 class="page-title" id="admin-hero-title">Bayou Commercial Partners — Admin &amp; Website CMS</h1>
+          <p class="page-sub">
+            Add and publish commercial properties live to your custom-domain website, manage licensed real estate agents &amp; commission splits, configure TREC notices, and monitor inbound website leads.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+          <button class="btn btn-gold" id="btn-open-listing-modal">+ Add Property Listing</button>
+          <button class="btn btn-emerald" id="btn-open-agent-modal">+ Add Real Estate Agent</button>
+          <a class="btn btn-secondary" id="admin-public-site-btn" href="/broker-site.html" target="_blank">View Live Website &#8599;</a>
+        </div>
+      </div>
+
+      <!-- 4 Live Admin KPI Cards -->
+      <section class="kpis-4">
+        <div class="kpi">
+          <div class="kpi-label">Live Website Properties</div>
+          <div class="kpi-val emerald num" id="adm-kpi-live">—</div>
+          <div class="kpi-sub" id="adm-kpi-drafts">Published vs. Draft inventory</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Licensed Agents &amp; Team</div>
+          <div class="kpi-val gold num" id="adm-kpi-agents">—</div>
+          <div class="kpi-sub" id="adm-kpi-pub-agents">Shown on public website</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Inbound Website Leads</div>
+          <div class="kpi-val num" id="adm-kpi-leads">—</div>
+          <div class="kpi-sub">W-4 isolated lead capture</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">TREC &amp; Domain Status</div>
+          <div class="kpi-val" style="font-size:1.35rem;padding-top:0.2rem" id="adm-kpi-trec">TX #9001234</div>
+          <div class="kpi-sub" id="adm-kpi-dom">bayoucommercial.com &middot; SSL Active</div>
+        </div>
+      </section>
+
+      <!-- Section 0: Live Visitor & AI-Agent Traffic Analytics -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Live Website Visitor &amp; AI-Agent Analytics</h2>
+            <div class="muted">Real-time privacy-safe tracking of human prospects landing on your brokerage site, top viewed properties, referrers, lead conversions, and autonomous AI agents (<code>GPTBot</code>, <code>ClaudeBot</code>, <code>PerplexityBot</code>, <code>llms.txt</code>).</div>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-secondary btn-sm" data-an-days="7">7D</button>
+            <button class="btn btn-gold btn-sm" data-an-days="30">30D</button>
+            <button class="btn btn-secondary btn-sm" data-an-days="90">90D</button>
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-analytics">Refresh &#8635;</button>
+          </div>
+        </div>
+
+        <div class="kpis-6" style="margin-bottom:1rem">
+          <div class="kpi">
+            <div class="kpi-label">Total Site &amp; Listing Views</div>
+            <div class="kpi-val gold num" id="an-views">—</div>
+            <div class="kpi-sub">Pageviews + dossier opens</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Unique Prospects</div>
+            <div class="kpi-val num" id="an-unique">—</div>
+            <div class="kpi-sub">Privacy-safe daily SHA-256</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">AI Agent Lookups</div>
+            <div class="kpi-val emerald num" id="an-ai-hits">—</div>
+            <div class="kpi-sub">ChatGPT · Claude · Perplexity</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">AI Concierge Chats</div>
+            <div class="kpi-val num" id="an-concierge">—</div>
+            <div class="kpi-sub">24/7 Gemini 3 Flash Q&amp;A</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">OM PDF Downloads</div>
+            <div class="kpi-val num" id="an-om">—</div>
+            <div class="kpi-sub">Investor offering memos</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Lead Conversion</div>
+            <div class="kpi-val emerald num" id="an-conv">—</div>
+            <div class="kpi-sub" id="an-conv-sub">Inquiries / site views</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;flex-wrap:wrap;gap:0.5rem">
+            <span style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim)">14-Day Visitor &amp; AI-Agent Activity</span>
+            <div style="display:flex;gap:0.85rem;font-size:0.72rem;color:var(--text-soft)">
+              <span><span style="display:inline-block;width:9px;height:9px;background:var(--gold-bright);border-radius:2px;margin-right:4px"></span>Human Prospects</span>
+              <span><span style="display:inline-block;width:9px;height:9px;background:#34d399;border-radius:2px;margin-right:4px"></span>AI Agents</span>
+              <span><span style="display:inline-block;width:9px;height:9px;background:#60a5fa;border-radius:2px;margin-right:4px"></span>Search Bots</span>
+            </div>
+          </div>
+          <div id="an-daily-chart" style="display:flex;gap:0.35rem;align-items:flex-end;padding:0.65rem;border:1px solid var(--border);border-radius:10px;background:var(--bg)"></div>
+        </div>
+
+        <div class="grid-3" style="gap:1rem">
+          <div>
+            <h3 style="margin:0 0 0.5rem;font-size:0.9rem">Top Viewed Commercial Properties</h3>
+            <div style="overflow-x:auto;border:1px solid var(--border);border-radius:8px">
+              <table>
+                <thead><tr><th>Property</th><th class="num">Views</th><th class="num">OMs</th><th class="num">Leads</th></tr></thead>
+                <tbody id="an-top-listings"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 0.5rem;font-size:0.9rem">Traffic Sources &amp; Referrers</h3>
+            <div id="an-sources-list" style="display:grid;gap:0.4rem"></div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 0.5rem;font-size:0.9rem">AI Agents, Crawlers &amp; Live Stream</h3>
+            <div id="an-ai-crawlers" style="display:grid;gap:0.4rem"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 1: Website Property Listings CMS -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Website Property Listings Manager</h2>
+            <div class="muted">Every property marked <strong>Live on Website</strong> appears immediately on your custom-domain visitor homepage (<code>/broker-site.html</code>) with live Harris County HCAD provenance. Copy is checked automatically by FactLot Texas brokerage compliance guardrails.</div>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button class="btn btn-gold btn-sm" id="btn-open-listing-modal-2">+ Add Property</button>
+            <a class="btn btn-secondary btn-sm" href="/broker-site.html#offerings" target="_blank">Preview Offerings Live &#8599;</a>
+          </div>
+        </div>
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+          <table>
+            <thead>
+              <tr>
+                <th>Property &amp; Record ID</th>
+                <th>Offering Terms</th>
+                <th>Area &amp; Specs</th>
+                <th>Listing Agent</th>
+                <th>Website Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-listings-rows">
+              <tr><td colspan="6" class="muted">Loading brokerage website listings...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 2: Brokerage Team & Licensed Agents Directory -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Real Estate Agents &amp; Advisory Team</h2>
+            <div class="muted">Add licensed Texas brokers and sales agents, configure default 0058 commission splits &amp; annual caps, and choose which advisors appear publicly on your brokerage homepage.</div>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button class="btn btn-secondary btn-sm" id="btn-generate-invite">&#128279; Invite Agent Link</button>
+            <button class="btn btn-emerald btn-sm" id="btn-open-agent-modal-2">+ Add Agent</button>
+          </div>
+        </div>
+        <div id="admin-invite-output" class="notice" style="display:none;margin-bottom:0.85rem"></div>
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+          <table>
+            <thead>
+              <tr>
+                <th>Agent &amp; Title</th>
+                <th>Specialty &amp; TREC License</th>
+                <th>Commission Plan (0058)</th>
+                <th>Public Website</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-agents-rows">
+              <tr><td colspan="5" class="muted">Loading licensed brokerage roster...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 2B: SEO & AI-Agent-Native Command Center -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Brokerage SEO &amp; AI-Agent-Native Command Center</h2>
+            <div class="muted">Optimize your brokerage to rank #1 in Google local commercial search AND be natively cited by ChatGPT, Claude, Gemini, and Perplexity via <code>llms.txt</code>, <code>facts.json</code>, Google A2A <code>agent.json</code>, and live Schema.org JSON-LD.</div>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <span class="tag gold">SEO: <strong id="seo-score-val">—</strong></span>
+            <span class="tag green">AI-Native: <strong id="ai-score-val">—</strong></span>
+          </div>
+        </div>
+
+        <div class="grid-2-eq" style="gap:1.15rem">
+          <div>
+            <form class="form-stack" id="admin-seo-form" style="margin-top:0">
+              <div class="field">
+                <label>Homepage SEO Title Tag (Google Search &amp; Browser Title)</label>
+                <input id="seo-firm-title" placeholder="Bayou Commercial Partners — Houston Industrial, Office &amp; Retail CRE" />
+              </div>
+              <div class="field">
+                <label>Homepage Meta Description (120–160 characters ideal)</label>
+                <textarea id="seo-firm-desc" rows="2" placeholder="Institutional Greater Houston commercial real estate brokerage..."></textarea>
+              </div>
+              <div class="field">
+                <label>Target Local CRE Keywords (comma-separated)</label>
+                <input id="seo-firm-keywords" placeholder="Houston commercial real estate, Harris County industrial warehouse, Port of Houston logistics" />
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="seo-concierge-enabled" checked />
+                <span>Enable 24/7 Vertex AI Gemini 3 Flash Deal Concierge widget on public website (strict Texas guardrails)</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="seo-ai-crawlers-allowed" checked />
+                <span>Welcome AI Discovery Agents (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended) in robots.txt &amp; llms.txt</span>
+              </label>
+              <div style="display:flex;justify-content:flex-end">
+                <button type="submit" class="btn btn-gold">Save SEO &amp; AI-Native Settings</button>
+              </div>
+            </form>
+
+            <div style="margin-top:0.9rem;padding:0.85rem;border:1px solid var(--border);border-radius:10px;background:var(--bg)">
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-bottom:0.35rem">Live Google Search (SERP) Preview</div>
+              <div id="serp-preview-url" style="font-size:0.74rem;color:#93c5fd">https://bayoucommercial.com</div>
+              <div id="serp-preview-title" style="font-size:1.02rem;font-weight:600;color:#60a5fa;margin:0.15rem 0">Bayou Commercial Partners — Houston Industrial, Office &amp; Retail CRE</div>
+              <div id="serp-preview-desc" style="font-size:0.8rem;color:var(--text-soft);line-height:1.45">Institutional Greater Houston commercial real estate brokerage backed by 5-year HCAD public-record provenance.</div>
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-bottom:0.45rem">Live Machine-Readable AI &amp; SEO Discovery Feeds</div>
+            <div id="seo-ai-endpoints" style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.85rem"></div>
+            <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-bottom:0.45rem">Real-Time SEO &amp; AI-Readiness Audit (10-Point Check)</div>
+            <div id="seo-ai-checklist" style="display:grid;gap:0.4rem;max-height:310px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Firm Settings & Inbound Website Leads -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Firm Profile, Custom Domain &amp; TREC Compliance</h2>
+              <div class="muted">Changes saved here persist to the backend and immediately update your live public brokerage website.</div>
+            </div>
+            <span class="tag green">W-4 Isolated</span>
+          </div>
+          <form class="form-stack" id="admin-firm-form" style="margin-top:0">
+            <div class="form-row-2">
+              <div class="field">
+                <label>Brokerage Firm Name</label>
+                <input name="name" id="adm-firm-name" required />
+              </div>
+              <div class="field">
+                <label>Custom Domain</label>
+                <input name="domain" id="adm-firm-domain" required />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Website Theme</label>
+                <select name="theme" id="adm-firm-theme">
+                  <option value="portfolio">Portfolio (Warm Ivory &amp; Brass)</option>
+                  <option value="principal">Principal (Navy &amp; Gold)</option>
+                  <option value="gallery">Gallery (Architectural White)</option>
+                  <option value="index">Index (Midnight Institutional)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>TX Broker License #</label>
+                <input name="trec_broker_license" id="adm-firm-lic" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Houston Office Address</label>
+                <input name="office_address" id="adm-firm-addr" />
+              </div>
+              <div class="field">
+                <label>Brokerage Phone</label>
+                <input name="phone" id="adm-firm-phone" />
+              </div>
+            </div>
+            <div class="field">
+              <label>TREC IABS Document URL</label>
+              <input name="trec_iabs_url" id="adm-firm-iabs" />
+            </div>
+            <label class="check-row">
+              <input type="checkbox" name="require_listing_agreement" id="adm-firm-req-agr" checked />
+              <span>Require signed Texas listing agreement (or audited broker override) before publishing listings</span>
+            </label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary" id="btn-verify-domain-dns">Verify Custom Domain DNS</button>
+              <button type="submit" class="btn btn-gold">Save Firm Settings to Live Website</button>
+            </div>
+            <div id="admin-dns-verify-box" style="display:none;padding:0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);margin-top:0.35rem"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Inbound Website Leads Inbox</h2>
+              <div class="muted">Real-time inquiries submitted by outside visitors on your public brokerage homepage.</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-admin">Refresh &#8635;</button>
+          </div>
+          <div id="admin-leads-list">
+            <div class="muted">Loading inbound website leads...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 2: HOUSTON INTELLIGENCE & INTERACTIVE MAP
+         ========================================================= -->
+    <section class="view" id="view-houston">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Greater Houston 9-County Commercial Appraisal Backbone</div>
+          <h1 class="page-title">Houston Public-Record Intelligence</h1>
+          <p class="page-sub">
+            Live search across 123,690 commercial properties (\$411.3B total value) with 5-year HCAD assessment history, taxing jurisdictions, Texas Comptroller commercial tenants, and instant same-county comp benchmarks.
+          </p>
+        </div>
+        <span class="tag green">Live GCP Cloud SQL &middot; cre-record-pg</span>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="field" style="min-width:225px">
+            <label>Houston MSA County</label>
+            <select id="hou-county">
+              <option value="201">Harris County (77,080 · AI+Human)</option>
+              <option value="339">Montgomery County (14,266 · AI+Human)</option>
+              <option value="039">Brazoria County (9,798 · AI+Human)</option>
+              <option value="157">Fort Bend County (9,078 · Human View)</option>
+              <option value="167">Galveston County (7,867 · AI+Human)</option>
+              <option value="291">Liberty County (2,497 · AI+Human)</option>
+              <option value="071">Chambers County (1,754 · AI+Human)</option>
+              <option value="473">Waller County (1,350 · AI+Human)</option>
+            </select>
+          </div>
+          <div class="field" style="min-width:165px">
+            <label>Asset Class</label>
+            <select id="hou-type">
+              <option value="">All Commercial Classes</option>
+              <option value="industrial">Industrial</option>
+              <option value="retail">Retail</option>
+              <option value="office">Office</option>
+              <option value="multifamily">Multifamily</option>
+              <option value="medical_office">Medical Office</option>
+              <option value="commercial">General Commercial</option>
+            </select>
+          </div>
+          <div class="field" style="flex:1;min-width:220px">
+            <label>Address, APN, City, or Owner</label>
+            <input id="hou-q" type="text" placeholder="e.g., Westheimer, Katy, Logistics, or APN..." />
+          </div>
+          <div class="field" style="width:140px">
+            <label>Min Value ($)</label>
+            <input id="hou-min-val" type="number" placeholder="1000000" />
+          </div>
+          <button class="btn btn-gold" id="btn-hou-search">Search Houston</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div id="houston-map"></div>
+            <p class="muted" style="margin-top:0.55rem">Public Census ZCTA boundaries across Greater Houston (<code>770xx–775xx</code>). Select any commercial parcel on the right to inspect its full 5-year valuation chart, taxing units, and comps.</p>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem">
+              <h3 style="margin:0">Verified Commercial Parcels</h3>
+              <span class="muted num" id="hou-count">Loading...</span>
+            </div>
+            <div style="max-height:430px;overflow-y:auto;border:1px solid var(--border);border-radius:10px">
+              <table>
+                <thead><tr><th>Record ID / Address</th><th>Class</th><th>Building SF</th><th>Assessed Value</th></tr></thead>
+                <tbody id="hou-rows"><tr><td colspan="4" class="muted">Querying live Harris County roll...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formatted Executive Parcel Dossier (ZERO raw JSON by default!) -->
+      <div class="card" id="dossier-card" style="display:none">
+        <div class="card-head">
+          <div>
+            <div class="page-kicker" id="dos-kicker">Verified Public-Record Dossier</div>
+            <h2 id="dos-title" style="font-family:var(--serif);font-size:1.65rem;font-weight:600">Parcel Dossier</h2>
+            <div class="muted" id="dos-meta-line"></div>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+            <button class="btn btn-gold" id="btn-dos-comps">Run Live Same-County Comps</button>
+            <button class="btn btn-emerald" id="btn-dos-tax-pdf">Export TX Protest PDF</button>
+            <button class="btn btn-secondary" id="btn-dos-claim">Claim in Owner OS</button>
+          </div>
+        </div>
+
+        <div class="grid-4" id="dos-kpis" style="margin-bottom:1.15rem"></div>
+
+        <div class="grid-2-eq">
+          <div>
+            <h3>5-Year Appraisal Trajectory</h3>
+            <div class="val-chart" id="dos-val-chart"></div>
+            <div style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:1.1rem">
+              <table>
+                <thead><tr><th>Year</th><th>Type</th><th>Land</th><th>Improvement</th><th>Total Value</th></tr></thead>
+                <tbody id="dos-val-rows"></tbody>
+              </table>
+            </div>
+            <h3>Taxing Jurisdictions &amp; Commercial Occupants</h3>
+            <div class="pill-cloud" id="dos-tax-pills" style="margin-bottom:0.85rem"></div>
+            <div class="pill-cloud" id="dos-tenant-pills"></div>
+          </div>
+
+          <div>
+            <h3>Live Comps &amp; Tax-Equity Benchmark</h3>
+            <div id="dos-comps-panel" class="ai-brief" style="min-height:280px">
+              Click <strong>Run Live Same-County Comps</strong> to benchmark this property's $/SF against verified peers in the same county and asset class.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 3: VERTEX AI ANALYST & DETERMINISTIC CALCULATORS
+         ========================================================= -->
+    <section class="view" id="view-ai">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Vertex AI Gemini 3 Flash + 55 Deterministic FactLot Tools</div>
+          <h1 class="page-title">Autonomous CRE Analyst Desk</h1>
+          <p class="page-sub">
+            Zero hallucinated math. Every market stat, debt-sizing constraint, CAM allocation, and statutory tax deadline is computed by versioned deterministic tools with full step-by-step audit trails.
+          </p>
+        </div>
+        <span class="tag green">Role-Aware Guardrails Active</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Ask FactLot Analyst (Gemini 3 Flash)</h2>
+              <div class="muted">Role-aware compliance automatically adjusts guardrails for Owner Desk, Managing Broker, or Client-Facing Agent copy.</div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="field" style="min-width:225px">
+              <label>Stakeholder Role &amp; Guardrail</label>
+              <select id="ai-role">
+                <option value="owner">Owner / Asset Manager (Owner Desk)</option>
+                <option value="broker">Managing Broker (Internal Desk)</option>
+                <option value="agent">Agent (Client-Facing — Strict Guard)</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1;min-width:250px">
+              <label>Houston CRE Question</label>
+              <input id="ai-question" type="text" value="Analyze Harris County industrial market stats and size a loan on $1.2M NOI at $18M value, 6.5% rate, 30-yr amort, 65% max LTV, 1.25x min DSCR." />
+            </div>
+            <button class="btn btn-gold" id="btn-ai-ask">Run Analysis</button>
+          </div>
+
+          <div class="pill-cloud" style="margin-bottom:0.9rem">
+            <button class="btn btn-secondary btn-sm ai-prompt-chip" data-q="Analyze Harris County industrial market stats and size a loan on $1.2M NOI at $18M value, 6.5% rate, 30-yr amort, 65% max LTV, 1.25x min DSCR.">Industrial Benchmark + Debt Size</button>
+            <button class="btn btn-secondary btn-sm ai-prompt-chip" data-q="Compare Harris County Class-A office, retail, and medical office median $/SF and total commercial building square footage.">Harris Sector Comparison</button>
+            <button class="btn btn-secondary btn-sm ai-prompt-chip" data-q="Compute the Texas 2026 property tax protest deadline if the appraisal notice was delivered on 2026-04-28.">TX Protest Deadline</button>
+          </div>
+
+          <div id="ai-answer" class="ai-brief">
+            Select a prompt above or enter any Greater Houston underwriting question. FactLot's Vertex AI agent will orchestrate live GCP market analytics and deterministic calculators automatically.
+          </div>
+          <div class="tool-trace-strip" id="ai-trace-pills" style="display:none"></div>
+          <div class="notice">Every AI output passes <code>@factlot-platform/guardrails</code> compliance filters and cites exact <code>par_*</code> Record IDs and versioned formula IDs.</div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Deterministic Debt-Sizing Workbench</h2>
+                <div class="muted">Calls <code>calc_debt_sizing@3</code> live + model-free SHA-256 PDF generation.</div>
+              </div>
+              <button class="btn btn-emerald btn-sm" id="btn-calc-pdf">Export PDF &#8595;</button>
+            </div>
+
+            <div class="toolbar">
+              <div class="field" style="flex:1;min-width:110px">
+                <label>Annual NOI ($)</label>
+                <input id="calc-noi" type="number" value="1000000" step="50000" />
+              </div>
+              <div class="field" style="flex:1;min-width:115px">
+                <label>Property Value ($)</label>
+                <input id="calc-val" type="number" value="15000000" step="500000" />
+              </div>
+              <div class="field" style="width:95px">
+                <label>Interest Rate</label>
+                <input id="calc-rate" type="number" step="0.0025" value="0.065" />
+              </div>
+              <button class="btn btn-gold" id="btn-calc-debt">Size Loan</button>
+            </div>
+
+            <div class="grid-2-eq" id="calc-kpis" style="gap:0.7rem;margin-bottom:0.85rem"></div>
+            <div id="calc-steps-wrap"></div>
+          </div>
+
+          <div class="card">
+            <h3>Connect External AI Agents (MCP &middot; A2A &middot; OpenAPI)</h3>
+            <div style="display:grid;gap:0.55rem;font-size:0.8rem">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
+                <span class="muted">MCP Server</span><code>https://record.factlot.com/mcp</code>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
+                <span class="muted">Google A2A Card</span><code>https://record.factlot.com/.well-known/agent.json</code>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
+                <span class="muted">OpenAPI 3.1 Spec</span><code>https://record.factlot.com/openapi.json</code>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 4: OWNER ASSET OS — LIVE CONNECTED PORTFOLIO COMMAND
+         ========================================================= -->
+    <section class="view" id="view-owner">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Commercial Owner Asset Operating System &middot; Live CRE Platform Backbone</div>
+          <h1 class="page-title" id="owner-org-title">Gulf Coast Institutional Holdings — Asset OS</h1>
+          <p class="page-sub">
+            Live portfolio intelligence connected end-to-end to GCP Harris County public appraisal rolls, deterministic WALT &amp; CAM engines (<code>@factlot/calc</code>), RFC 6962 Custody Exchange, and 1-click Broker Deal OS mandate handoff.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+          <a class="btn btn-secondary" href="/api/v1/flows/export/calendar.ics?role=owner" download>Export Critical Dates (.ics) &#8595;</a>
+          <a class="btn btn-secondary" href="/api/v1/flows/export/rent-roll.csv" download>Export Rent Roll (.csv) &#8595;</a>
+          <button class="btn btn-secondary" id="btn-open-claim-modal">+ Claim Houston Parcel</button>
+          <button class="btn btn-secondary" id="btn-open-lease-modal">+ Add Tenant Lease</button>
+          <button class="btn btn-gold" id="btn-owner-refresh">Sync Live Backbone &#8635;</button>
+        </div>
+      </div>
+
+      <!-- 6 Live Executive Owner KPI Tiles -->
+      <section class="kpis-6">
+        <div class="kpi">
+          <div class="kpi-label">Portfolio Value</div>
+          <div class="kpi-val gold num" id="ow-kpi-val">—</div>
+          <div class="kpi-sub" id="ow-kpi-assets">Loading live workspace...</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Annualized NOI</div>
+          <div class="kpi-val emerald num" id="ow-kpi-noi">—</div>
+          <div class="kpi-sub" id="ow-kpi-cap">Implied cap rate</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Physical Occupancy</div>
+          <div class="kpi-val num" id="ow-kpi-occ">—</div>
+          <div class="kpi-sub" id="ow-kpi-sf">Leased / total SF</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Deterministic WALT</div>
+          <div class="kpi-val num" id="ow-kpi-walt">—</div>
+          <div class="kpi-sub" id="ow-kpi-walt-sub">calc.walt@1</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">YTD Rent Collected</div>
+          <div class="kpi-val emerald num" id="ow-kpi-coll">—</div>
+          <div class="kpi-sub" id="ow-kpi-delinq">Integer-cent ledger (0052)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Portfolio Leverage</div>
+          <div class="kpi-val num" id="ow-kpi-ltv">—</div>
+          <div class="kpi-sub" id="ow-kpi-debt">Senior debt balance</div>
+        </div>
+      </section>
+
+      <!-- OWNER AT THE CENTER: "SERVED DINNER" EXECUTIVE COMMAND BRIEFING -->
+      <div class="grid-2-eq">
+        <div class="card" style="border-color:rgba(201,168,106,0.45)">
+          <div class="card-head">
+            <div>
+              <h2>Executive Decisions Waiting on You</h2>
+              <div class="muted">Zero busywork — your PM, Broker &amp; Tax Consultant handle the prep. Only signer-gated approvals rise to your plate. Click <strong>Into the Weeds</strong> on any item for full proof.</div>
+            </div>
+            <span class="tag gold" id="ow-hub-dec-badge">Loading...</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.75rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--bg);border:1px solid var(--border)">
+            <span style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gold-bright);font-weight:700">Acting Authorized Signer:</span>
+            <select id="ow-hub-signer-select" style="flex:1;min-width:220px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:0.35rem 0.55rem;font-size:0.78rem"></select>
+          </div>
+          <div id="ow-hub-sign-msg" style="display:none;margin-bottom:0.75rem;padding:0.55rem 0.75rem;border-radius:8px;border:1px solid var(--border);font-size:0.8rem"></div>
+          <div id="ow-hub-decisions" style="display:grid;gap:0.65rem">
+            <div class="muted">Loading executive decisions...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Live Cross-Stakeholder Progress Trackers</h2>
+              <div class="muted">Track your Refinance, Quarterly Reporting, CAM Disputes &amp; TX Tax Protest at a glance — click <strong>Into the Weeds</strong> anytime to inspect every underlying proof.</div>
+            </div>
+            <span class="tag green">4 Live Loops</span>
+          </div>
+          <div id="ow-hub-trackers" style="display:grid;gap:0.65rem">
+            <div class="muted">Loading live stakeholder progress...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Relied On By Others (With Recall Control) + Broker Activity Rollup & FactLot Live DB Access -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Relied On By Others &amp; Recall Control</h2>
+              <div class="muted">See every Lender &amp; Investor reliance on your certified packages. Recalling a package requires a reason and immediately marks it <strong>RECALLED</strong> for all counterparties.</div>
+            </div>
+            <span class="tag green">Owner Exclusive Control</span>
+          </div>
+          <div id="ow-hub-relied" style="display:grid;gap:0.55rem">
+            <div class="muted">Loading reliance ledger...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Broker Activity Rollup &amp; Live FactLot Database Access</h2>
+              <div class="muted">Real-time snapshot of your Brokerage team's market activity plus direct live queries into FactLot's 123,690-parcel Houston public-record database.</div>
+            </div>
+            <span class="tag gold">cre-record-pg Live</span>
+          </div>
+          <div class="comm-metrics" style="grid-template-columns:repeat(4,1fr);margin-top:0;margin-bottom:0.85rem">
+            <div class="mini-stat"><div class="mini-stat-lbl">Live Listings</div><div class="mini-stat-val" id="ow-brk-listings">—</div><div class="mini-stat-sub">On broker site</div></div>
+            <div class="mini-stat"><div class="mini-stat-lbl">Prospect Leads</div><div class="mini-stat-val" id="ow-brk-leads">—</div><div class="mini-stat-sub">Broker handling</div></div>
+            <div class="mini-stat"><div class="mini-stat-lbl">Buyer LOIs</div><div class="mini-stat-val" style="color:var(--gold-bright)" id="ow-brk-lois">—</div><div class="mini-stat-sub">Structured offers</div></div>
+            <div class="mini-stat"><div class="mini-stat-lbl">Tenant Reqs</div><div class="mini-stat-val" style="color:#34d399" id="ow-brk-treqs">—</div><div class="mini-stat-sub">Active demand</div></div>
+          </div>
+          <div class="toolbar" style="margin-bottom:0.65rem">
+            <input id="ow-factlot-q" placeholder="Search Harris County parcels / comps..." style="flex:1;min-width:140px" />
+            <select id="ow-factlot-type" style="width:130px">
+              <option value="">All CRE Types</option>
+              <option value="industrial">Industrial</option>
+              <option value="office">Office</option>
+              <option value="retail">Retail</option>
+            </select>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-ow-factlot-search">Query FactLot DB</button>
+          </div>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Parcel &amp; Record ID</th><th>Type</th><th class="num">SF</th><th class="num">HCAD Value</th><th>Scope</th></tr></thead>
+              <tbody id="ow-factlot-db-rows"><tr><td colspan="5" class="muted">Loading FactLot public-record database...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Owned Asset Cards (Hydrated with Live HCAD Roll) -->
+      <div class="owner-asset-grid" id="owner-asset-cards"></div>
+
+      <!-- Full-Width Certified Integer-Cent Rent Roll (0052) for Maximum Scannability -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Certified Integer-Cent Rent Roll (0052)</h2>
+            <div class="muted">Every lease carries a Crockford base-32 <code>lse_*</code> Record ID, page-level source citation, and exact integer-cent collection balance.</div>
+          </div>
+          <span class="tag green" id="ow-rent-count">6 Active Leases</span>
+        </div>
+
+        <div class="filter-strip" id="owner-prop-filters"></div>
+
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+          <table id="owner-portfolio-table">
+            <thead>
+              <tr>
+                <th>Tenant &amp; Lease ID</th>
+                <th>Suite / SF</th>
+                <th>Base Rent / Mo</th>
+                <th>Expiration / Notice</th>
+                <th>YTD Ledger</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="owner-rows">
+              <tr><td colspan="6" class="muted">Loading live Owner OS rent roll from CRE Platform backend...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Balanced Two-Column Analytics, CAM, Tax & Custody Grid -->
+      <div class="grid-2-eq">
+        <!-- Left Column: Rollover Ladder + Certified Custody Feed -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Lease Expiration &amp; Rollover Schedule</h2>
+                <div class="muted">Annual square footage and base rent rolling off across your Houston portfolio — spot renewal cliffs early.</div>
+              </div>
+              <span class="tag gold">Live WALT Rollup</span>
+            </div>
+            <div id="owner-rollover-chart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Certified Custody Bundles (RFC 6962)</h2>
+                <div class="muted">Certify rent rolls or tenant estoppels into tamper-evident Merkle packages for lenders &amp; buyers.</div>
+              </div>
+            </div>
+            <div class="toolbar" style="margin-bottom:0.85rem">
+              <select id="ow-cert-prop" style="flex:1;min-width:140px"></select>
+              <select id="ow-cert-kind" style="width:148px">
+                <option value="rent_roll">Rent Roll</option>
+                <option value="estoppel">Tenant Estoppel</option>
+                <option value="expense_reconciliation">CAM Audit</option>
+              </select>
+              <button class="btn btn-emerald btn-sm" id="btn-ow-certify">Certify Merkle</button>
+            </div>
+            <div id="owner-custody-feed"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: CAM Reconciliation + TX Tax Control -->
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>CAM / NNN Expense Reconciliation</h2>
+                <div class="muted">Live <code>calc.cam_reconciliation@2</code> with 95% occupancy gross-up, controllable cap, and admin fee.</div>
+              </div>
+              <span class="tag gold" id="cam-formula-tag">calc.cam@2</span>
+            </div>
+
+            <div class="toolbar">
+              <div class="field" style="width:92px">
+                <label>Share (%)</label>
+                <input id="cam-share" type="number" value="34" step="1" min="1" max="100" />
+              </div>
+              <div class="field" style="width:92px">
+                <label>Occ (%)</label>
+                <input id="cam-occ" type="number" value="88" step="1" min="50" max="100" />
+              </div>
+              <div class="field" style="width:88px">
+                <label>Cap (%)</label>
+                <input id="cam-cap" type="number" value="5" step="0.5" min="0" max="20" />
+              </div>
+              <div class="field" style="flex:1;min-width:110px">
+                <label>Est. Paid ($)</label>
+                <input id="cam-est" type="number" value="92000" step="2500" />
+              </div>
+              <button class="btn btn-gold btn-sm" id="btn-cam-run">Reconcile</button>
+            </div>
+
+            <div class="grid-2-eq" id="cam-kpis" style="gap:0.65rem;margin-bottom:0.75rem"></div>
+            <details class="proof-json">
+              <summary>View CAM Step-by-Step Audit Trail</summary>
+              <pre id="cam-steps-raw">Running...</pre>
+            </details>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Texas Property Tax &amp; HCAD Control</h2>
+                <div class="muted">Deterministic Texas Tax Code &sect;41.44 protest deadline + live annual tax exposure estimate.</div>
+              </div>
+              <button class="btn btn-emerald btn-sm" id="btn-owner-tax-pdf">Export PDF &#8595;</button>
+            </div>
+            <div class="toolbar">
+              <div class="field" style="width:92px">
+                <label>Tax Year</label>
+                <input id="tx-year" type="number" value="2026" />
+              </div>
+              <div class="field" style="flex:1;min-width:155px">
+                <label>Notice Delivered Date</label>
+                <input id="tx-notice-date" type="date" value="2026-04-28" />
+              </div>
+              <button class="btn btn-gold btn-sm" id="btn-tx-deadline">Check</button>
+            </div>
+            <div id="tx-deadline-visual"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 5: CRYPTOGRAPHIC CUSTODY EXCHANGE
+         ========================================================= -->
+    <section class="view" id="view-exchange">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Physically Isolated Regional HA PostgreSQL &middot; cre-custody-pg</div>
+          <h1 class="page-title">Cryptographic Custody Exchange</h1>
+          <p class="page-sub">
+            RFC 6962 Merkle-verified Tenant Estoppels, Certified Rent Rolls, and CAM Reconciliations. Counterparties confirm &amp; e-sign on mobile; lenders record auditable reliance in minutes.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+          <button class="btn btn-secondary" id="btn-ex-stats">Refresh Live Metrics</button>
+          <a class="btn btn-gold" href="https://record.factlot.com/#/exchange" target="_blank">Open Custody Builder &#8599;</a>
+        </div>
+      </div>
+
+      <section class="kpis" id="ex-kpis">
+        <div class="kpi"><div class="kpi-label">National Backbone Parcels</div><div class="kpi-val num" id="kpi-nat-parcels">2.08M</div><div class="kpi-sub">46.8M BigQuery rows &middot; 46.6 GB</div></div>
+        <div class="kpi"><div class="kpi-label">Custody Packages</div><div class="kpi-val gold num" id="ex-packages">—</div><div class="kpi-sub">Canonical RFC 8785 bundles</div></div>
+        <div class="kpi"><div class="kpi-label">Live Reliances</div><div class="kpi-val emerald num" id="kpi-reliances">—</div><div class="kpi-sub" id="kpi-demo-rel">Loading live custody metrics...</div></div>
+        <div class="kpi"><div class="kpi-label">Disputed Packages</div><div class="kpi-val num" id="ex-disputed">—</div><div class="kpi-sub">Zero-ambiguity audit trail</div></div>
+        <div class="kpi"><div class="kpi-label">Verified Corrections</div><div class="kpi-val num" id="ex-corrections">—</div><div class="kpi-sub">Signed revision history</div></div>
+      </section>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>01 / Canonical Fact Bundle</h3>
+          <p class="muted" style="margin:0">Export rent rolls, lease abstracts, or estoppels directly from Owner Asset OS as deterministic RFC 8785 JSON with SHA-256 leaf hashes.</p>
+        </div>
+        <div class="card">
+          <h3>02 / Mobile Counterparty Confirmation</h3>
+          <p class="muted" style="margin:0">Tenants, sellers, and property managers confirm or redline facts from any phone — cryptographically timestamped in <code>cre-custody-pg</code>.</p>
+        </div>
+        <div class="card">
+          <h3>03 / Auditable Lender &amp; Buyer Reliance</h3>
+          <p class="muted" style="margin:0">Acquirers, title companies, and debt funds verify Merkle inclusion proofs and record formal reliance to compress closing diligence.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 6: UNIFIED 10-STAKEHOLDER OS & AGENT-FIRST CONSOLE
+         ========================================================= -->
+    <section class="view" id="view-stakeholders">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Unified 10-Stakeholder CRE Operating System &middot; PostgreSQL 17 FORCE RLS &middot; Agent-First</div>
+          <h1 class="page-title">10-Stakeholder Interconnected CRE OS</h1>
+          <p class="page-sub">
+            Every commercial real estate participant — Broker, Agent, Assistant, Owner, Property Manager, Tenant, Lender, TX Tax Consultant, Attorney, and Investor — connected seamlessly over cryptographic custody, integer-cent ledgers, 63 MCP tools, and executable Google A2A.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+          <button class="btn btn-secondary" id="btn-st-refresh">Sync Live Graph &#8635;</button>
+          <a class="btn btn-gold" href="/.well-known/agent.json" target="_blank">A2A agent.json &#8599;</a>
+        </div>
+      </div>
+
+      <!-- Live Interconnected Flow KPI Strip -->
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-label">Owner &rarr; Broker Mandates</div>
+          <div class="kpi-val gold num" id="st-kpi-mandates">—</div>
+          <div class="kpi-sub">Cross-org RLS bridge</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Investor &rarr; Broker LOIs</div>
+          <div class="kpi-val num" id="st-kpi-lois">—</div>
+          <div class="kpi-sub">1-click deal conversion</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Custody Packages</div>
+          <div class="kpi-val emerald num" id="st-kpi-custody">—</div>
+          <div class="kpi-sub" id="st-kpi-custody-sub">RFC 6962 Merkle verified</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">TX Tax Protest Savings</div>
+          <div class="kpi-val gold num" id="st-kpi-tax">—</div>
+          <div class="kpi-sub" id="st-kpi-tax-sub">TX &sect;41.43 / &sect;42.26 equity</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Open PM Work Orders</div>
+          <div class="kpi-val num" id="st-kpi-wo">—</div>
+          <div class="kpi-sub">Tenant &harr; PM &harr; Owner loop</div>
+        </div>
+      </section>
+
+      <!-- All 10 CRE Stakeholder Roles & RBAC Matrix -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>All 10 Commercial Real Estate Stakeholder Roles (Live RBAC Matrix)</h2>
+            <div class="muted">Click any stakeholder tile to jump directly into its dedicated operational workspace.</div>
+          </div>
+          <span class="tag green">10 / 10 Roles Enforced</span>
+        </div>
+        <div id="st-role-matrix" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0.65rem"></div>
+      </div>
+
+      <!-- 4 Specialized Interconnected Desks -->
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin:1rem 0">
+        <button type="button" class="btn btn-gold" data-st-desk="tenant-pm">1. Tenant &amp; PM Portal</button>
+        <button type="button" class="btn btn-secondary" data-st-desk="diligence">2. Lender, Investor &amp; Attorney Diligence</button>
+        <button type="button" class="btn btn-secondary" data-st-desk="tax">3. TX Tax Consultant Workbench</button>
+        <button type="button" class="btn btn-secondary" data-st-desk="a2a">4. Agent-First MCP &amp; Google A2A Console</button>
+      </div>
+
+      <!-- DESK 1: TENANT & PROPERTY MANAGER PORTAL -->
+      <div class="st-desk-panel" id="st-desk-tenant-pm">
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Scoped Tenant Self-Service Portal</h2>
+                <div class="muted">Single-tenant RLS isolation — tenants see ONLY their own lease, estoppels, and service tickets with zero co-tenant visibility.</div>
+              </div>
+              <select id="st-tenant-select" style="background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:0.4rem 0.65rem;font-size:0.8rem"></select>
+            </div>
+            <div id="st-tenant-lease-box" style="margin-bottom:0.85rem"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.55rem">
+              <h3 style="margin:0;font-size:0.95rem">Pending Estoppel Certificates &amp; Safeguard</h3>
+              <a class="btn btn-secondary btn-sm" href="/api/v1/flows/export/calendar.ics?role=tenant&amp;tenant=Sabine%20Intermodal%20Freight%20LLC" download>Download Option Dates (.ics) &#8595;</a>
+            </div>
+            <div id="st-tenant-estoppel-warning" style="display:none;margin-bottom:0.65rem;padding:0.65rem 0.8rem;border-radius:8px;border:1px solid rgba(251,113,133,0.55);background:rgba(251,113,133,0.1);color:#fda4af;font-size:0.8rem;line-height:1.45"></div>
+            <div id="st-tenant-estoppels" style="margin-bottom:1.1rem"></div>
+
+            <!-- Tenant -> PM CAM Expense Dispute Builder (Hand-off #8) -->
+            <h3 style="margin:0 0 0.45rem;font-size:0.95rem">Audit &amp; Dispute CAM Expenses &rarr; Property Manager (Hand-off #8)</h3>
+            <form id="st-tenant-dispute-form" class="form-stack" style="margin-top:0;margin-bottom:1.1rem">
+              <div class="form-row-2">
+                <div class="field"><label>Dispute Title</label><input name="title" placeholder="e.g., 2025 Controllable CAM Overcharge" required /></div>
+                <div class="field"><label>Disputed Amount ($)</label><input name="disputed_dollars" type="number" value="3450" required /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Lease Section &amp; Page</label><input name="lease_section" value="Section 4.2(b), Page 11" /></div>
+                <div class="field"><label>Category</label><input name="category" value="Controllable Expense Cap (5%)" /></div>
+              </div>
+              <div class="field"><label>Verbatim Lease Clause Citation</label><input name="lease_quote" value="Tenant's Pro Rata Share of Controllable Operating Expenses shall not increase by more than 5% per year." /></div>
+              <button type="submit" class="btn btn-secondary btn-sm">Send Finding to Property Manager &rarr;</button>
+            </form>
+
+            <!-- Tenant -> Broker Space Requirement (Hand-off #9) -->
+            <h3 style="margin:0 0 0.45rem;font-size:0.95rem">Submit Space Requirement &rarr; Broker &amp; View Proposals (Hand-off #9)</h3>
+            <form id="st-tenant-req-form" class="form-stack" style="margin-top:0;margin-bottom:0.75rem">
+              <div class="form-row-2">
+                <div class="field"><label>Houston Submarket</label><input name="submarket" value="Port of Houston / Bayport" required /></div>
+                <div class="field"><label>Asset Class</label><select name="asset_class"><option value="Industrial">Industrial</option><option value="Office">Class-A Office</option><option value="Retail">Retail</option></select></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Min / Max SF</label><div style="display:flex;gap:0.35rem"><input name="min_sf" type="number" value="50000" /><input name="max_sf" type="number" value="90000" /></div></div>
+                <div class="field"><label>Target Rate ($/SF) &amp; Move-In</label><div style="display:flex;gap:0.35rem"><input name="target_rate_psf" type="number" step="0.25" value="10.25" /><input name="target_move_in_date" type="date" value="2027-06-01" /></div></div>
+              </div>
+              <button type="submit" class="btn btn-gold btn-sm">Send Space Requirement to Broker OS &rarr;</button>
+            </form>
+            <div id="st-tenant-reqs-list" style="margin-bottom:1rem"></div>
+
+            <!-- Tenant Scoped FactLot Live DB Access -->
+            <h3 style="margin:0 0 0.45rem;font-size:0.95rem">Tenant FactLot Public-Record Space Search (Live DB)</h3>
+            <div class="toolbar" style="margin-bottom:0.55rem">
+              <input id="tenant-factlot-q" placeholder="Search Houston buildings..." style="flex:1;min-width:120px" />
+              <select id="tenant-factlot-type" style="width:120px"><option value="industrial">Industrial</option><option value="office">Office</option><option value="retail">Retail</option></select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-tenant-factlot-search">Search DB</button>
+            </div>
+            <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+              <table>
+                <thead><tr><th>Building &amp; Record ID</th><th>Type</th><th class="num">SF</th><th class="num">Roll Value</th><th>Scope</th></tr></thead>
+                <tbody id="tenant-factlot-db-rows"><tr><td colspan="5" class="muted">Loading FactLot database...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Property Manager "Kitchen" &middot; Controls &amp; Owner Prep</h2>
+                <div class="muted">PM prepares packages (Owner certifies!), enforces <strong>Vendor COI Insurance Gate</strong>, auto-escalates work orders <strong>&gt;$2,500</strong> to Owner Hub, and resolves tenant CAM disputes finding-by-finding.</div>
+              </div>
+              <button type="button" class="btn btn-emerald btn-sm" id="btn-pm-prepare-pkg">Prepare &amp; Send Owner Package &rarr;</button>
+            </div>
+
+            <!-- PM COI-Gated Work Order Dispatcher -->
+            <form id="pm-dispatch-wo-form" class="form-stack" style="margin-top:0;margin-bottom:0.85rem;padding:0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)">
+              <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--gold-bright);font-weight:700">COI-Gated Vendor Work Order Dispatch (&gt;$2,500 Auto-Escalates to Owner)</div>
+              <div class="form-row-2">
+                <div class="field"><label>Work Order Scope</label><input name="title" placeholder="e.g., Roof Parapet Flashing Inspection" required /></div>
+                <div class="field"><label>Assigned Vendor (COI Checked)</label><select name="vendor_id" id="pm-vendor-select"></select></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Category &amp; Priority</label><div style="display:flex;gap:0.35rem"><select name="category"><option value="dock_door">Dock Door</option><option value="hvac">HVAC</option><option value="roof_structure">Roof / Structure</option><option value="electrical">Electrical</option></select><select name="priority"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div></div>
+                <div class="field"><label>Estimated Cost ($) — &gt;$2,500 escalates to Owner</label><input name="estimated_cost_dollars" type="number" value="4800" required /></div>
+              </div>
+              <div id="pm-dispatch-msg" style="display:none;font-size:0.78rem;line-height:1.4"></div>
+              <button type="submit" class="btn btn-gold btn-sm">Verify Vendor COI &amp; Dispatch Work Order</button>
+            </form>
+
+            <!-- Finding-by-Finding Expense Dispute Responder (Hand-off #8) -->
+            <h3 style="margin:0.4rem 0 0.5rem;font-size:0.95rem">Tenant Expense Disputes — Finding-by-Finding PM Replies</h3>
+            <div id="pm-disputes-list" style="margin-bottom:1rem">
+              <div class="muted">Loading tenant CAM expense disputes...</div>
+            </div>
+
+            <h3 style="margin:0 0 0.45rem;font-size:0.95rem">Active Building Work Orders &amp; COI Queue</h3>
+            <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+              <table>
+                <thead><tr><th>Request</th><th>Category</th><th class="num">Est. Cost</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="st-work-orders-rows"><tr><td colspan="5" class="muted">Loading work orders...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESK 2: LENDER, INVESTOR & ATTORNEY DILIGENCE -->
+      <div class="st-desk-panel" id="st-desk-diligence" style="display:none">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Lender &amp; Attorney Cryptographic Custody Verification (RFC 6962)</h2>
+              <div class="muted">Re-computes SHA-256 Merkle root deterministically over every signed fact before recording immutable institutional reliance.</div>
+            </div>
+            <span class="tag green">RFC 6962 Verified</span>
+          </div>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Certified Package</th><th>Merkle Root &amp; Facts</th><th>Status &amp; Receipts</th><th>Institutional Action</th></tr></thead>
+              <tbody id="st-custody-rows"><tr><td colspan="4" class="muted">Loading custody packages...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Investor Structured LOI Pipeline &rarr; Broker Deal OS</h2>
+                <div class="muted">Submit structured acquisition/lease LOIs and convert them in 1 click into live Broker Deal OS contracts.</div>
+              </div>
+              <span class="tag gold">Investor &rarr; Broker</span>
+            </div>
+            <form id="st-loi-form" class="form-stack" style="margin-top:0;margin-bottom:1rem">
+              <div class="form-row-2">
+                <div class="field"><label>Target Property</label><input name="listing_name" value="Bayport East Logistics Center" required /></div>
+                <div class="field"><label>Offer Type</label><select name="offer_type"><option value="acquisition">Acquisition LOI</option><option value="lease">Commercial Lease LOI</option></select></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Investor Name</label><input name="investor_name" placeholder="e.g., Claire Sterling" required /></div>
+                <div class="field"><label>Capital Firm / Fund</label><input name="investor_firm" placeholder="e.g., Gulf Coast Industrial REIT" required /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Email</label><input name="investor_email" type="email" placeholder="acquisitions@gulfreit.com" required /></div>
+                <div class="field"><label>Offer Price ($)</label><input name="offer_price_dollars" type="number" value="18250000" required /></div>
+              </div>
+              <div class="form-row-2">
+                <div class="field"><label>Earnest Money ($)</label><input name="earnest_money_dollars" type="number" value="350000" /></div>
+                <div class="field"><label>Financing Structure</label><input name="financing_type" value="Senior Debt (65% LTV)" /></div>
+              </div>
+              <button type="submit" class="btn btn-gold btn-sm">Submit Structured LOI to Broker OS</button>
+            </form>
+            <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+              <table>
+                <thead><tr><th>Offering &amp; Investor</th><th class="num">Offer</th><th>Terms</th><th>Status</th><th>Broker Action</th></tr></thead>
+                <tbody id="st-lois-rows"><tr><td colspan="5" class="muted">Loading investor LOIs...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>CRE Attorney Zero-LLM Quote Verifier &amp; Exclusive-Use Check</h2>
+                <div class="muted">Deterministic verbatim clause verification (zero hallucination) plus retail/industrial exclusive-use conflict screening.</div>
+              </div>
+              <span class="tag green">Zero-LLM Legal Proof</span>
+            </div>
+            <form id="st-legal-form" class="form-stack" style="margin-top:0">
+              <div class="field">
+                <label>Source Commercial Lease Text</label>
+                <textarea name="source_text" rows="4" required>Section 4.2 Operating Expense Cap: Tenant's Pro Rata Share of Controllable Operating Expenses shall not increase by more than five percent (5%) per calendar year on a non-cumulative basis. Section 11.1 Exclusive Use: Landlord grants Tenant the exclusive right to operate a specialty coffee roastery and cold-brew cafe within the Project.</textarea>
+              </div>
+              <div class="field">
+                <label>Quoted Clause to Verify Verbatim</label>
+                <input name="quoted_clause" value="Controllable Operating Expenses shall not increase by more than five percent (5%) per calendar year" required />
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Existing Building Exclusives (comma-separated)</label>
+                  <input name="existing_exclusives" value="specialty coffee roastery, urgent care medical clinic, cold storage logistics" />
+                </div>
+                <div class="field">
+                  <label>Proposed New Tenant Use</label>
+                  <input name="proposed_tenant_use" value="Artisanal coffee shop and bakery" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-emerald">Verify Quote &amp; Screen Use Conflicts</button>
+            </form>
+            <div id="st-legal-result" style="display:none;margin-top:0.85rem;padding:0.8rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESK 3: TEXAS TAX CONSULTANT WORKBENCH -->
+      <div class="st-desk-panel" id="st-desk-tax" style="display:none">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Texas Tax Code &sect;41.43(b)(3) / &sect;42.26(a)(3) Unequal Appraisal Workbench</h2>
+              <div class="muted">Deterministic median-comparable equity arithmetic (<code>@factlot/calc</code>) and statutory &sect;41.44 protest deadlines synced between Owner Asset OS and TX Property Tax Consultants.</div>
+            </div>
+            <span class="tag gold">TX Statutory Arithmetic</span>
+          </div>
+          <form id="st-tax-form" class="form-stack" style="margin-top:0;margin-bottom:1.1rem">
+            <div class="form-row-2">
+              <div class="field"><label>Commercial Property Name</label><input name="property_name" value="Energy Corridor Tower II" required /></div>
+              <div class="field"><label>Texas County</label><select name="county"><option value="Harris">Harris County (HCAD)</option><option value="Fort Bend">Fort Bend County</option><option value="Montgomery">Montgomery County</option><option value="Brazoria">Brazoria County</option></select></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Assessed CAD Value ($)</label><input name="assessed_value" type="number" value="22400000" required /></div>
+              <div class="field"><label>Building Area (SF)</label><input name="building_sf" type="number" value="118500" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Notice Delivered Date</label><input name="notice_delivered_date" type="date" value="2026-04-28" required /></div>
+              <div class="field"><label>Effective Tax Rate (%)</label><input name="effective_tax_rate_pct" type="number" step="0.01" value="2.34" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Tax Consultant Firm</label><input name="consultant_firm" value="Lone Star Commercial Property Tax Advisors" /></div>
+              <div class="field"><label>Tax Year</label><input name="tax_year" type="number" value="2026" /></div>
+            </div>
+            <button type="submit" class="btn btn-gold">Run TX &sect;42.26 Unequal Appraisal &amp; Create Case</button>
+          </form>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Property &amp; Statutory Deadline</th><th class="num">CAD Assessed</th><th class="num">Proposed / Settled</th><th class="num">Est. Tax Savings</th><th>Status</th><th>Consultant Actions</th></tr></thead>
+              <tbody id="st-tax-rows"><tr><td colspan="6" class="muted">Loading TX tax protest cases...</td></tr></tbody>
+            </table>
+          </div>
+          <div class="notice" style="margin-top:0.85rem">
+            <strong>Statutory Notice:</strong> Information and deterministic arithmetic only under Texas Tax Code. FactLot is not a licensed property tax consultant (Texas Occ. Code Ch. 1152) and does not file protests or represent owners.
+          </div>
+        </div>
+      </div>
+
+      <!-- DESK 4: AGENT-FIRST MCP & GOOGLE A2A LIVE CONSOLE -->
+      <div class="st-desk-panel" id="st-desk-a2a" style="display:none">
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Executable Google A2A JSON-RPC 2.0 Runner (<code>POST /a2a</code>)</h2>
+                <div class="muted">External AI agents can discover FactLot via <code>/.well-known/agent.json</code> and execute multi-stakeholder tasks with Draft-First governance.</div>
+              </div>
+              <span class="tag green">A2A Executable</span>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.75rem">
+              <button type="button" class="btn btn-secondary btn-sm" data-a2a-role="broker" data-a2a-preset="Summarize the live 10-stakeholder flow overview and current brokerage pipeline volume.">Live Stakeholder Overview</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-a2a-role="lender" data-a2a-preset="List active custody packages and size maximum senior debt on $1,420,000 NOI at $19,500,000 value at 6.5% rate.">Lender Custody + Debt Size</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-a2a-role="broker" data-a2a-preset="Fetch our live brokerage website analytics and summarize AI crawler traffic.">Broker Analytics &amp; AI Bots</button>
+            </div>
+            <form id="st-a2a-form" class="form-stack" style="margin-top:0">
+              <div class="form-row-2">
+                <div class="field">
+                  <label>Calling Stakeholder Role</label>
+                  <select id="st-a2a-role">
+                    <option value="broker">broker</option>
+                    <option value="owner">owner</option>
+                    <option value="lender">lender</option>
+                    <option value="investor">investor</option>
+                    <option value="tax_consultant">tax_consultant</option>
+                    <option value="attorney">attorney</option>
+                    <option value="pm">pm</option>
+                    <option value="tenant">tenant</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>A2A Method</label>
+                  <input value="tasks/send (JSON-RPC 2.0)" readonly />
+                </div>
+              </div>
+              <div class="field">
+                <label>Agent Task Instruction</label>
+                <textarea id="st-a2a-msg" rows="3" required>Summarize the live 10-stakeholder flow overview and current brokerage pipeline volume.</textarea>
+              </div>
+              <button type="submit" class="btn btn-gold">Execute Live A2A Task &rarr;</button>
+            </form>
+            <pre id="st-a2a-output" style="margin-top:0.85rem;max-height:280px;overflow:auto;padding:0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--bg);font-size:0.74rem">Click any preset or submit a task to execute live POST /a2a...</pre>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Operational &amp; Deterministic MCP Tool Registry</h2>
+                <div class="muted">Live inspection of <code>POST /mcp</code> (Streamable HTTP JSON-RPC 2.0) — green tools operate directly on the 10-stakeholder PostgreSQL 17 backbone.</div>
+              </div>
+              <span class="tag gold" id="st-mcp-count">63 Live MCP Tools</span>
+            </div>
+            <div id="st-mcp-tools-list" style="display:grid;gap:0.4rem;max-height:460px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         VIEW 7: OPEN-CORE GROWTH, DEVELOPER API & PLS COMMAND CENTER
+         ========================================================= -->
+    <section class="view" id="view-growth">
+      <div class="page-hero">
+        <div>
+          <div class="page-kicker">Open-Core Distribution (Apache 2.0 + FSL 1.1) &middot; Dual Free Funnel &middot; Product-Led Sales</div>
+          <h1 class="page-title">Developer API, Metering &amp; Brokerage Growth Engine</h1>
+          <p class="page-sub">
+            Mint live <code>fl_live_*</code> MCP/A2A keys for Solo Agents and external AI Agents with hard circuit-breaker protection, cluster corporate brokerage signups into Hot PQLs, and launch bespoke firm demos in 1 click.
+          </p>
+        </div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+          <a class="btn btn-secondary" href="/.well-known/agent.json" target="_blank">A2A agent.json &#8599;</a>
+          <a class="btn btn-gold" href="/openapi.json" target="_blank">OpenAPI 3.1 Spec &#8599;</a>
+        </div>
+      </div>
+
+      <!-- Growth KPI Strip -->
+      <section class="kpis-4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.9rem;margin-bottom:1.1rem">
+        <div class="kpi"><div class="kpi-label">Active API Keys</div><div class="kpi-val gold num" id="gr-kpi-keys">—</div><div class="kpi-sub">SHA-256 hashed · circuit-breaker protected</div></div>
+        <div class="kpi"><div class="kpi-label">Metered MCP Calls</div><div class="kpi-val emerald num" id="gr-kpi-calls">—</div><div class="kpi-sub">67 live tools · zero runaway margin burn</div></div>
+        <div class="kpi"><div class="kpi-label">Hot Brokerage PQLs</div><div class="kpi-val gold num" id="gr-kpi-pqls">—</div><div class="kpi-sub">Auto-clustered by corporate email domain</div></div>
+        <div class="kpi"><div class="kpi-label">Private Briefings</div><div class="kpi-val num" id="gr-kpi-briefings">—</div><div class="kpi-sub">Institutional brokerage &amp; owner requests</div></div>
+      </section>
+
+      <!-- Dual Free Funnel & Self-Serve Tiers -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Self-Serve Dual Free Funnel &amp; Institutional Briefing Tiers</h2>
+            <div class="muted">Open CRE Standard (<code>Apache 2.0</code>) + Fair-Code OS (<code>FSL 1.1</code>) + Proprietary Verified Data &amp; Custody Cloud. Institutional Brokerage transformations are quoted exclusively by private briefing.</div>
+          </div>
+          <span class="tag green">Open-Core + Fair-Code</span>
+        </div>
+        <div id="gr-plans-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.7rem"></div>
+        <div id="gr-checkout-result" style="display:none;margin-top:0.85rem;padding:0.85rem;border:1px solid rgba(201,168,106,0.55);border-radius:10px;background:var(--surface-2)"></div>
+      </div>
+
+      <!-- API Key Minting & Live Metering Console -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Mint Live FactLot MCP / API Key (60-Second Quickstart)</h2>
+              <div class="muted">Corporate work emails automatically cluster into the PQL Account Graph below. Keys are displayed once and stored strictly as SHA-256 hashes.</div>
+            </div>
+            <span class="tag gold">x-factlot-api-key</span>
+          </div>
+          <form id="gr-mint-key-form" class="form-stack" style="margin-top:0">
+            <div class="form-row-2">
+              <div class="field"><label>Key Label</label><input name="label" placeholder="e.g., Claude Desktop Houston Comps" required /></div>
+              <div class="field"><label>Work / Developer Email</label><input name="owner_email" type="email" placeholder="agent@streamcre.example" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Tier &amp; Monthly Circuit Breaker</label>
+                <select name="tier">
+                  <option value="free_dev">AI Agent / Developer Free (500 calls/mo)</option>
+                  <option value="free_agent">Solo CRE Agent Free (100 calls/mo)</option>
+                  <option value="api_starter">Developer API Starter — $49/mo (5,000 calls/mo)</option>
+                  <option value="solo_pro">Solo Broker Pro — $149/mo (2,500 calls/mo)</option>
+                  <option value="api_pro">Developer API Pro — $199/mo (25,000 calls/mo)</option>
+                </select>
+              </div>
+              <div class="field"><label>Firm / Brokerage Name (Optional)</label><input name="firm_name" placeholder="e.g., Stream Commercial Houston" /></div>
+            </div>
+            <button type="submit" class="btn btn-gold">Mint Live fl_live_* Key &rarr;</button>
+          </form>
+          <div id="gr-mint-key-result" style="display:none;margin-top:0.85rem;padding:0.8rem;border:1px solid rgba(52,211,153,0.45);border-radius:10px;background:var(--surface-2)"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Active API Keys &amp; Real-Time Circuit-Breaker Metering</h2>
+              <div class="muted">Every metered call updates Postgres atomically and trips <code>HTTP 429</code> at quota to guarantee 80%+ gross margins against autonomous agent loops.</div>
+            </div>
+            <span class="tag green">Margin Protected</span>
+          </div>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Key &amp; Owner</th><th>Tier</th><th>Monthly Usage</th><th>Breaker</th><th>Actions</th></tr></thead>
+              <tbody id="gr-api-keys-rows"><tr><td colspan="5" class="muted">Loading API keys...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Automated 2+ Domain Founder PQL Alerts -->
+      <div class="card" style="border-color:rgba(251,191,36,0.55)">
+        <div class="card-head">
+          <div>
+            <h2>Automated Founder PQL Alerts &middot; 2+ Same-Domain Free Signups</h2>
+            <div class="muted">Fires automatically whenever 2 or more distinct commercial agents from the same brokerage domain join the Free Tier (plus optional Slack/Discord webhook dispatch).</div>
+          </div>
+          <span class="tag warn" id="gr-unread-alerts-pill">Loading alerts...</span>
+        </div>
+        <div id="gr-founder-alerts-list" style="display:grid;gap:0.55rem">
+          <div class="muted">Checking same-domain brokerage clusters...</div>
+        </div>
+      </div>
+
+      <!-- Founder Product-Led Sales (PLS) PQL Account Graph -->
+      <div class="card" style="border-color:rgba(201,168,106,0.45)">
+        <div class="card-head">
+          <div>
+            <h2>Founder Product-Led Sales (PLS) &middot; Hot Brokerage PQL Account Graph</h2>
+            <div class="muted">Automatically clusters free Solo Agents by corporate domain. Click <strong>Live Firm Demo &#8599;</strong> to open a bespoke, pre-branded preview of their exact brokerage in 1 second!</div>
+          </div>
+          <span class="tag gold">Negative-CAC Engine</span>
+        </div>
+        <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+          <table>
+            <thead><tr><th>Brokerage Account &amp; Domain</th><th class="num">Free Usage</th><th class="num">PQL Score</th><th class="num">Est. Legacy Spend</th><th>Stage</th><th>Founder Action</th></tr></thead>
+            <tbody id="gr-pql-rows"><tr><td colspan="6" class="muted">Loading clustered PQL brokerage accounts...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Private Institutional Briefing Intake + CoStar/Buildout Replacement ROI Calculator -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Request Private Institutional Brokerage or Owner Briefing</h2>
+              <div class="muted">Bespoke custom-domain AI-native brokerage transformation &amp; Owner Asset OS launch in under 14 days. Pricing discussed privately during executive briefing.</div>
+            </div>
+            <span class="tag gold">Private Briefing</span>
+          </div>
+          <form id="gr-briefing-form" class="form-stack" style="margin-top:0">
+            <div class="form-row-2">
+              <div class="field"><label>Your Name</label><input name="contact_name" placeholder="Managing Principal" required /></div>
+              <div class="field"><label>Work Email</label><input name="contact_email" type="email" placeholder="principal@houstoncre.example" required /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Firm / Brokerage Name</label><input name="firm_name" placeholder="e.g., Bayou Industrial Partners" required /></div>
+              <div class="field"><label>Custom Domain (Optional)</label><input name="custom_domain" placeholder="e.g., bayouindustrial.com" /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Organization Type</label>
+                <select name="stakeholder_type">
+                  <option value="brokerage">Commercial Real Estate Brokerage</option>
+                  <option value="owner_operator">Commercial Property Owner / Fund</option>
+                  <option value="property_manager">Commercial Property Management</option>
+                  <option value="lender">Institutional Lender / Debt Fund</option>
+                  <option value="enterprise_api">Enterprise AI / Data API</option>
+                </select>
+              </div>
+              <div class="field"><label>Metro &amp; Team Size</label><div style="display:flex;gap:0.35rem"><input name="metro" value="Greater Houston" style="width:62%" /><input name="team_size" type="number" value="12" style="width:38%" /></div></div>
+            </div>
+            <div class="field"><label>Current Tech Stack (Optional)</label><input name="current_stack" placeholder="e.g., CoStar + Buildout + WordPress" /></div>
+            <button type="submit" class="btn btn-emerald">Request Private Briefing &amp; Instant Firm Preview &rarr;</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Legacy CRE Stack Savings Calculator &amp; Briefing Queue</h2>
+              <div class="muted">Benchmark annual savings replacing fragmented CoStar + Buildout + agency website contracts.</div>
+            </div>
+            <span class="tag green">ROI Anchor</span>
+          </div>
+          <div style="padding:0.8rem;border-radius:10px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:0.9rem">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;margin-bottom:0.6rem">
+              <label style="font-size:0.8rem;font-weight:600">Number of Commercial Brokers / Agents:</label>
+              <input id="gr-roi-seats" type="number" value="12" min="1" max="100" style="width:88px;padding:0.35rem 0.55rem;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text)" />
+            </div>
+            <div class="comm-metrics" style="grid-template-columns:1fr 1fr;margin-top:0">
+              <div class="mini-stat"><div class="mini-stat-lbl">Est. Legacy Annual Stack</div><div class="mini-stat-val" style="color:#fb7185" id="gr-roi-legacy">$106,800 / yr</div><div class="mini-stat-sub">CoStar + Buildout + Site</div></div>
+              <div class="mini-stat"><div class="mini-stat-lbl">Est. Annual Savings w/ FactLot</div><div class="mini-stat-val" style="color:#34d399" id="gr-roi-savings">$78,300 / yr</div><div class="mini-stat-sub" id="gr-roi-sub">Recurring operating savings</div></div>
+            </div>
+          </div>
+          <h3 style="margin:0 0 0.5rem;font-size:0.92rem">Incoming Private Briefing Requests</h3>
+          <div id="gr-briefings-list" style="display:grid;gap:0.55rem">
+            <div class="muted">Loading briefing requests...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NEW DEAL MODAL -->
+  <div class="modal-backdrop" id="new-deal-modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0;font-family:var(--serif);font-size:1.6rem">Create Institutional Mandate</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-deal-modal">&times;</button>
+      </div>
+      <form class="form-stack" id="new-deal-form">
+        <div class="field">
+          <label>Deal / Property Name</label>
+          <input name="title" placeholder="e.g., Katy West Logistics — 145k SF Lease" required />
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Houston Submarket</label>
+            <input name="submarket" placeholder="Energy Corridor / Port" required />
+          </div>
+          <div class="field">
+            <label>Asset Class</label>
+            <select name="assetClass">
+              <option value="Industrial">Industrial</option>
+              <option value="Office">Class-A Office</option>
+              <option value="Retail">Luxury Retail</option>
+              <option value="Investment">NNN Investment</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Transaction Volume ($)</label>
+            <input name="volume" type="number" value="12500000" required />
+          </div>
+          <div class="field">
+            <label>Projected Firm Fee ($)</label>
+            <input name="fee" type="number" value="375000" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Pipeline Stage</label>
+            <select name="stage">
+              <option value="prospecting">Prospecting</option>
+              <option value="touring">Marketing / Touring</option>
+              <option value="contract">Under Contract</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>FactLot Parcel Record ID</label>
+            <input name="recordId" value="par_GKAQ9YCGEMN95" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.4rem">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-deal">Cancel</button>
+          <button type="submit" class="btn btn-gold">Add to RLS Pipeline</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CLAIM HOUSTON PARCEL MODAL -->
+  <div class="modal-backdrop" id="claim-parcel-modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0;font-family:var(--serif);font-size:1.6rem">Claim Verified Houston Parcel</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-claim-modal">&times;</button>
+      </div>
+      <p class="muted" style="margin:0.4rem 0 0">Enter any Greater Houston FactLot <code>par_*</code> Record ID. The CRE Platform backend fetches live 5-year HCAD roll data automatically.</p>
+      <form class="form-stack" id="claim-parcel-form">
+        <div class="field">
+          <label>FactLot Parcel Record ID</label>
+          <input name="record_id" id="claim-rid-input" placeholder="e.g., par_Q106ZGVANQN68" required />
+        </div>
+        <div class="pill-cloud">
+          <button type="button" class="chip-btn claim-preset" data-rid="par_GKAQ9YCGEMN95" data-name="Bayport Logistics Annex">Harris Industrial (par_GKAQ9YCGEMN95)</button>
+          <button type="button" class="chip-btn claim-preset" data-rid="par_Q106ZGVANQN68" data-name="Katy Corporate Plaza">Harris Office (par_Q106ZGVANQN68)</button>
+        </div>
+        <div class="field">
+          <label>Portfolio Display Name (Optional)</label>
+          <input name="name" id="claim-name-input" placeholder="e.g., Westchase Distribution Center" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.35rem">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-claim">Cancel</button>
+          <button type="submit" class="btn btn-gold">Claim &amp; Sync HCAD Roll</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD TENANT LEASE MODAL -->
+  <div class="modal-backdrop" id="add-lease-modal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0;font-family:var(--serif);font-size:1.6rem">Add Commercial Lease (0052)</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-lease-modal">&times;</button>
+      </div>
+      <form class="form-stack" id="add-lease-form">
+        <div class="field">
+          <label>Property</label>
+          <select name="property_id" id="lease-prop-select"></select>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Tenant Legal Name</label>
+            <input name="tenant_name" placeholder="e.g., Gulf Energy Logistics Inc." required />
+          </div>
+          <div class="field">
+            <label>Suite / Bay</label>
+            <input name="suite_label" value="Suite 300" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Rentable SF</label>
+            <input name="rentable_sf" type="number" value="18000" required />
+          </div>
+          <div class="field">
+            <label>Monthly Base Rent ($)</label>
+            <input name="monthly_rent_dollars" type="number" value="32500" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Lease Structure</label>
+            <select name="lease_type">
+              <option value="NNN">NNN</option>
+              <option value="FSG">Full Service Gross (FSG)</option>
+              <option value="Modified Gross">Modified Gross</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Expiration Date</label>
+            <input name="expiration_on" type="date" value="2031-12-31" required />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.35rem">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-lease">Cancel</button>
+          <button type="submit" class="btn btn-gold">Mint lse_* &amp; Recompute WALT</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD PROPERTY LISTING MODAL (CMS) -->
+  <div class="modal-backdrop" id="add-listing-modal">
+    <div class="modal-box wide">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0;font-family:var(--serif);font-size:1.65rem">Add Commercial Property Listing</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-listing-modal">&times;</button>
+      </div>
+      <p class="muted" style="margin:0.35rem 0 0">Publish a new property directly to your custom-domain visitor website with live FactLot HCAD provenance and compliance checks.</p>
+      <form class="form-stack" id="add-listing-form">
+        <div class="form-row-2">
+          <div class="field">
+            <label>Property / Offering Headline</label>
+            <input name="name" placeholder="e.g., Katy Logistics Hub — Bldg C" required />
+          </div>
+          <div class="field">
+            <label>Houston Submarket</label>
+            <input name="submarket" placeholder="e.g., Katy / West Houston" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Street Address</label>
+            <input name="address" placeholder="e.g., 24500 Kingsland Blvd · Katy, TX 77494" required />
+          </div>
+          <div class="field">
+            <label>Verified FactLot Parcel ID</label>
+            <input name="record_id" value="par_GKAQ9YCGEMN95" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Asset Class</label>
+            <select name="asset_class">
+              <option value="industrial">Industrial &amp; Logistics</option>
+              <option value="office">Class-A Office</option>
+              <option value="retail">Retail &amp; Mixed-Use</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Transaction Type</label>
+            <select name="listing_type">
+              <option value="for_lease">For Lease</option>
+              <option value="for_sale">Investment Sale</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Available Area</label>
+            <input name="sf" placeholder="e.g., 145,000 SF" value="145,000 SF" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Asking Rate / Sale Price</label>
+            <input name="price_main" placeholder="e.g., $11.25 / SF NNN or $24,500,000" value="$11.25 / SF NNN" required />
+          </div>
+          <div class="field">
+            <label>Pricing Sub-Note</label>
+            <input name="price_sub" placeholder="e.g., Est. NNN $3.10/SF · Divisible to 35k SF" value="Est. NNN $3.10 / SF · Available Immediately" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Highlight Spec 2</label>
+            <input name="spec2_val" value="36' Clear" />
+          </div>
+          <div class="field">
+            <label>Highlight Spec 3</label>
+            <input name="spec3_val" value="28 Dock High" />
+          </div>
+          <div class="field">
+            <label>Assigned Listing Agent</label>
+            <select name="agent_id" id="listing-agent-select"></select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Preset Photograph (or upload custom photo below)</label>
+            <select name="image">
+              <option value="/images/prop-industrial.jpg">Class-A Tilt-Wall Industrial</option>
+              <option value="/images/prop-bayport.jpg">Port / Ship Channel Logistics Park</option>
+              <option value="/images/prop-office.jpg">Class-A Glass Office Tower</option>
+              <option value="/images/prop-retail.jpg">Luxury Open-Air Retail Pavilion</option>
+              <option value="/images/hero-houston.jpg">Uptown Twin-Tower Campus</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Website Publish Status</label>
+            <select name="status">
+              <option value="published">Publish Live to Website Immediately</option>
+              <option value="draft">Save as Internal Draft First</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Upload Custom Property Photo (Cloud Storage)</label>
+            <input type="file" id="listing-photo-upload" accept="image/jpeg,image/png,image/webp" />
+            <input type="hidden" name="uploaded_image_url" id="listing-uploaded-image-url" />
+            <div id="listing-photo-upload-status" class="muted" style="font-size:0.74rem;margin-top:0.2rem">JPG, PNG, or WebP up to 10 MB — stored durably in GCS.</div>
+          </div>
+          <div class="field">
+            <label>Upload Offering Memorandum PDF (Optional)</label>
+            <input type="file" id="listing-om-upload" accept="application/pdf" />
+            <input type="hidden" name="om_pdf_url" id="listing-uploaded-om-url" />
+            <div id="listing-om-upload-status" class="muted" style="font-size:0.74rem;margin-top:0.2rem">Attaches a downloadable OM PDF directly on your public site.</div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Property Description (Checked by Texas Brokerage Compliance Guard)</label>
+          <textarea name="description" rows="3" placeholder="Key physical specs, access corridors, power, parking, and verified offering highlights..."></textarea>
+        </div>
+        <div id="listing-form-err" style="color:#fb7185;font-size:0.8rem;display:none"></div>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.25rem">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-listing">Cancel</button>
+          <button type="submit" class="btn btn-gold">Save &amp; Publish Property</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT REAL ESTATE AGENT MODAL (BROKERAGE ADMIN) -->
+  <div class="modal-backdrop" id="add-agent-modal">
+    <div class="modal-box wide">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 id="agent-modal-title" style="margin:0;font-family:var(--serif);font-size:1.65rem">Add Licensed Real Estate Agent</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-agent-modal">&times;</button>
+      </div>
+      <p class="muted" style="margin:0.35rem 0 0">Onboard or update a broker, director, sales agent, or coordinator with portrait photo, TREC license tracking, commission plan, and public website profile.</p>
+      <form class="form-stack" id="add-agent-form">
+        <input type="hidden" name="edit_agent_id" id="agent-edit-id" />
+        <div class="form-row-2">
+          <div class="field">
+            <label>Full Name</label>
+            <input name="name" id="ag-in-name" placeholder="e.g., Devon Brooks" required />
+          </div>
+          <div class="field">
+            <label>Title</label>
+            <input name="title" id="ag-in-title" placeholder="e.g., Vice President" value="Senior Associate" required />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Workspace Role</label>
+            <select name="role" id="ag-in-role">
+              <option value="sales_agent">Sales Agent</option>
+              <option value="senior_director">Senior Director</option>
+              <option value="managing_broker">Managing Broker</option>
+              <option value="coordinator">Transaction Coordinator</option>
+              <option value="analyst">CRE Analyst</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Texas TREC License #</label>
+            <input name="license_number" id="ag-in-lic" placeholder="e.g., TX #884411" required />
+          </div>
+          <div class="field">
+            <label>License Expiration (Optional)</label>
+            <input name="license_expires_on" id="ag-in-exp" type="date" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Asset Specialty</label>
+            <input name="specialty" id="ag-in-spec" placeholder="e.g., Industrial &amp; Land" value="Industrial &amp; Leasing" />
+          </div>
+          <div class="field">
+            <label>Work Email</label>
+            <input name="email" id="ag-in-email" type="email" placeholder="agent@bayoucommercial.com" required />
+          </div>
+          <div class="field">
+            <label>Direct Phone</label>
+            <input name="phone" id="ag-in-phone" placeholder="(713) 555-0199" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Default Agent Split (%)</label>
+            <input name="split_pct" id="ag-in-split" type="number" value="75" min="10" max="100" required />
+          </div>
+          <div class="field">
+            <label>Annual House Cap ($)</label>
+            <input name="annual_cap_dollars" id="ag-in-cap" type="number" value="25000" step="1000" required />
+          </div>
+          <div class="field">
+            <label>YTD House Paid ($)</label>
+            <input name="ytd_house_dollars" id="ag-in-ytd" type="number" value="0" step="500" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Upload Advisor Portrait Photo (Cloud Storage — Optional)</label>
+          <input type="file" id="agent-photo-upload" accept="image/jpeg,image/png,image/webp" />
+          <input type="hidden" name="photo_url" id="agent-uploaded-photo-url" />
+          <div id="agent-photo-upload-status" class="muted" style="font-size:0.74rem;margin-top:0.15rem">Displayed publicly on your brokerage homepage advisory roster &amp; Person JSON-LD schema.</div>
+        </div>
+        <div class="field">
+          <label>Public Advisor Bio</label>
+          <textarea name="bio" id="ag-in-bio" rows="2" placeholder="Specializes in Greater Houston industrial leasing, tenant representation, and investment dispositions."></textarea>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" name="show_on_website" id="ag-in-vis" checked />
+          <span>Display agent publicly in the "Senior Advisory Leadership" roster on the brokerage website</span>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:0.6rem;margin-top:0.25rem">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-agent">Cancel</button>
+          <button type="submit" class="btn btn-emerald" id="agent-submit-btn">Save Team Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PRODUCTION ACCOUNT, SIGN-IN & MULTI-TENANT FIRM ONBOARDING MODAL -->
+  <div class="modal-backdrop" id="auth-modal">
+    <div class="modal-box wide">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2 style="margin:0;font-family:var(--serif);font-size:1.65rem">FactLot Account &amp; Workspace</h2>
+          <p class="muted" style="margin:0.25rem 0 0;font-size:0.82rem">Launch your own PostgreSQL 17 RLS-isolated Commercial Brokerage or Owner workspace with custom domain &amp; team seats.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-close-auth-modal">&times;</button>
+      </div>
+
+      <div id="auth-tabs-bar" style="display:flex;gap:0.5rem;margin-top:1rem">
+        <button type="button" class="btn btn-gold btn-sm" data-auth-tab="signin">Sign In</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-auth-tab="signup">Create Free Firm Account</button>
+      </div>
+
+      <div id="auth-modal-err" style="display:none;color:#fb7185;font-size:0.82rem;margin-top:0.75rem;padding:0.55rem 0.75rem;border:1px solid rgba(251,113,133,0.35);border-radius:8px;background:rgba(251,113,133,0.08)"></div>
+
+      <!-- Panel 1: Sign In -->
+      <div id="auth-panel-signin" style="display:grid;gap:0.85rem;margin-top:0.9rem">
+        <form class="form-stack" id="auth-signin-form" style="margin-top:0">
+          <div class="field">
+            <label>Work Email</label>
+            <input name="email" type="email" placeholder="principal@yourbrokerage.com" required />
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input name="password" type="password" placeholder="••••••••" required />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.6rem">
+            <button type="submit" class="btn btn-gold">Sign In to Workspace</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Panel 2: Sign Up -->
+      <div id="auth-panel-signup" style="display:none;gap:0.85rem;margin-top:0.9rem">
+        <form class="form-stack" id="auth-signup-form" style="margin-top:0">
+          <div class="field">
+            <label>Full Name</label>
+            <input name="display_name" placeholder="e.g., Jordan Vance" required />
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label>Work Email</label>
+              <input name="email" type="email" placeholder="jordan@apexcre.com" required />
+            </div>
+            <div class="field">
+              <label>Password (6+ characters)</label>
+              <input name="password" type="password" minlength="6" placeholder="Create secure password" required />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.6rem">
+            <button type="submit" class="btn btn-emerald">Create Account &amp; Continue &rarr;</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Panel 3: Multi-Tenant Brokerage / Owner Onboarding -->
+      <div id="auth-panel-onboard" style="display:none;gap:0.85rem;margin-top:0.9rem">
+        <form class="form-stack" id="auth-onboard-form" style="margin-top:0">
+          <div class="form-row-2">
+            <div class="field">
+              <label>Your Name</label>
+              <input name="display_name" id="onb-display-name" placeholder="Managing Principal" required />
+            </div>
+            <div class="field">
+              <label>Account / Stakeholder Type</label>
+              <select name="org_kind">
+                <option value="brokerage">Commercial Real Estate Brokerage (Broker / Agent / Assistant)</option>
+                <option value="owner_operator">Commercial Property Owner / Operator</option>
+                <option value="property_manager">Commercial Property Management (PM)</option>
+                <option value="tenant_org">Commercial Tenant Organization</option>
+                <option value="lender">Institutional Lender / Debt Fund</option>
+                <option value="tax_firm">Texas Property Tax Consultant Firm</option>
+                <option value="law_firm">CRE Real Estate Law Firm / Counsel</option>
+                <option value="investor_fund">Institutional Investor / Acquisition Fund</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label>Firm / Company Name</label>
+              <input name="org_name" placeholder="e.g., Apex Houston Commercial" />
+            </div>
+            <div class="field">
+              <label>Texas TREC License # (Optional)</label>
+              <input name="trec_license" placeholder="e.g., TX #9024100" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label>Custom Brokerage Domain (Optional)</label>
+              <input name="custom_domain" placeholder="e.g., apexhoustoncre.com" />
+            </div>
+            <div class="field">
+              <label>Public Website Theme</label>
+              <select name="site_theme">
+                <option value="portfolio">Portfolio (Warm Ivory &amp; Brass)</option>
+                <option value="principal">Principal (Navy &amp; Gold)</option>
+                <option value="gallery">Gallery (Architectural White)</option>
+                <option value="index">Index (Midnight Institutional)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Joining an Existing Brokerage? Paste Agent Invite Code (Optional)</label>
+            <input name="invite_code" id="onb-invite-code" placeholder="e.g., INV-A1B2C3D4E5" />
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:0.6rem">
+            <button type="submit" class="btn btn-gold">Launch RLS Workspace &rarr;</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Panel 4: Signed-In Account Summary -->
+      <div id="auth-panel-account" style="display:none;gap:0.85rem;margin-top:0.9rem">
+        <div id="auth-account-summary"></div>
+        <div style="display:flex;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;margin-top:0.25rem">
+          <button type="button" class="btn btn-secondary" id="btn-auth-create-another-org">+ Create / Join Another Firm</button>
+          <button type="button" class="btn btn-secondary" id="btn-auth-signout">Sign Out (Return to Demo)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DRILL INTO THE WEEDS: SOURCE PROOF & AUDIT DRAWER MODAL -->
+  <div class="modal-backdrop" id="weeds-drawer-modal">
+    <div class="modal-box wide">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem">
+        <div>
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.16em;color:var(--gold-bright);font-weight:700">Into The Weeds &middot; Source Proof &amp; Audit Trail</div>
+          <h2 id="weeds-drawer-title" style="margin:0.2rem 0 0;font-family:var(--serif);font-size:1.6rem">Underlying Proof</h2>
+          <div id="weeds-drawer-sub" class="muted" style="font-size:0.8rem;margin-top:0.15rem"></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-close-weeds-drawer">&times;</button>
+      </div>
+      <div id="weeds-drawer-body" style="margin-top:1rem;max-height:68vh;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- LIVE STATUS TOAST -->
+  <div class="toast-banner" id="toast-banner"></div>
+
+  <script src="/auth-client.js?v=2"></script>
+  <script src="/app.js?v=12"></script>
+  <script src="/broker-admin-pro.js?v=1"></script>
+  <script src="/stakeholders-ui.js?v=3"></script>
+  <script src="/owner-hub-flows.js?v=2"></script>
+  <script src="/growth-ui.js?v=3"></script>
+</body>
+</html>

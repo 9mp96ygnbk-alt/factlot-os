@@ -1,0 +1,24 @@
+{
+  "name": "@factlot-platform/platform-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/server.js",
+    "dev": "node --experimental-strip-types src/server.ts",
+    "test": "node --test --experimental-strip-types src/*.test.ts"
+  },
+  "dependencies": {
+    "@factlot-platform/contracts": "workspace:*",
+    "@factlot-platform/db": "workspace:*",
+    "@factlot-platform/guardrails": "workspace:*",
+    "@factlot/calc": "workspace:*",
+    "@factlot/reports": "workspace:*",
+    "@factlot/tools": "workspace:*",
+    "@hono/node-server": "^1.13.7",
+    "hono": "^4.6.14",
+    "jose": "^5.9.6"
+  }
+}

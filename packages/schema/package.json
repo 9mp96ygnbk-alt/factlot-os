@@ -1,0 +1,38 @@
+{
+  "name": "@factlot/schema",
+  "version": "0.5.0",
+  "description": "Open fact, provenance, rights, and entity data model for commercial real estate agents.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9mp96ygnbk-alt/factlot.git",
+    "directory": "packages/schema"
+  },
+  "homepage": "https://factlot.com",
+  "exports": {
+    ".": {
+      "factlot-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

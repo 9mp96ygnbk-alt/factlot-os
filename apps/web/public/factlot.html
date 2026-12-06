@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FactLot — The AI-Native Commercial Real Estate Platform</title>
+  <meta name="description" content="One unified institutional commercial real estate platform: verified public-record backbone, custom-domain brokerage sites, Broker Deal OS, Owner Asset OS, deterministic calculators, and cryptographic custody." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #06090f;
+      --bg-elevated: #0c121e;
+      --surface: #111827;
+      --surface-2: #172136;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --text-soft: #cbd5e1;
+      --muted: #8a99b3;
+      --gold: #c8a253;
+      --gold-bright: #e6c882;
+      --gold-dim: rgba(200, 162, 83, 0.14);
+      --gold-border: rgba(200, 162, 83, 0.36);
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.13);
+      --emerald-border: rgba(16, 185, 129, 0.36);
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* ---- FLOATING NAV ---- */
+    .nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+      background: rgba(6, 9, 15, 0.84); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1320px; margin: 0 auto; padding: 0.9rem 2rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.7rem; }
+    .mark {
+      width: 34px; height: 34px; border-radius: 6px;
+      border: 1px solid var(--gold-border);
+      background: linear-gradient(145deg, rgba(200, 162, 83, 0.22), rgba(200, 162, 83, 0.04));
+      display: grid; place-items: center;
+      font-family: var(--serif); font-size: 1.15rem; font-weight: 700; color: var(--gold-bright);
+    }
+    .brand-title { font-family: var(--serif); font-size: 1.32rem; font-weight: 600; line-height: 1.05; white-space: nowrap; }
+    .brand-sub { font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+    .nav-links { display: flex; align-items: center; gap: 1.5rem; font-size: 0.84rem; font-weight: 500; color: var(--text-soft); }
+    .nav-links a { white-space: nowrap; transition: color 0.16s; }
+    .nav-links a:hover { color: var(--gold-bright); }
+    .nav-cta { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      padding: 0.56rem 1.08rem; border-radius: 5px; font-family: var(--sans);
+      font-size: 0.76rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.18s ease; white-space: nowrap;
+    }
+    .btn-gold { background: linear-gradient(180deg, #d7b261, #b08a3e); color: #080b12; }
+    .btn-gold:hover { filter: brightness(1.08); }
+    .btn-outline { background: transparent; border-color: var(--border-strong); color: #fff; }
+    .btn-outline:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+
+    /* ---- HERO ---- */
+    .hero {
+      position: relative; min-height: 92vh; display: flex; align-items: flex-end; overflow: hidden;
+      padding-top: 5.5rem;
+    }
+    .hero-bg {
+      position: absolute; inset: 0;
+      background-image: url("/images/hero-houston.jpg");
+      background-size: cover; background-position: center 36%;
+      filter: saturate(0.85) brightness(0.75);
+    }
+    .hero-scrim {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 22% 28%, rgba(200, 162, 83, 0.16), transparent 46%),
+        linear-gradient(180deg, rgba(6, 9, 15, 0.55) 0%, rgba(6, 9, 15, 0.72) 55%, rgba(6, 9, 15, 0.99) 100%);
+    }
+    .hero-inner {
+      position: relative; z-index: 2; max-width: 1320px; width: 100%; margin: 0 auto;
+      padding: 5rem 2rem 3.75rem;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 0.55rem;
+      padding: 0.34rem 0.78rem; border-radius: 999px;
+      background: var(--gold-dim); border: 1px solid var(--gold-border);
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--gold-bright); margin-bottom: 1.35rem;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; }
+    .hero h1 {
+      font-family: var(--serif); font-size: clamp(2.9rem, 5.8vw, 5.1rem);
+      font-weight: 500; line-height: 1.02; letter-spacing: -0.02em;
+      margin: 0 0 1.25rem; max-width: 920px;
+    }
+    .hero h1 em { font-style: italic; color: var(--gold-bright); }
+    .hero-lede {
+      font-size: 1.1rem; color: rgba(255, 255, 255, 0.84); max-width: 680px; margin: 0 0 2.1rem;
+    }
+    .hero-actions { display: flex; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 3rem; }
+    .hero-actions .btn { padding: 0.78rem 1.45rem; font-size: 0.8rem; }
+
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem;
+      padding-top: 1.75rem; border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .st-val { font-family: var(--serif); font-size: 2.25rem; font-weight: 600; color: #fff; line-height: 1.05; }
+    .st-val.gold { color: var(--gold-bright); }
+    .st-lbl { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 0.3rem; }
+
+    /* ---- SECTIONS ---- */
+    .section { max-width: 1320px; margin: 0 auto; padding: 5.25rem 2rem; }
+    .sec-head {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap;
+      margin-bottom: 2.5rem; padding-bottom: 1.35rem; border-bottom: 1px solid var(--border);
+    }
+    .sec-kicker { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-bright); margin-bottom: 0.45rem; }
+    .sec-title { font-family: var(--serif); font-size: clamp(2rem, 3.4vw, 3.05rem); font-weight: 500; margin: 0; line-height: 1.08; }
+    .sec-note { color: var(--muted); max-width: 470px; font-size: 0.92rem; margin: 0; }
+
+    /* ---- LIVE WORKSPACE SUITE CARDS ---- */
+    .suite-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.35rem; }
+    .suite-card {
+      background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; display: flex; flex-direction: column;
+      transition: transform 0.22s ease, border-color 0.22s ease;
+    }
+    .suite-card:hover { transform: translateY(-4px); border-color: var(--gold-border); }
+    .suite-media { position: relative; height: 185px; overflow: hidden; background: #0f172a; }
+    .suite-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.55s ease; }
+    .suite-card:hover .suite-media img { transform: scale(1.04); }
+    .suite-media-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,9,15,0.15), rgba(6,9,15,0.84)); }
+    .suite-badge {
+      position: absolute; top: 0.85rem; left: 0.85rem;
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.26rem 0.62rem; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.9); color: #052e16;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+    }
+    .suite-body { padding: 1.45rem; flex: 1; display: flex; flex-direction: column; }
+    .suite-kicker { font-family: var(--mono); font-size: 0.7rem; color: var(--gold-bright); margin-bottom: 0.35rem; }
+    .suite-card h3 { font-family: var(--serif); font-size: 1.65rem; font-weight: 600; margin: 0 0 0.5rem; line-height: 1.15; }
+    .suite-card p { color: var(--text-soft); font-size: 0.88rem; margin: 0 0 1.25rem; flex: 1; }
+    .suite-link { font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-bright); }
+
+    /* ---- COMING SOON TEASER BAND ---- */
+    .teaser-band {
+      background: radial-gradient(circle at 80% 10%, rgba(200, 162, 83, 0.11), transparent 45%), #0a0f1a;
+      border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .teaser-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+    .teaser-card {
+      background: rgba(17, 24, 39, 0.72); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.5rem; display: flex; flex-direction: column; gap: 0.65rem;
+      position: relative; overflow: hidden;
+    }
+    .teaser-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+    .t-pill {
+      align-self: flex-start;
+      padding: 0.22rem 0.62rem; border-radius: 999px;
+      background: var(--gold-dim); border: 1px solid var(--gold-border);
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 600; color: var(--gold-bright);
+      letter-spacing: 0.08em; text-transform: uppercase;
+    }
+    .teaser-card h3 { font-family: var(--serif); font-size: 1.55rem; font-weight: 600; margin: 0.15rem 0 0; line-height: 1.16; }
+    .teaser-card p { font-size: 0.87rem; color: var(--text-soft); margin: 0; }
+    .t-spec {
+      margin-top: auto; padding-top: 0.85rem; border-top: 1px solid var(--border);
+      font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+    }
+
+    /* ---- AGENT PROTOCOLS & WAITLIST ---- */
+    .proto-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 1.75rem; align-items: stretch; }
+    .panel {
+      background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 2rem;
+    }
+    .endpoint-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+      padding: 0.7rem 0.9rem; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      margin-bottom: 0.6rem; font-size: 0.8rem;
+    }
+    .endpoint-row code { font-family: var(--mono); color: var(--gold-bright); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1.1rem; }
+    .form-grid input, .form-grid select {
+      width: 100%; padding: 0.72rem 0.88rem; border-radius: 5px;
+      background: var(--bg); border: 1px solid var(--border-strong); color: #fff;
+      font-family: var(--sans); font-size: 0.86rem;
+    }
+    .form-grid select option { background: #0f172a; }
+    .form-grid .full { grid-column: 1 / -1; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 2.75rem 2rem; color: var(--muted); font-size: 0.82rem;
+    }
+    .foot-inner {
+      max-width: 1320px; margin: 0 auto;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.25rem;
+    }
+    .foot-links { display: flex; gap: 1.4rem; flex-wrap: wrap; }
+    .foot-links a:hover { color: var(--gold-bright); }
+
+    @media (max-width: 1020px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      .suite-grid, .teaser-grid, .proto-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <div class="mark">FL</div>
+        <div>
+          <div class="brand-title">FactLot</div>
+          <div class="brand-sub">AI-Native CRE Platform</div>
+        </div>
+      </a>
+      <nav class="nav-links">
+        <a href="#platform">Live Platform</a>
+        <a href="#coming-soon">Coming Soon</a>
+        <a href="#agents">For AI Agents</a>
+        <a href="#early-access">Early Access</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-outline" href="/broker-site.html">Broker Demo Site &#8599;</a>
+        <a class="btn btn-gold" href="/#broker">Launch FactLot OS &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-bg"></div>
+    <div class="hero-scrim"></div>
+    <div class="hero-inner">
+      <div class="eyebrow"><span class="live-dot"></span> Greater Houston Institutional Rollout &middot; Google Cloud &amp; Vertex AI</div>
+      <h1>Every Commercial Property Fact, <em>Established Once</em> and Relied On Everywhere.</h1>
+      <p class="hero-lede">
+        FactLot unifies public appraisal rolls, deterministic underwriting calculators, custom-domain brokerage websites, AI-native deal CRM, commercial owner rent ledgers, and RFC 6962 cryptographic custody on one verifiable backbone.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-gold" href="/broker-site.html">Explore Custom-Domain Broker Site &#8599;</a>
+        <a class="btn btn-outline" href="/#broker">Open Broker Deal OS &rarr;</a>
+        <a class="btn btn-outline" href="/#owner">Open Owner Asset OS &rarr;</a>
+      </div>
+
+      <div class="stats-bar">
+        <div>
+          <div class="st-val gold">2.08M+</div>
+          <div class="st-lbl">National Parcels &middot; 46.8M Landed Rows</div>
+        </div>
+        <div>
+          <div class="st-val">123,690</div>
+          <div class="st-lbl">Greater Houston Commercial Parcels</div>
+        </div>
+        <div>
+          <div class="st-val">55+</div>
+          <div class="st-lbl">Deterministic MCP &amp; Vertex AI Tools</div>
+        </div>
+        <div>
+          <div class="st-val">RFC 6962</div>
+          <div class="st-lbl">Cryptographic Merkle Custody Proofs</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE WAVE 1 PLATFORM SUITE -->
+  <section class="section" id="platform">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Wave 1 &middot; Live in Greater Houston</div>
+        <h2 class="sec-title">One Backbone for Every CRE Stakeholder</h2>
+      </div>
+      <p class="sec-note">
+        Brokers run their own custom domain and isolated CRM; Owners manage certified rent rolls and tax protests — all sharing one tamper-evident Google Cloud record layer.
+      </p>
+    </div>
+
+    <div class="suite-grid">
+      <article class="suite-card">
+        <div class="suite-media">
+          <img src="/images/prop-industrial.jpg" alt="Custom-Domain Brokerage Sites" />
+          <div class="suite-media-scrim"></div>
+          <span class="suite-badge">&#9679; Live Now</span>
+        </div>
+        <div class="suite-body">
+          <div class="suite-kicker">FOR BROKERS &amp; AGENTS</div>
+          <h3>Custom-Domain Sites &amp; Broker Deal OS</h3>
+          <p>Launch a luxury institutional brokerage site on your own domain backed by W-4 isolated views, 4-stage Kanban deal pipeline, integer-cent commission cap waterfalls, and Draft-First AI approvals.</p>
+          <a class="suite-link" href="/broker-site.html">Preview Custom Broker Site &rarr;</a>
+        </div>
+      </article>
+
+      <article class="suite-card">
+        <div class="suite-media">
+          <img src="/images/prop-office.jpg" alt="Commercial Owner Asset OS" />
+          <div class="suite-media-scrim"></div>
+          <span class="suite-badge">&#9679; Live Now</span>
+        </div>
+        <div class="suite-body">
+          <div class="suite-kicker">FOR COMMERCIAL OWNERS</div>
+          <h3>Owner Asset OS &amp; Rent Ledger</h3>
+          <p>Live HCAD 5-year roll hydration, certified integer-cent rent rolls (<code>lse_*</code>), deterministic WALT &amp; CAM reconciliation, Texas Tax Code &sect;41.44 protest control, and 1-click Broker mandate handoff.</p>
+          <a class="suite-link" href="/#owner">Launch Owner Asset OS &rarr;</a>
+        </div>
+      </article>
+
+      <article class="suite-card">
+        <div class="suite-media">
+          <img src="/images/prop-bayport.jpg" alt="Houston Intelligence & Custody" />
+          <div class="suite-media-scrim"></div>
+          <span class="suite-badge">&#9679; Live Now</span>
+        </div>
+        <div class="suite-body">
+          <div class="suite-kicker">FOR ANALYSTS, LENDERS &amp; AI AGENTS</div>
+          <h3>Houston Record, Vertex AI &amp; Custody</h3>
+          <p>Search 123,690 Greater Houston parcels ($411.3B value), run 26+ deterministic calculators with zero hallucinated math, and certify Merkle-hashed estoppels &amp; rent rolls for lender reliance.</p>
+          <a class="suite-link" href="/#houston">Explore Houston Intelligence &rarr;</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- COMING SOON TEASERS (WAVE 2 ROADMAP) -->
+  <section class="teaser-band" id="coming-soon">
+    <div class="section">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Wave 2 Institutional Roadmap &middot; Teaser Preview</div>
+          <h2 class="sec-title">Coming Soon to FactLot</h2>
+        </div>
+        <p class="sec-note">
+          Built on the same cryptographic record IDs (<code>par_</code>, <code>lse_</code>, <code>doc_</code>) and strict multi-tenant PostgreSQL 17 RLS. Reserve early access below for Houston launch partners.
+        </p>
+      </div>
+
+      <div class="teaser-grid">
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q1</span>
+          <h3>Living Property &amp; Portfolio Brain</h3>
+          <p>An institutional memory graph that links every lease abstract, HCAD notice, permit, and email quote into a living dossier — with nightly gap detection so no renewal deadline or tax spike slips through.</p>
+          <div class="t-spec">Hybrid Vector + Entity Graph &middot; Append-Only Quote Timeline</div>
+        </article>
+
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q1</span>
+          <h3>Voice-First Mobile Field Intake</h3>
+          <p>Dictate observations while touring a Ship Channel warehouse or Energy Corridor floorplate. FactLot transcribes, matches the verified <code>par_*</code> parcel, and drafts cited CRM tour reports and follow-ups.</p>
+          <div class="t-spec">Mobile Voice Loop &middot; Draft-First Human Approval</div>
+        </article>
+
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q2</span>
+          <h3>Instant Lender &amp; Title Reliance API</h3>
+          <p>Push certified rent rolls, tenant estoppels, and CAM audits directly into lender underwriting and title commitment workflows with one-click RFC 6962 Merkle inclusion verification.</p>
+          <div class="t-spec">cre-custody-pg HA &middot; Auditable Cross-Party Reliances</div>
+        </article>
+
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q2</span>
+          <h3>National 50-State AI-Cleared Coverage</h3>
+          <p>Expanding beyond Greater Houston's 123,690 commercial parcels and Texas's 32.5M landed rows to full nationwide county CAD, GIS parcel geometry, weekly permits, and TCEQ/EPA environmental layers.</p>
+          <div class="t-spec">PostGIS Spatial Backbone &middot; Rights-Verified Ingestion</div>
+        </article>
+
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q2</span>
+          <h3>Permissioned Off-Market AI Matching</h3>
+          <p>Brokerage and owner AI agents quietly match verified tenant space requirements against off-market availabilities without exposing client identity until both principals grant mutual consent.</p>
+          <div class="t-spec">Consent-Gated Grants &middot; Zero Data Commingling</div>
+        </article>
+
+        <article class="teaser-card">
+          <span class="t-pill">Coming Soon &middot; Q2</span>
+          <h3>Automated Texas Tax Equity Packets</h3>
+          <p>Generate ARB-ready Texas Tax Code &sect;41.43(b)(3) and &sect;42.26(a)(3) unequal-appraisal evidence packets combining live same-county HCAD comps, adjustment traces, and deterministic PDF/XLSX schedules.</p>
+          <div class="t-spec">calc.tx_unequal_appraisal@1 &middot; Model-Free Reports</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- OPEN PROTOCOLS & EARLY ACCESS -->
+  <section class="section" id="agents">
+    <div class="proto-grid">
+      <div class="panel">
+        <div class="sec-kicker">Open-Source Core &amp; AI-Native Protocols</div>
+        <h2 style="font-family:var(--serif);font-size:2.1rem;font-weight:500;margin:0 0 0.75rem;line-height:1.1">Connect Any AI Agent in 60 Seconds</h2>
+        <p style="color:var(--text-soft);font-size:0.9rem;margin:0 0 1.25rem">
+          Every FactLot calculator, Record ID mint, and verified public-record query is open-source and callable over MCP, Google A2A, REST/OpenAPI 3.1, TypeScript, and Python SDKs.
+        </p>
+        <div class="endpoint-row"><span style="color:var(--muted)">MCP Server</span><code>https://record.factlot.com/mcp</code></div>
+        <div class="endpoint-row"><span style="color:var(--muted)">Google A2A Agent Card</span><code>https://record.factlot.com/.well-known/agent.json</code></div>
+        <div class="endpoint-row"><span style="color:var(--muted)">OpenAPI 3.1 Spec</span><code>https://record.factlot.com/openapi.json</code></div>
+        <div class="endpoint-row"><span style="color:var(--muted)">GitHub Open Core</span><a href="https://github.com/9mp96ygnbk-alt/factlot" target="_blank" rel="noopener"><code>github.com/9mp96ygnbk-alt/factlot</code></a></div>
+      </div>
+
+      <div class="panel" id="early-access">
+        <div class="sec-kicker">Houston Launch Cohort &middot; Wave 2 Access</div>
+        <h2 style="font-family:var(--serif);font-size:2.1rem;font-weight:500;margin:0 0 0.75rem;line-height:1.1">Reserve Early Access</h2>
+        <p style="color:var(--text-soft);font-size:0.9rem;margin:0">
+          Onboarding Greater Houston commercial brokerages, institutional property owners, and debt/equity teams for custom-domain deployment and Wave 2 previews.
+        </p>
+        <form class="form-grid" id="waitlist-form">
+          <input name="name" placeholder="Full Name" required />
+          <input name="firm" placeholder="Brokerage or Ownership Group" required />
+          <input name="email" type="email" placeholder="Work Email" required />
+          <select name="role">
+            <option value="Brokerage / Principal">Brokerage / Managing Principal</option>
+            <option value="Commercial Owner / Asset Manager">Commercial Owner / Asset Manager</option>
+            <option value="Lender / Capital Markets">Lender / Capital Markets</option>
+            <option value="AI Developer / Enterprise">AI Developer / Enterprise</option>
+          </select>
+          <input name="market" class="full" placeholder="Primary Market (e.g., Greater Houston, Dallas-Fort Worth, Austin)" />
+          <div class="full" style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:0.25rem">
+            <button class="btn btn-gold" type="submit">Request Early Access</button>
+            <span id="wl-status" style="font-size:0.82rem;color:#34d399;font-weight:600"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-inner">
+      <div><strong>FactLot</strong> &middot; The Open Fact Layer &amp; AI-Native Platform for Commercial Real Estate</div>
+      <div class="foot-links">
+        <a href="/broker-site.html">Broker Demo Site</a>
+        <a href="/#broker">Broker Deal OS</a>
+        <a href="/#owner">Owner Asset OS</a>
+        <a href="/#houston">Houston Intelligence</a>
+        <a href="https://github.com/9mp96ygnbk-alt/factlot" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById("waitlist-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("wl-status").textContent = "✓ Early access request logged for Houston cohort review.";
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>

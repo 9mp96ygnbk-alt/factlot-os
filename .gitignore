@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tgz
+.env
+.env.*
+!.env.example
+apps/web/public/firebase-config.json
+.DS_Store

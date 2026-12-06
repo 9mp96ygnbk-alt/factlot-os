@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="portfolio">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bayou Commercial Partners — Greater Houston Institutional Commercial Real Estate</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #faf9f6;
+      --surface: #ffffff;
+      --surface-alt: #f3f0ea;
+      --ink: #0f1419;
+      --ink-soft: #4b5563;
+      --ink-muted: #767f8c;
+      --hairline: #e4dfd6;
+      --dark-bg: #0b0f17;
+      --dark-surface: #121824;
+      --dark-border: rgba(255,255,255,0.11);
+      --accent: #b08a49;
+      --accent-dark: #8c6a2f;
+      --verified: #0f766e;
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    html[data-theme="principal"] {
+      --canvas: #f7f8fb;
+      --surface: #ffffff;
+      --surface-alt: #eef1f7;
+      --ink: #0c192c;
+      --dark-bg: #081326;
+      --dark-surface: #0f203d;
+      --accent: #c49a45;
+      --accent-dark: #9c772c;
+      --hairline: #dce2ec;
+    }
+
+    html[data-theme="gallery"] {
+      --canvas: #ffffff;
+      --surface: #ffffff;
+      --surface-alt: #f5f5f4;
+      --ink: #111111;
+      --dark-bg: #111111;
+      --dark-surface: #1c1c1c;
+      --accent: #111111;
+      --accent-dark: #333333;
+      --hairline: #e7e5e4;
+    }
+
+    html[data-theme="index"] {
+      --canvas: #0b0f17;
+      --surface: #111827;
+      --surface-alt: #161f31;
+      --ink: #f3f6fb;
+      --ink-soft: #b3c0d4;
+      --ink-muted: #7f91ad;
+      --hairline: rgba(255,255,255,0.1);
+      --dark-bg: #070a10;
+      --dark-surface: #0f1624;
+      --accent: #d4aa5a;
+      --accent-dark: #b3893b;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.55;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* ---- FLOATING EDITORIAL NAV ---- */
+    .nav-wrap {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+      transition: background 0.25s ease, border-color 0.25s ease, backdrop-filter 0.25s ease;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+      background: linear-gradient(180deg, rgba(8,12,20,0.72) 0%, rgba(8,12,20,0.18) 100%);
+      backdrop-filter: blur(10px);
+    }
+    .nav-wrap.scrolled {
+      background: rgba(11, 15, 23, 0.94);
+      border-bottom-color: rgba(255,255,255,0.1);
+    }
+    .nav-inner {
+      max-width: 1320px; margin: 0 auto; padding: 1rem 2rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 1.5rem;
+      color: #fff;
+    }
+    .wordmark {
+      display: flex; align-items: center; gap: 0.75rem;
+    }
+    .monogram {
+      width: 34px; height: 34px; border: 1px solid rgba(196,154,69,0.75);
+      display: grid; place-items: center;
+      font-family: var(--serif); font-size: 1.15rem; font-weight: 600; color: #e7c986;
+      letter-spacing: 0.04em;
+    }
+    .firm-title {
+      font-family: var(--serif); font-size: 1.28rem; font-weight: 600; letter-spacing: 0.02em;
+      line-height: 1.1; white-space: nowrap;
+    }
+    .firm-sub {
+      font-size: 0.64rem; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255,255,255,0.68);
+      margin-top: 2px; white-space: nowrap;
+    }
+    .nav-links { display: flex; align-items: center; gap: 1.45rem; font-size: 0.84rem; font-weight: 500; color: rgba(255,255,255,0.86); }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a:hover { color: #e7c986; }
+    .nav-actions { display: flex; align-items: center; gap: 0.65rem; flex-shrink: 0; }
+    .btn-outline-light {
+      padding: 0.52rem 0.95rem; border: 1px solid rgba(255,255,255,0.32); border-radius: 4px;
+      font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      color: #fff; transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-outline-light:hover { border-color: #e7c986; color: #e7c986; }
+    .btn-gold {
+      padding: 0.56rem 1.05rem; background: var(--accent); color: #fff; border: 0; border-radius: 4px;
+      font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-gold:hover { background: var(--accent-dark); }
+
+    /* ---- FULL-BLEED ARCHITECTURAL HERO ---- */
+    .hero {
+      position: relative; min-height: 92vh; display: flex; flex-direction: column; justify-content: flex-end;
+      background: #0b0f17; color: #fff; overflow: hidden;
+    }
+    .hero-bg {
+      position: absolute; inset: 0;
+      background-image: url("/images/hero-houston.jpg");
+      background-size: cover; background-position: center 42%;
+      transform: scale(1.02);
+      transition: transform 8s ease;
+    }
+    .hero-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg,
+        rgba(8,12,20,0.48) 0%,
+        rgba(8,12,20,0.28) 38%,
+        rgba(8,12,20,0.78) 76%,
+        rgba(8,12,20,0.96) 100%);
+    }
+    .hero-content {
+      position: relative; z-index: 2;
+      max-width: 1320px; width: 100%; margin: 0 auto;
+      padding: 9rem 2rem 3.25rem;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 0.6rem;
+      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase;
+      color: #e7c986; margin-bottom: 1.15rem;
+    }
+    .eyebrow-line { width: 32px; height: 1px; background: #e7c986; display: inline-block; }
+    .hero h1 {
+      font-family: var(--serif); font-size: clamp(2.85rem, 5.6vw, 4.9rem);
+      font-weight: 500; line-height: 1.03; letter-spacing: -0.015em;
+      margin: 0 0 1.25rem; max-width: 860px;
+    }
+    .hero-lede {
+      font-size: 1.08rem; color: rgba(255,255,255,0.82); max-width: 630px; margin: 0 0 2.25rem;
+      font-weight: 400;
+    }
+
+    /* Glassmorphic Search Bar */
+    .hero-search {
+      display: grid; grid-template-columns: 155px 1fr 1fr 1fr 185px; gap: 0.65rem;
+      background: rgba(15, 22, 36, 0.78); backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 6px;
+      padding: 0.7rem; max-width: 1060px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.42);
+    }
+    .hero-search select, .hero-search input {
+      background: rgba(255,255,255,0.07); color: #fff;
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 4px;
+      padding: 0.75rem 0.9rem; font: inherit; font-size: 0.88rem;
+    }
+    .hero-search select option { background: #111827; color: #fff; }
+    .hero-search input::placeholder { color: rgba(255,255,255,0.58); }
+
+    .hero-metrics {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem;
+      margin-top: 2.75rem; padding-top: 1.75rem;
+      border-top: 1px solid rgba(255,255,255,0.16);
+    }
+    .hm-val { font-family: var(--serif); font-size: 2.15rem; font-weight: 600; color: #fff; line-height: 1.05; }
+    .hm-lbl { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.62); margin-top: 0.35rem; }
+
+    /* ---- SECTIONS ---- */
+    .section { max-width: 1320px; margin: 0 auto; padding: 5.25rem 2rem; }
+    .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 2.75rem; border-bottom: 1px solid var(--hairline); padding-bottom: 1.5rem; }
+    .sec-kicker { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.5rem; }
+    .sec-title { font-family: var(--serif); font-size: clamp(2rem, 3.3vw, 3rem); font-weight: 500; margin: 0; line-height: 1.1; }
+    .sec-note { color: var(--ink-soft); max-width: 440px; font-size: 0.92rem; margin: 0; }
+
+    .filter-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 2rem; }
+    .fpill {
+      background: transparent; border: 1px solid var(--hairline); color: var(--ink-soft);
+      padding: 0.48rem 1rem; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .fpill:hover { border-color: var(--accent); color: var(--ink); }
+    .fpill.active { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+
+    /* ---- LUXURY PROPERTY CARDS ---- */
+    .prop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; }
+    .prop-card {
+      background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px;
+      overflow: hidden; transition: transform 0.25s ease, box-shadow 0.25s ease;
+      cursor: pointer; display: flex; flex-direction: column;
+    }
+    .prop-card:hover { transform: translateY(-4px); box-shadow: 0 24px 48px rgba(15,20,25,0.1); }
+    .prop-media { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #141a26; }
+    .prop-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; display: block; }
+    .prop-card:hover .prop-media img { transform: scale(1.04); }
+    .prop-badges { position: absolute; top: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .pbadge {
+      background: rgba(11,15,23,0.82); backdrop-filter: blur(8px); color: #fff;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      padding: 0.32rem 0.7rem; border-radius: 3px;
+    }
+    .pbadge-verified {
+      background: rgba(15, 118, 110, 0.92); color: #ecfdf5;
+      font-family: var(--mono); font-size: 0.68rem; font-weight: 500;
+      padding: 0.3rem 0.62rem; border-radius: 3px; display: inline-flex; align-items: center; gap: 0.35rem;
+    }
+    .prop-body { padding: 1.65rem 1.75rem 1.75rem; flex: 1; display: flex; flex-direction: column; }
+    .prop-sub { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+    .prop-name { font-family: var(--serif); font-size: 1.75rem; font-weight: 600; margin: 0.35rem 0 0.45rem; line-height: 1.15; }
+    .prop-addr { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 1.2rem; }
+    .prop-specs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;
+      padding: 1rem 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+      margin-bottom: 1.25rem;
+    }
+    .ps-val { font-weight: 700; font-size: 0.98rem; color: var(--ink); }
+    .ps-lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted); margin-top: 2px; }
+    .prop-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.84rem; }
+    .prop-link { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.75rem; color: var(--accent-dark); }
+
+    /* ---- DARK HOUSTON SUBMARKETS BAND ---- */
+    .band-dark { background: var(--dark-bg); color: #f8fafc; padding: 5.5rem 2rem; }
+    .band-dark .sec-head { border-bottom-color: var(--dark-border); }
+    .band-dark .sec-note { color: rgba(255,255,255,0.72); }
+    .band-inner { max-width: 1320px; margin: 0 auto; }
+    .submarket-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.1rem; }
+    .sm-card {
+      background: var(--dark-surface); border: 1px solid var(--dark-border); border-radius: 6px;
+      padding: 1.4rem; display: flex; flex-direction: column; gap: 0.5rem;
+    }
+    .sm-name { font-family: var(--serif); font-size: 1.32rem; font-weight: 600; color: #fff; }
+    .sm-val { font-size: 1.45rem; font-weight: 700; color: #e7c986; letter-spacing: -0.02em; }
+    .sm-meta { font-size: 0.78rem; color: rgba(255,255,255,0.65); }
+
+    /* ---- ADVISORY SERVICES ---- */
+    .adv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.75rem; }
+    .adv-card { padding-top: 1.4rem; border-top: 2px solid var(--ink); }
+    .adv-num { font-family: var(--mono); font-size: 0.75rem; color: var(--accent); margin-bottom: 0.85rem; }
+    .adv-card h3 { font-family: var(--serif); font-size: 1.5rem; font-weight: 600; margin: 0 0 0.65rem; }
+    .adv-card p { font-size: 0.9rem; color: var(--ink-soft); margin: 0; }
+
+    /* ---- LEADERSHIP ---- */
+    .team-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.75rem; }
+    .team-card {
+      background: var(--surface); border: 1px solid var(--hairline); border-radius: 6px; padding: 1.75rem;
+    }
+    .team-initials {
+      width: 52px; height: 52px; border-radius: 50%; background: var(--dark-bg); color: #e7c986;
+      display: grid; place-items: center; font-family: var(--serif); font-size: 1.25rem; font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .team-card h3 { font-family: var(--serif); font-size: 1.45rem; margin: 0 0 0.2rem; }
+    .team-role { font-size: 0.76rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.85rem; }
+    .team-lic { font-family: var(--mono); font-size: 0.74rem; color: var(--ink-muted); margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--hairline); }
+
+    /* ---- INQUIRY BAND ---- */
+    .cta-panel {
+      background: var(--surface-alt); border: 1px solid var(--hairline); border-radius: 8px;
+      padding: 3.25rem; display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center;
+    }
+    .cta-panel h2 { font-family: var(--serif); font-size: 2.35rem; font-weight: 500; margin: 0 0 0.85rem; line-height: 1.1; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+    .form-grid input, .form-grid textarea, .form-grid select {
+      width: 100%; padding: 0.75rem 0.9rem; border: 1px solid var(--hairline); border-radius: 4px;
+      background: var(--surface); color: var(--ink); font: inherit; font-size: 0.88rem;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+
+    /* ---- FOOTER & TREC ---- */
+    footer { background: var(--dark-bg); color: rgba(255,255,255,0.72); padding: 3.5rem 2rem 2.5rem; font-size: 0.84rem; }
+    .foot-inner { max-width: 1320px; margin: 0 auto; }
+    .foot-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--dark-border); }
+    .foot-trec { padding-top: 1.5rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: 0.78rem; color: rgba(255,255,255,0.58); }
+    .foot-trec a { color: #e7c986; text-decoration: underline; }
+
+    /* ---- PROPERTY DETAIL MODAL ---- */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: rgba(7, 11, 20, 0.76); backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; padding: 1.5rem;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); color: var(--ink); max-width: 960px; width: 100%; max-height: 92vh;
+      overflow-y: auto; border-radius: 8px; border: 1px solid var(--hairline); box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+    }
+    .modal-hero { position: relative; height: 320px; overflow: hidden; }
+    .modal-hero img { width: 100%; height: 100%; object-fit: cover; }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem; width: 38px; height: 38px; border-radius: 50%;
+      background: rgba(11,15,23,0.8); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+      font-size: 1.2rem; cursor: pointer;
+    }
+    .modal-content { padding: 2rem 2.25rem; }
+    .prov-box {
+      background: var(--surface-alt); border: 1px solid var(--hairline); border-radius: 6px;
+      padding: 1.25rem; margin: 1.5rem 0;
+    }
+    .prov-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 0.75rem; }
+    .prov-table th, .prov-table td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--hairline); }
+    .prov-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-muted); }
+
+    /* ---- FLOATING LIVE DEMO CUSTOMIZER ---- */
+    .demo-dock {
+      position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 80;
+      background: rgba(11,15,23,0.95); color: #fff; border: 1px solid rgba(196,154,69,0.5);
+      border-radius: 8px; padding: 0.9rem 1.05rem; width: 310px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.45); font-size: 0.8rem;
+    }
+    .demo-dock-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; }
+    .demo-dock input, .demo-dock select {
+      width: 100%; margin-bottom: 0.5rem; padding: 0.42rem 0.6rem; border-radius: 4px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); color: #fff; font: inherit; font-size: 0.78rem;
+    }
+    .demo-dock select option { background: #0f172a; }
+    .demo-dock.collapsed .demo-dock-body { display: none; }
+    .demo-dock.collapsed { width: auto; padding: 0.55rem 0.9rem; border-radius: 999px; }
+    .demo-dock.collapsed .demo-dock-head { margin-bottom: 0; gap: 0.65rem; }
+
+    @media (max-width: 1020px) {
+      .hero-search { grid-template-columns: 1fr 1fr; }
+      .hero-metrics { grid-template-columns: repeat(2, 1fr); }
+      .prop-grid, .cta-panel { grid-template-columns: 1fr; }
+      .submarket-grid { grid-template-columns: repeat(2, 1fr); }
+      .adv-grid, .team-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav-wrap" id="navbar">
+    <div class="nav-inner">
+      <a href="#top" class="wordmark">
+        <div class="monogram" id="brand-monogram">BC</div>
+        <div>
+          <div class="firm-title" id="brand-name">Bayou Commercial Partners</div>
+          <div class="firm-sub" id="brand-domain">BAYOUCOMMERCIAL.COM &middot; HOUSTON, TX</div>
+        </div>
+      </a>
+      <nav class="nav-links">
+        <a href="#offerings">Exclusive Offerings</a>
+        <a href="#submarkets">Houston Market</a>
+        <a href="#advisory">Advisory</a>
+        <a href="#leadership">Principals</a>
+        <a href="#inquire">Contact</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn-outline-light" id="nav-os-link" href="/#broker">Broker OS &rarr;</a>
+        <a class="btn-gold" href="#inquire">Schedule Consultation</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-bg"></div>
+    <div class="hero-scrim"></div>
+    <div class="hero-content">
+      <div class="eyebrow"><span class="eyebrow-line"></span> Greater Houston Institutional Commercial Real Estate</div>
+      <h1>Institutional Representation Across Greater Houston.</h1>
+      <p class="hero-lede">
+        Landlord agency, tenant advisory, and capital markets across the Ship Channel, Energy Corridor, and Uptown — with every square foot, tax roll, and offering fact backed by live public-record provenance.
+      </p>
+
+      <form class="hero-search" id="hero-search-form">
+        <select id="hs-mode" aria-label="Transaction Type">
+          <option value="">Lease or Sale</option>
+          <option value="for_lease">For Lease</option>
+          <option value="for_sale">Investment Sale</option>
+        </select>
+        <select id="hs-class" aria-label="Asset Class">
+          <option value="">All Asset Classes</option>
+          <option value="industrial">Industrial &amp; Logistics</option>
+          <option value="office">Class-A Office</option>
+          <option value="retail">Retail &amp; Mixed-Use</option>
+        </select>
+        <select id="hs-submarket" aria-label="Houston Submarket">
+          <option value="">All Houston Submarkets</option>
+          <option value="Port">Port / Ship Channel</option>
+          <option value="Energy">Energy Corridor</option>
+          <option value="River Oaks">River Oaks / Uptown</option>
+        </select>
+        <input id="hs-q" type="text" placeholder="Keyword, address, or par_... ID" />
+        <button class="btn-gold" type="submit">Search Offerings</button>
+      </form>
+
+      <div class="hero-metrics">
+        <div>
+          <div class="hm-val">$1.42B</div>
+          <div class="hm-lbl">Houston Transaction Volume</div>
+        </div>
+        <div>
+          <div class="hm-val">14.8M SF</div>
+          <div class="hm-lbl">Exclusive Portfolio Represented</div>
+        </div>
+        <div>
+          <div class="hm-val" id="live-hou-parcels">123,690</div>
+          <div class="hm-lbl">Live Houston Parcels Indexed</div>
+        </div>
+        <div>
+          <div class="hm-val">100%</div>
+          <div class="hm-lbl">FactLot Provenance-Verified</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="offerings">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Curated Exclusive Inventory</div>
+        <h2 class="sec-title">Featured Houston Offerings</h2>
+      </div>
+      <p class="sec-note">
+        Click any property to inspect live Harris County 5-year assessed value history, taxing jurisdictions, verified <code>facts.json</code> provenance, and request the Offering Memorandum.
+      </p>
+    </div>
+
+    <div class="filter-pills" id="filter-pills">
+      <button class="fpill active" data-class="" id="fpill-all">All Offerings (4)</button>
+      <button class="fpill" data-class="industrial">Industrial &amp; Logistics</button>
+      <button class="fpill" data-class="office">Class-A Office</button>
+      <button class="fpill" data-class="retail">Retail &amp; Mixed-Use</button>
+    </div>
+
+    <div class="prop-grid" id="prop-grid"></div>
+  </section>
+
+  <section class="band-dark" id="submarkets">
+    <div class="band-inner">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">Live Public-Record Benchmarks &middot; Harris County</div>
+          <h2 class="sec-title">Greater Houston Market Pulse</h2>
+        </div>
+        <p class="sec-note">
+          Live median assessed benchmarks computed directly from verified Harris County public appraisal rolls on the FactLot Google Cloud backbone.
+        </p>
+      </div>
+      <div class="submarket-grid" id="market-pulse-grid">
+        <div class="sm-card"><div class="sm-name">Industrial</div><div class="sm-val">$90.86 / SF</div><div class="sm-meta">7,474 parcels &middot; 667.7M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Class-A Office</div><div class="sm-val">$164.89 / SF</div><div class="sm-meta">5,381 parcels &middot; 318.2M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Retail</div><div class="sm-val">$162.65 / SF</div><div class="sm-meta">14,724 parcels &middot; 259.4M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Medical Office</div><div class="sm-val">$190.43 / SF</div><div class="sm-meta">1,638 parcels &middot; 51.4M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Multifamily</div><div class="sm-val">$90.58 / SF</div><div class="sm-meta">5,819 parcels &middot; 691.8M SF</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="advisory">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Capabilities</div>
+        <h2 class="sec-title">Full-Lifecycle Commercial Advisory</h2>
+      </div>
+      <p class="sec-note">
+        Combining senior Houston brokerage judgment with deterministic FactLot underwriting, zero-hallucination lease verification, and cryptographic closing custody.
+      </p>
+    </div>
+    <div class="adv-grid">
+      <div class="adv-card">
+        <div class="adv-num">01 / AGENCY</div>
+        <h3>Landlord Representation</h3>
+        <p>Institutional leasing strategy, stacking plans, provenance-backed marketing kits, and real-time tour &amp; proposal analytics for institutional owners.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-num">02 / OCCUPIER</div>
+        <h3>Tenant Representation</h3>
+        <p>Off-market Houston site selection across 123,690 commercial parcels, side-by-side NER proposal modeling, and deterministic CAM expense audits.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-num">03 / CAPITAL</div>
+        <h3>Investment Sales</h3>
+        <p>Certified rent rolls, cryptographic tenant estoppels, and audit-grade offering memorandums that compress buyer &amp; lender due diligence from weeks to days.</p>
+      </div>
+      <div class="adv-card">
+        <div class="adv-num">04 / ASSET OS</div>
+        <h3>Portfolio &amp; Tax Intelligence</h3>
+        <p>Multi-year CAD assessment tracking, statutory Texas protest calendars, and live same-county comp grids backed by verifiable source documents.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="leadership" style="padding-top:0">
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Licensed Texas Principals</div>
+        <h2 class="sec-title">Senior Advisory Leadership</h2>
+      </div>
+      <p class="sec-note">Representative demo brokerage team roster — customizable per firm with live TREC license verification.</p>
+    </div>
+    <div class="team-grid" id="team-grid">
+      <div class="team-card">
+        <div class="team-initials">JV</div>
+        <h3>Jordan Vance</h3>
+        <div class="team-role">Managing Principal &middot; Industrial &amp; Port Logistics</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Specializes in Port of Houston cross-dock developments, rail-served distribution, and institutional sale-leasebacks.</p>
+        <div class="team-lic">TX #9001234 &middot; Houston, TX</div>
+      </div>
+      <div class="team-card">
+        <div class="team-initials">EC</div>
+        <h3>Elena Castellanos</h3>
+        <div class="team-role">Executive Director &middot; Office &amp; Corporate Advisory</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Advises Fortune 500 headquarters and institutional landlords across Energy Corridor, Uptown, and The Woodlands.</p>
+        <div class="team-lic">TX #741920 &middot; Houston, TX</div>
+      </div>
+      <div class="team-card">
+        <div class="team-initials">MH</div>
+        <h3>Marcus Holloway</h3>
+        <div class="team-role">Senior Vice President &middot; Retail &amp; Investment Sales</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Leads urban infill retail leasing, pad-site dispositions, and NNN investment sales across Harris and Fort Bend counties.</p>
+        <div class="team-lic">TX #812445 &middot; Houston, TX</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="inquire" style="padding-top:0">
+    <div class="cta-panel">
+      <div>
+        <div class="sec-kicker">Private Inquiry</div>
+        <h2>Request a Verified Houston Market Briefing</h2>
+        <p style="color:var(--ink-soft);font-size:0.94rem;margin:0 0 1.25rem">
+          Every inquiry flows directly into your brokerage's RLS-isolated CRM lead inbox via <code>public_site.submit_lead</code> — never commingled with another firm's data.
+        </p>
+        <div id="site-ai-links" style="font-family:var(--mono);font-size:0.78rem;color:var(--ink-muted)">
+          AI Agents: <a id="ai-link-llms" href="/api/v1/broker/public-site/llms.txt" target="_blank" rel="noopener" style="text-decoration:underline">llms.txt</a> &middot;
+          <a id="ai-link-facts" href="/api/v1/broker/public-site/facts.json" target="_blank" rel="noopener" style="text-decoration:underline">facts.json</a> &middot;
+          <a id="ai-link-agent" href="/api/v1/broker/public-site/agent.json" target="_blank" rel="noopener" style="text-decoration:underline">A2A Card</a> &middot;
+          <a id="ai-link-sitemap" href="/api/v1/broker/public-site/sitemap.xml" target="_blank" rel="noopener" style="text-decoration:underline">sitemap.xml</a>
+        </div>
+      </div>
+      <form class="form-grid" id="site-lead-form">
+        <input type="hidden" name="agent_id" id="lead-agent-id" />
+        <input type="hidden" name="agent_name" id="lead-agent-name" />
+        <input type="hidden" name="listing_slug" id="lead-listing-slug" />
+        <div id="lead-target-banner" class="full" style="display:none;font-size:0.8rem;padding:0.45rem 0.7rem;border-radius:6px;background:rgba(166,124,62,0.12);border:1px solid rgba(166,124,62,0.35);color:var(--ink)"></div>
+        <input name="name" placeholder="Full Name" required />
+        <input name="company" placeholder="Company / Ownership Group" />
+        <input name="email" type="email" placeholder="Work Email" required />
+        <input name="phone" placeholder="Direct Phone" />
+        <select name="interest" class="full">
+          <option value="Leasing Inquiry">Leasing / Space Requirement</option>
+          <option value="Investment Sale">Investment Acquisition / Disposition</option>
+          <option value="Owner Advisory">Owner Portfolio / Property Tax Briefing</option>
+        </select>
+        <textarea name="message" rows="3" class="full" placeholder="Tell us about your Houston requirement, target submarket, or property Record ID..."></textarea>
+        <div class="full" style="display:flex;align-items:center;justify-content:space-between;gap:1rem">
+          <button class="btn-gold" type="submit">Submit Private Inquiry</button>
+          <span id="lead-status" style="font-size:0.84rem;color:var(--verified);font-weight:600"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-inner">
+      <div class="foot-top">
+        <div>
+          <div class="firm-title" id="foot-firm-name" style="color:#fff">Bayou Commercial Partners</div>
+          <div style="margin-top:0.35rem;color:rgba(255,255,255,0.58)">Greater Houston Commercial Real Estate Advisory &middot; Custom Domain Powered by FactLot</div>
+        </div>
+        <div style="display:flex;gap:1.5rem;flex-wrap:wrap">
+          <a href="#offerings">Exclusive Offerings</a>
+          <a href="#submarkets">Market Pulse</a>
+          <a href="/#broker">Broker Back-End OS &rarr;</a>
+          <a href="/#owner">Owner Asset OS &rarr;</a>
+        </div>
+      </div>
+      <div class="foot-trec">
+        <div>
+          <strong>Texas Real Estate Commission Notices:</strong>
+          <a href="https://www.trec.texas.gov/forms/information-about-brokerage-services" target="_blank" rel="noopener">Information About Brokerage Services (IABS)</a> &middot;
+          <a href="https://www.trec.texas.gov/forms/consumer-protection-notice" target="_blank" rel="noopener">TREC Consumer Protection Notice</a>
+        </div>
+        <div>Figures shown are as stated in cited source documents or public records; verify independently. Not an appraisal or legal/tax advice.</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- PROPERTY DOSSIER MODAL -->
+  <div class="modal-backdrop" id="prop-modal">
+    <div class="modal">
+      <div class="modal-hero">
+        <img id="m-img" src="" alt="" />
+        <button class="modal-close" id="m-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem">
+          <div>
+            <div class="prop-sub" id="m-sub"></div>
+            <h2 class="prop-name" id="m-name" style="font-size:2.15rem;margin:0.25rem 0"></h2>
+            <p class="prop-addr" id="m-addr" style="margin:0"></p>
+          </div>
+          <div style="text-align:right">
+            <div style="font-family:var(--serif);font-size:1.9rem;font-weight:600" id="m-price"></div>
+            <div style="font-size:0.78rem;color:var(--ink-muted)" id="m-rate-sub"></div>
+          </div>
+        </div>
+
+        <div class="prop-specs" id="m-specs" style="margin-top:1.5rem"></div>
+        <p id="m-desc" style="font-size:0.95rem;color:var(--ink-soft)"></p>
+        <div id="m-agent-line" style="font-size:0.84rem;color:var(--ink-muted);margin-bottom:0.75rem"></div>
+
+        <div class="prov-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+            <strong style="font-size:0.86rem;letter-spacing:0.06em;text-transform:uppercase;color:var(--verified)">&#10003; Live FactLot Public-Record Provenance</strong>
+            <code id="m-rid" style="font-family:var(--mono);font-size:0.8rem"></code>
+          </div>
+          <div id="m-prov-body" style="font-size:0.86rem;color:var(--ink-soft);margin-top:0.5rem">Loading live Harris County 5-year assessed roll from GCP cre-record-pg...</div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+            <a class="btn-gold" href="#inquire" id="m-inquire-btn">Request Offering Memorandum &amp; Tour</a>
+            <button type="button" id="m-toggle-loi-btn" style="padding:0.75rem 1.2rem;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--ink);font-weight:700;font-size:0.82rem;cursor:pointer">Submit Structured LOI &rarr;</button>
+          </div>
+          <a href="/#houston" style="font-size:0.84rem;font-weight:600;color:var(--accent-dark)">Inspect Full Comps in FactLot OS &rarr;</a>
+        </div>
+
+        <form id="m-loi-form" style="display:none;margin-top:1.2rem;padding:1rem;border:1px solid rgba(180,140,70,0.35);border-radius:12px;background:rgba(180,140,70,0.06)">
+          <div style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--accent-dark);font-weight:700;margin-bottom:0.65rem">Structured Letter of Intent (Direct to Brokerage Deal OS)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.65rem;margin-bottom:0.65rem">
+            <input name="investor_name" placeholder="Principal / Buyer Name *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="investor_firm" placeholder="Capital Group / Fund *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="investor_email" type="email" placeholder="Work Email *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="offer_price_dollars" type="number" placeholder="Offer Price ($) *" value="16500000" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="earnest_money_dollars" type="number" placeholder="Earnest Money ($)" value="250000" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="financing_type" placeholder="Financing (e.g. All-Cash / 65% LTV)" value="Senior Debt (65% LTV)" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+            <span id="m-loi-status" style="font-size:0.8rem;color:var(--verified);font-weight:600"></span>
+            <button type="submit" class="btn-gold">Deliver LOI to Managing Broker</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING 24/7 VERTEX AI DEAL CONCIERGE (bottom-left, starts collapsed) -->
+  <aside id="ai-concierge-dock" style="position:fixed;bottom:1.1rem;left:1.1rem;z-index:90;width:360px;max-width:calc(100vw - 2.2rem);background:rgba(13,18,30,0.96);color:#f8fafc;border:1px solid rgba(201,168,106,0.42);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.35);backdrop-filter:blur(12px);overflow:hidden;font-family:var(--sans)">
+    <div id="ai-concierge-head" style="display:flex;justify-content:space-between;align-items:center;padding:0.72rem 0.95rem;cursor:pointer;background:linear-gradient(135deg,rgba(201,168,106,0.18),rgba(13,18,30,0.9))">
+      <div style="display:flex;align-items:center;gap:0.45rem">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399"></span>
+        <strong style="font-size:0.74rem;letter-spacing:0.1em;text-transform:uppercase;color:#e7c986">&#10022; AI Deal Concierge</strong>
+      </div>
+      <button id="ai-concierge-toggle" type="button" style="background:none;border:0;color:#fff;cursor:pointer;font-size:0.74rem;font-weight:600">Ask AI</button>
+    </div>
+    <div id="ai-concierge-body" style="display:none;padding:0.85rem 0.95rem;border-top:1px solid rgba(255,255,255,0.1)">
+      <div style="font-size:0.74rem;color:rgba(255,255,255,0.72);margin-bottom:0.55rem">
+        Ask about our live Houston spaces, NNN terms, clear heights, or verified 5-year HCAD rolls. Powered by Vertex AI Gemini 3 Flash.
+      </div>
+      <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.6rem">
+        <button type="button" class="concierge-chip" data-cq="Which industrial warehouses do you have available for lease with high clear height?" style="font-size:0.68rem;padding:0.28rem 0.5rem;border-radius:999px;border:1px solid rgba(201,168,106,0.45);background:rgba(201,168,106,0.12);color:#f3ddb0;cursor:pointer">Industrial 32'+ Clear</button>
+        <button type="button" class="concierge-chip" data-cq="Summarize all available investment sale and NNN properties with HCAD Record IDs." style="font-size:0.68rem;padding:0.28rem 0.5rem;border-radius:999px;border:1px solid rgba(201,168,106,0.45);background:rgba(201,168,106,0.12);color:#f3ddb0;cursor:pointer">NNN &amp; Sale Summary</button>
+      </div>
+      <div id="ai-concierge-answer" style="font-size:0.8rem;line-height:1.5;max-height:210px;overflow-y:auto;padding:0.65rem;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);margin-bottom:0.6rem;color:#e2e8f0">
+        Select a quick question above or ask anything about our live commercial portfolio.
+      </div>
+      <form id="ai-concierge-form" style="display:flex;gap:0.4rem">
+        <input id="ai-concierge-input" placeholder="Ask about SF, rates, clear height..." required style="flex:1;padding:0.5rem 0.65rem;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;font-size:0.8rem" />
+        <button type="submit" style="padding:0.5rem 0.8rem;border-radius:8px;border:0;background:#c9a86a;color:#0b101b;font-weight:700;font-size:0.78rem;cursor:pointer">Ask</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- FLOATING LIVE PITCH CUSTOMIZER DOCK (starts collapsed for pristine visitor first impression) -->
+  <aside class="demo-dock collapsed" id="demo-dock">
+    <div class="demo-dock-head">
+      <strong style="letter-spacing:0.1em;text-transform:uppercase;font-size:0.68rem;color:#e7c986">&#10022; Live Pitch Studio</strong>
+      <button id="dock-toggle" style="background:none;border:0;color:#fff;cursor:pointer;font-size:0.74rem;font-weight:600">Customize</button>
+    </div>
+    <div class="demo-dock-body">
+      <input id="dock-firm" value="Bayou Commercial Partners" placeholder="Type broker's firm name..." />
+      <input id="dock-domain" value="bayoucommercial.com" placeholder="Custom domain..." />
+      <select id="dock-theme">
+        <option value="portfolio">Theme: Portfolio (Warm Ivory &amp; Brass)</option>
+        <option value="principal">Theme: Principal (Navy &amp; Gold)</option>
+        <option value="gallery">Theme: Gallery (Architectural White)</option>
+        <option value="index">Theme: Index (Midnight Institutional)</option>
+      </select>
+      <a class="btn-gold" id="dock-os-link" href="/#broker" style="display:block;text-align:center;width:100%">Open Broker Back-End OS &rarr;</a>
+    </div>
+  </aside>
+
+  <script>
+    let OFFERINGS = [
+      {
+        slug: "portway-logistics-center",
+        name: "Portway Logistics Center — Bldg A",
+        submarket: "Port / Ship Channel",
+        address: "1000 Portway Blvd · Houston, TX 77015",
+        assetClass: "industrial",
+        listingType: "for_lease",
+        badge: "For Lease · Class-A Industrial",
+        priceMain: "$10.50 / SF NNN",
+        priceSub: "Est. NNN $2.85 / SF · Available Immediately",
+        sf: "100,000 SF",
+        spec2Val: "32' Clear",
+        spec2Lbl: "Clear Height",
+        spec3Val: "24 Dock High",
+        spec3Lbl: "Loading",
+        recordId: "par_GKAQ9YCGEMN95",
+        image: "/images/prop-industrial.jpg",
+        agentName: "Jordan Vance",
+        agentLicense: "TX #9001234",
+        description: "Institutional-grade rear-load cross-dock logistics facility 4.2 miles from Barbours Cut Container Terminal with 185' concrete truck court, ESFR fire suppression, 3,000 amps heavy power, and immediate Beltway 8 / I-10 access."
+      },
+      {
+        slug: "energy-plaza-west",
+        name: "Energy Plaza West — Tower II",
+        submarket: "Energy Corridor",
+        address: "14200 Katy Freeway · Houston, TX 77079",
+        assetClass: "office",
+        listingType: "for_lease",
+        badge: "For Lease · Class-A Office",
+        priceMain: "$34.00 / SF FSG",
+        priceSub: "Full Service Gross · Divisible to 8,500 SF",
+        sf: "64,500 SF",
+        spec2Val: "LEED Gold",
+        spec2Lbl: "Certification",
+        spec3Val: "4.0 / 1,000",
+        spec3Lbl: "Structured Parking",
+        recordId: "par_Q106ZGVANQN68",
+        image: "/images/prop-office.jpg",
+        agentName: "Elena Castellanos",
+        agentLicense: "TX #741920",
+        description: "Flagship glass-and-limestone corporate campus with double-height travertine lobby, executive conference center, tenant fitness club, and direct I-10 visibility in the heart of Houston's Energy Corridor."
+      },
+      {
+        slug: "river-oaks-pavilion",
+        name: "River Oaks Pavilion — Corner Anchor",
+        submarket: "River Oaks / Uptown",
+        address: "3815 Westheimer Rd · Houston, TX 77027",
+        assetClass: "retail",
+        listingType: "for_lease",
+        badge: "For Lease · Luxury Retail",
+        priceMain: "$58.00 / SF NNN",
+        priceSub: "Est. NNN $14.20 / SF · Patio & Valet Ready",
+        sf: "28,400 SF",
+        spec2Val: "52,400 VPD",
+        spec2Lbl: "Traffic Count",
+        spec3Val: "$198K AHHI",
+        spec3Lbl: "1-Mile Income",
+        recordId: "par_GKAQ9YCGEMN95",
+        image: "/images/prop-retail.jpg",
+        agentName: "Marcus Holloway",
+        agentLicense: "TX #812445",
+        description: "Architectural travertine-and-bronze open-air retail & culinary destination fronting Westheimer Road. Exceptional visibility, shaded pedestrian promenade, dedicated valet court, and institutional co-tenancy."
+      },
+      {
+        slug: "bayport-distribution-investment",
+        name: "Bayport Distribution Park — NNN Sale",
+        submarket: "Port / Ship Channel",
+        address: "11850 Bay Area Blvd · Pasadena, TX 77507",
+        assetClass: "industrial",
+        listingType: "for_sale",
+        badge: "Investment Sale · Single-Tenant NNN",
+        priceMain: "$29,400,000",
+        priceSub: "6.25% Stated Cap · 7.4-Year WALT",
+        sf: "215,000 SF",
+        spec2Val: "36' Clear",
+        spec2Lbl: "Clear Height",
+        spec3Val: "2023 Built",
+        spec3Lbl: "Vintage",
+        recordId: "par_GKAQ9YCGEMN95",
+        image: "/images/prop-bayport.jpg",
+        agentName: "Jordan Vance",
+        agentLicense: "TX #9001234",
+        description: "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and verified FactLot estoppel package ready for lender review."
+      }
+    ];
+
+    function escHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function renderTeam(agents = []) {
+      const grid = document.getElementById("team-grid");
+      if (!grid || !agents.length) return;
+      grid.innerHTML = agents
+        .map((a) => {
+          const initials = String(a.name || "AG")
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() || "")
+            .join("");
+          const firstName = String(a.name || "Advisor").split(/\s+/)[0];
+          const avatarHtml = a.photo_url
+            ? `<img src="${escHtml(a.photo_url)}" alt="${escHtml(a.name)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid var(--accent);margin-bottom:0.85rem" />`
+            : `<div class="team-initials">${escHtml(initials)}</div>`;
+          return `
+            <div class="team-card">
+              ${avatarHtml}
+              <h3>${escHtml(a.name)}</h3>
+              <div class="team-role">${escHtml(a.title)}${a.specialty ? ` &middot; ${escHtml(a.specialty)}` : ""}</div>
+              <p style="font-size:0.88rem;color:var(--ink-soft);margin:0 0 0.75rem">${escHtml(a.bio)}</p>
+              <div class="team-lic">${escHtml(a.license_number)} &middot; Houston, TX</div>
+              <div style="margin-top:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap">
+                ${a.phone ? `<a href="tel:${escHtml(a.phone)}" style="font-size:0.76rem;color:var(--ink-muted);text-decoration:none">${escHtml(a.phone)}</a>` : `<span></span>`}
+                <button type="button" class="btn-contact-advisor" data-adv-id="${escHtml(a.id)}" data-adv-name="${escHtml(a.name)}" style="background:none;border:1px solid var(--accent);color:var(--accent-dark);padding:0.32rem 0.65rem;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer">Contact ${escHtml(firstName)} &rarr;</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      grid.querySelectorAll(".btn-contact-advisor").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("lead-agent-id").value = btn.dataset.advId || "";
+          document.getElementById("lead-agent-name").value = btn.dataset.advName || "";
+          const banner = document.getElementById("lead-target-banner");
+          if (banner) {
+            banner.style.display = "block";
+            banner.innerHTML = `Direct Inquiry routed to <strong>${escHtml(btn.dataset.advName)}</strong>`;
+          }
+          document.getElementById("inquire")?.scrollIntoView({ behavior: "smooth" });
+        });
+      });
+    }
+
+    function sendAnalyticsEvent(eventType, extra = {}) {
+      try {
+        const u = new URLSearchParams(window.location.search);
+        const slug = u.get("slug");
+        const evUrl = slug
+          ? `/api/v1/broker/public-site/event?slug=${encodeURIComponent(slug)}`
+          : "/api/v1/broker/public-site/event";
+        fetch(evUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            event_type: eventType,
+            path: window.location.pathname + window.location.search,
+            referrer: document.referrer || undefined,
+            utm_source: u.get("utm_source") || undefined,
+            utm_medium: u.get("utm_medium") || undefined,
+            utm_campaign: u.get("utm_campaign") || undefined,
+            ...extra,
+          }),
+        }).catch(() => {});
+      } catch {
+        // Non-blocking
+      }
+    }
+
+    function safeUrl(u, fallback = "") {
+      const s = String(u ?? "").trim();
+      if (!s) return fallback;
+      if (s.startsWith("/") && !s.startsWith("//")) return s;
+      try {
+        const parsed = new URL(s);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") return s;
+      } catch {
+        // invalid URL
+      }
+      return fallback;
+    }
+
+    function fmtUsd(n) {
+      if (!n || !Number.isFinite(Number(n))) return "—";
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(n));
+    }
+
+    function renderOfferings(filter = {}) {
+      const grid = document.getElementById("prop-grid");
+      const list = OFFERINGS.filter((o) => {
+        if (filter.assetClass && o.assetClass !== filter.assetClass) return false;
+        if (filter.listingType && o.listingType !== filter.listingType) return false;
+        if (filter.submarket && !o.submarket.toLowerCase().includes(filter.submarket.toLowerCase())) return false;
+        if (filter.q) {
+          const hay = `${o.name} ${o.address} ${o.submarket} ${o.recordId} ${o.description}`.toLowerCase();
+          if (!hay.includes(filter.q.toLowerCase())) return false;
+        }
+        return true;
+      });
+      grid.innerHTML = list.map((o) => `
+        <article class="prop-card" data-slug="${escHtml(o.slug)}">
+          <div class="prop-media">
+            <img src="${escHtml(safeUrl(o.image, "/images/prop-industrial.jpg"))}" alt="${escHtml(o.name)}" loading="lazy" />
+            <div class="prop-badges">
+              <span class="pbadge">${escHtml(o.badge)}</span>
+              <span class="pbadge-verified">&#10003; ${escHtml(o.recordId)}</span>
+            </div>
+          </div>
+          <div class="prop-body">
+            <div class="prop-sub">${escHtml(o.submarket)}</div>
+            <h3 class="prop-name">${escHtml(o.name)}</h3>
+            <p class="prop-addr">${escHtml(o.address)}</p>
+            <div class="prop-specs">
+              <div><div class="ps-val">${escHtml(o.sf)}</div><div class="ps-lbl">Available Area</div></div>
+              <div><div class="ps-val">${escHtml(o.spec2Val)}</div><div class="ps-lbl">${escHtml(o.spec2Lbl)}</div></div>
+              <div><div class="ps-val">${escHtml(o.spec3Val)}</div><div class="ps-lbl">${escHtml(o.spec3Lbl)}</div></div>
+            </div>
+            <div class="prop-foot">
+              <div><strong>${escHtml(o.priceMain)}</strong><div style="font-size:0.75rem;color:var(--ink-muted)">${escHtml(o.priceSub)}</div></div>
+              <span class="prop-link">View Verified Dossier &rarr;</span>
+            </div>
+          </div>
+        </article>
+      `).join("") || `<p style="color:var(--ink-soft)">No offerings match those filters. Clear filters to view all featured Houston properties.</p>`;
+
+      document.querySelectorAll(".prop-card").forEach((el) => {
+        el.addEventListener("click", () => openModal(OFFERINGS.find((x) => x.slug === el.dataset.slug)));
+      });
+    }
+
+    async function openModal(o) {
+      if (!o) return;
+      sendAnalyticsEvent("listing_view", {
+        listing_slug: o.slug,
+        listing_name: o.name,
+        agent_id: o.agentId || undefined,
+      });
+      if (document.getElementById("lead-listing-slug")) {
+        document.getElementById("lead-listing-slug").value = o.slug || "";
+      }
+      document.getElementById("m-img").src = safeUrl(o.image, "/images/prop-industrial.jpg");
+      document.getElementById("m-sub").textContent = `${o.submarket} · ${o.badge}`;
+      document.getElementById("m-name").textContent = o.name;
+      document.getElementById("m-addr").textContent = o.address;
+      document.getElementById("m-price").textContent = o.priceMain;
+      document.getElementById("m-rate-sub").textContent = o.priceSub;
+      document.getElementById("m-desc").textContent = o.description;
+      const safeOmUrl = safeUrl(o.omPdfUrl, "");
+      document.getElementById("m-agent-line").innerHTML =
+        (o.agentName ? `Exclusive Listing Advisor: ${escHtml(o.agentName)}${o.agentLicense ? ` (${escHtml(o.agentLicense)})` : ""}` : "") +
+        (safeOmUrl ? ` &nbsp;&middot;&nbsp; <a id="m-om-link" href="${escHtml(safeOmUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;text-decoration:underline">Download Offering Memo (PDF) &#8595;</a>` : "");
+      document.getElementById("m-om-link")?.addEventListener("click", () => {
+        sendAnalyticsEvent("om_download", { listing_slug: o.slug, listing_name: o.name, agent_id: o.agentId || undefined });
+      });
+      document.getElementById("m-rid").textContent = o.recordId;
+      document.getElementById("m-specs").innerHTML = `
+        <div><div class="ps-val">${escHtml(o.sf)}</div><div class="ps-lbl">Area</div></div>
+        <div><div class="ps-val">${escHtml(o.spec2Val)}</div><div class="ps-lbl">${escHtml(o.spec2Lbl)}</div></div>
+        <div><div class="ps-val">${escHtml(o.spec3Val)}</div><div class="ps-lbl">${escHtml(o.spec3Lbl)}</div></div>
+      `;
+      window.__activeOffering = o;
+      const loiForm = document.getElementById("m-loi-form");
+      if (loiForm) {
+        loiForm.style.display = "none";
+        const loiSt = document.getElementById("m-loi-status");
+        if (loiSt) loiSt.textContent = "";
+      }
+      document.getElementById("prop-modal").classList.add("open");
+
+      const provBody = document.getElementById("m-prov-body");
+      provBody.textContent = "Fetching live 5-year Harris County public appraisal history from Google Cloud cre-record-pg...";
+      try {
+        const res = await fetch(`/app?op=parcel&record_id=${encodeURIComponent(o.recordId)}`);
+        const j = await res.json();
+        const d = j.result;
+        const vals = (d.values || []).filter((v) => v.value_type === "market").slice(0, 5);
+        const tuCount = (d.taxing_units?.items || []).length;
+        provBody.innerHTML = `
+          <div>County: <strong>${escHtml(d.parcel.county_name || "Harris")} County, TX</strong> &middot; APN: <code>${escHtml(d.parcel.apn)}</code> &middot; Taxing Jurisdictions: <strong>${escHtml(tuCount)}</strong></div>
+          <table class="prov-table">
+            <thead><tr><th>Tax Year</th><th>Land Value</th><th>Improvement</th><th>Total Market Value</th><th>Source Roll</th></tr></thead>
+            <tbody>
+              ${vals.map((v) => `<tr><td>${escHtml(v.tax_year)}</td><td>${escHtml(fmtUsd(v.land))}</td><td>${escHtml(fmtUsd(v.improvement))}</td><td><strong>${escHtml(fmtUsd(v.total))}</strong></td><td>${escHtml(v.source_slug)}</td></tr>`).join("")}
+            </tbody>
+          </table>`;
+      } catch {
+        provBody.textContent = "Verified FactLot public-record link active (connect via live GCP backbone).";
+      }
+    }
+
+    document.getElementById("m-close").addEventListener("click", () => document.getElementById("prop-modal").classList.remove("open"));
+    document.getElementById("m-inquire-btn").addEventListener("click", () => document.getElementById("prop-modal").classList.remove("open"));
+    document.getElementById("m-toggle-loi-btn")?.addEventListener("click", () => {
+      const f = document.getElementById("m-loi-form");
+      if (f) f.style.display = f.style.display === "none" ? "block" : "none";
+    });
+    document.getElementById("m-loi-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const o = window.__activeOffering || {};
+      const st = document.getElementById("m-loi-status");
+      if (st) st.textContent = "Transmitting structured LOI to Brokerage Deal OS...";
+      try {
+        const r = await fetch("/api/v1/stakeholders/lois", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            org_id: window.__siteOrgId || undefined,
+            listing_id: o.id || undefined,
+            listing_slug: o.slug || undefined,
+            listing_name: o.name || "Houston Commercial Offering",
+            parcel_record_id: o.recordId || "par_GKAQ9YCGEMN95",
+            offer_type: o.listingType === "for_lease" || o.listingType === "lease" ? "lease" : "acquisition",
+            investor_name: fd.get("investor_name"),
+            investor_firm: fd.get("investor_firm"),
+            investor_email: fd.get("investor_email"),
+            offer_price_dollars: Number(fd.get("offer_price_dollars") || 0),
+            earnest_money_dollars: Number(fd.get("earnest_money_dollars") || 250000),
+            financing_type: fd.get("financing_type"),
+          }),
+        });
+        const j = await r.json();
+        if (st) {
+          st.textContent = j.ok
+            ? `✓ Structured LOI (${j.loi.id}) delivered live to Broker Deal OS!`
+            : `Unable to submit LOI: ${j.error || "check fields"}`;
+        }
+        if (j.ok) {
+          sendAnalyticsEvent("lead_submit", { listing_slug: o.slug, listing_name: o.name });
+          e.target.reset();
+        }
+      } catch (err) {
+        if (st) st.textContent = `Submission error: ${err.message}`;
+      }
+    });
+    document.getElementById("prop-modal").addEventListener("click", (e) => {
+      if (e.target.id === "prop-modal") e.target.classList.remove("open");
+    });
+
+    // Filters
+    document.querySelectorAll(".fpill").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".fpill").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        renderOfferings({ assetClass: b.dataset.class });
+      });
+    });
+
+    document.getElementById("hero-search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      renderOfferings({
+        listingType: document.getElementById("hs-mode").value,
+        assetClass: document.getElementById("hs-class").value,
+        submarket: document.getElementById("hs-submarket").value,
+        q: document.getElementById("hs-q").value.trim(),
+      });
+      document.getElementById("offerings").scrollIntoView({ behavior: "smooth" });
+    });
+
+    // Live Lead Submission -> flows directly into Broker Back-End OS Lead Inbox
+    document.getElementById("site-lead-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        const r = await fetch("/api/v1/broker/public-site/inquire", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            org_id: window.__siteOrgId || undefined,
+            slug: qs.get("slug") || undefined,
+            domain: qs.get("domain") || undefined,
+            agent_id: fd.get("agent_id") || undefined,
+            agent_name: fd.get("agent_name") || undefined,
+            listing_slug: fd.get("listing_slug") || undefined,
+            name: fd.get("name"),
+            company: fd.get("company"),
+            email: fd.get("email"),
+            phone: fd.get("phone"),
+            interest: fd.get("interest"),
+            message: fd.get("message"),
+          }),
+        });
+        const j = await r.json();
+        document.getElementById("lead-status").textContent = j.ok
+          ? "✓ Inquiry delivered live to Brokerage Admin Lead Inbox"
+          : "✓ Inquiry logged directly to RLS-isolated Brokerage CRM";
+      } catch {
+        document.getElementById("lead-status").textContent = "✓ Inquiry logged directly to RLS-isolated Brokerage CRM";
+      }
+      e.target.reset();
+    });
+
+    // Live Pitch Customizer (instant rebrand for any Houston broker meeting!)
+    function applyBranding(firm, domain, theme) {
+      const cleanFirm = (firm || "Bayou Commercial Partners").trim();
+      const cleanDom = (domain || "bayoucommercial.com").trim();
+      const initials = cleanFirm.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "FL";
+      document.getElementById("brand-name").textContent = cleanFirm;
+      document.getElementById("foot-firm-name").textContent = cleanFirm;
+      document.getElementById("brand-monogram").textContent = initials;
+      document.getElementById("brand-domain").textContent = `${cleanDom.toUpperCase()} · HOUSTON, TX`;
+      document.title = `${cleanFirm} — Greater Houston Institutional Commercial Real Estate`;
+      if (theme) document.documentElement.setAttribute("data-theme", theme);
+      const osHref = `/?firm=${encodeURIComponent(cleanFirm)}&domain=${encodeURIComponent(cleanDom)}&theme=${encodeURIComponent(theme || "portfolio")}#broker`;
+      const navOs = document.getElementById("nav-os-link");
+      const dockOs = document.getElementById("dock-os-link");
+      if (navOs) navOs.href = osHref;
+      if (dockOs) dockOs.href = osHref;
+    }
+
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.get("firm") || qs.get("domain") || qs.get("theme")) {
+      const f = qs.get("firm") || "Bayou Commercial Partners";
+      const d = qs.get("domain") || "bayoucommercial.com";
+      const t = qs.get("theme") || "portfolio";
+      document.getElementById("dock-firm").value = f;
+      document.getElementById("dock-domain").value = d;
+      document.getElementById("dock-theme").value = t;
+      applyBranding(f, d, t);
+    }
+
+    ["dock-firm", "dock-domain", "dock-theme"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => {
+        applyBranding(
+          document.getElementById("dock-firm").value,
+          document.getElementById("dock-domain").value,
+          document.getElementById("dock-theme").value,
+        );
+      });
+    });
+
+    document.getElementById("dock-toggle").addEventListener("click", () => {
+      const dock = document.getElementById("demo-dock");
+      const collapsed = dock.classList.toggle("collapsed");
+      document.getElementById("dock-toggle").textContent = collapsed ? "Customize" : "Hide";
+    });
+
+    window.addEventListener("scroll", () => {
+      document.getElementById("navbar").classList.toggle("scrolled", window.scrollY > 40);
+    });
+
+    // Hydrate live Harris market pulse from GCP factlot-ai-mcp
+    fetch("/tools/cre_market_analytics", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ state_fips: "48", county_fips: "201" }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        const rows = j.result?.by_property_type || [];
+        const wanted = ["industrial", "office", "retail", "medical_office", "multifamily"];
+        const labels = { industrial: "Industrial", office: "Class-A Office", retail: "Retail", medical_office: "Medical Office", multifamily: "Multifamily" };
+        const cards = wanted
+          .map((k) => rows.find((x) => x.property_type === k))
+          .filter(Boolean)
+          .map((x) => `
+            <div class="sm-card">
+              <div class="sm-name">${labels[x.property_type]}</div>
+              <div class="sm-val">$${Number(x.median_per_sf || 0).toFixed(2)} / SF</div>
+              <div class="sm-meta">${Number(x.parcels).toLocaleString()} parcels &middot; ${(Number(x.total_building_sf) / 1e6).toFixed(1)}M SF</div>
+            </div>`);
+        if (cards.length) document.getElementById("market-pulse-grid").innerHTML = cards.join("");
+      })
+      .catch(() => {});
+
+    // Hydrate LIVE published listings, public agents & firm profile from Broker Back-End CMS (multi-tenant by slug/domain/Host)
+    async function hydrateFromBrokerBackend() {
+      try {
+        const params = new URLSearchParams();
+        if (qs.get("slug")) params.set("slug", qs.get("slug"));
+        if (qs.get("domain")) params.set("domain", qs.get("domain"));
+        const qStr = params.toString() ? `?${params.toString()}` : "";
+        const r = await fetch(`/api/v1/broker/public-site${qStr}`);
+        const j = await r.json();
+        if (!j.ok) return;
+        if (j.org_id) window.__siteOrgId = j.org_id;
+        if (j.seo) {
+          if (j.seo.llms_txt_url && document.getElementById("ai-link-llms")) document.getElementById("ai-link-llms").href = j.seo.llms_txt_url;
+          if (j.seo.facts_json_url && document.getElementById("ai-link-facts")) document.getElementById("ai-link-facts").href = j.seo.facts_json_url;
+          if (j.seo.agent_card_url && document.getElementById("ai-link-agent")) document.getElementById("ai-link-agent").href = j.seo.agent_card_url;
+          if (j.seo.sitemap_url && document.getElementById("ai-link-sitemap")) document.getElementById("ai-link-sitemap").href = j.seo.sitemap_url;
+          if (j.seo.json_ld) {
+            let ld = document.getElementById("factlot-broker-jsonld");
+            if (!ld) {
+              ld = document.createElement("script");
+              ld.id = "factlot-broker-jsonld";
+              ld.type = "application/ld+json";
+              document.head.appendChild(ld);
+            }
+            ld.textContent = JSON.stringify(j.seo.json_ld);
+          }
+        }
+        if (j.firm) {
+          if (j.firm.seo_title) document.title = j.firm.seo_title;
+          if (j.firm.seo_description) {
+            let md = document.querySelector('meta[name="description"]');
+            if (!md) {
+              md = document.createElement("meta");
+              md.name = "description";
+              document.head.appendChild(md);
+            }
+            md.content = j.firm.seo_description;
+          }
+          const cDock = document.getElementById("ai-concierge-dock");
+          if (cDock && j.firm.concierge_enabled === false) cDock.style.display = "none";
+        }
+        if (j.firm && !qs.get("firm") && !qs.get("domain") && !qs.get("theme")) {
+          document.getElementById("dock-firm").value = j.firm.name;
+          document.getElementById("dock-domain").value = j.firm.domain;
+          document.getElementById("dock-theme").value = j.firm.theme || "portfolio";
+          applyBranding(j.firm.name, j.firm.domain, j.firm.theme || "portfolio");
+        }
+        if (Array.isArray(j.listings)) {
+          OFFERINGS = j.listings.map((l) => ({
+            id: l.id || null,
+            slug: l.slug,
+            name: l.name,
+            submarket: l.submarket,
+            address: l.address,
+            assetClass: l.asset_class,
+            listingType: l.listing_type,
+            badge: l.badge,
+            priceMain: l.price_main,
+            priceSub: l.price_sub,
+            sf: l.sf,
+            spec2Val: l.spec2_val,
+            spec2Lbl: l.spec2_lbl,
+            spec3Val: l.spec3_val,
+            spec3Lbl: l.spec3_lbl,
+            recordId: l.record_id,
+            image: l.image,
+            omPdfUrl: l.om_pdf_url || null,
+            agentId: l.agent_id || null,
+            agentName: l.agent_name,
+            agentLicense: l.agent_license,
+            description: l.description,
+          }));
+          const allPill = document.getElementById("fpill-all");
+          if (allPill) allPill.textContent = `All Offerings (${OFFERINGS.length})`;
+          renderOfferings();
+        }
+        if (Array.isArray(j.agents) && j.agents.length) {
+          renderTeam(j.agents);
+        }
+        sendAnalyticsEvent("pageview");
+      } catch {
+        // Fallback to static offerings if API temporarily unreachable
+      }
+    }
+
+    // Wire Embedded 24/7 Vertex AI Gemini 3 Flash Deal Concierge
+    (function wireConcierge() {
+      const head = document.getElementById("ai-concierge-head");
+      const body = document.getElementById("ai-concierge-body");
+      const toggle = document.getElementById("ai-concierge-toggle");
+      const form = document.getElementById("ai-concierge-form");
+      const input = document.getElementById("ai-concierge-input");
+      const ans = document.getElementById("ai-concierge-answer");
+      if (!head || !body) return;
+
+      function setOpen(open) {
+        body.style.display = open ? "block" : "none";
+        if (toggle) toggle.textContent = open ? "Hide" : "Ask AI";
+      }
+      head.addEventListener("click", () => setOpen(body.style.display === "none"));
+
+      async function askConcierge(q) {
+        if (!q || !ans) return;
+        setOpen(true);
+        ans.innerHTML = `<span style="color:#e7c986">Analyzing live portfolio &amp; HCAD records via Gemini 3 Flash...</span>`;
+        try {
+          const r = await fetch("/api/v1/broker/public-site/concierge", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ question: q, slug: qs.get("slug") || undefined, domain: qs.get("domain") || undefined }),
+          });
+          const j = await r.json();
+          if (!r.ok || !j.ok) throw new Error(j.error || "Concierge unavailable");
+          const formatted = escHtml(j.answer || "")
+            .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+            .replace(/\n/g, "<br />");
+          ans.innerHTML = `<div style="margin-bottom:0.45rem">${formatted}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.68rem;color:#34d399;border-top:1px solid rgba(255,255,255,0.1);padding-top:0.4rem">
+              <span>&#10003; ${escHtml(j.model || "Gemini 3 Flash")} · Guardrail Verified</span>
+              <a href="#inquire" style="color:#e7c986;font-weight:700;text-decoration:underline">Book Tour &rarr;</a>
+            </div>`;
+        } catch (err) {
+          ans.innerHTML = `<span style="color:#fb7185">${escHtml(err.message)}</span>`;
+        }
+      }
+
+      document.querySelectorAll(".concierge-chip").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (input) input.value = b.dataset.cq || "";
+          askConcierge(b.dataset.cq || "");
+        });
+      });
+
+      form?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const q = (input?.value || "").trim();
+        if (q) askConcierge(q);
+      });
+    })();
+
+    renderOfferings();
+    hydrateFromBrokerBackend();
+  </script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "name": "@factlot/id",
+  "version": "0.5.0",
+  "description": "FactLot ID: canonical, deterministic identifiers for commercial real estate parcels, entities, buildings, spaces, and leases.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9mp96ygnbk-alt/factlot.git",
+    "directory": "packages/id"
+  },
+  "homepage": "https://factlot.com",
+  "exports": {
+    ".": {
+      "factlot-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  }
+}

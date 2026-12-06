@@ -1,0 +1,50 @@
+Functional Source License, Version 1.1, Apache 2.0 Future License (FSL-1.1-Apache-2.0)
+
+Copyright (c) 2026 FactLot
+
+## Abbreviation
+FSL-1.1-Apache-2.0
+
+## Notice
+Copyright 2026 FactLot. All rights reserved.
+
+## Terms and Conditions
+
+### Licensor ("We")
+FactLot
+
+### Software
+The FactLot Platform Operating System components designated as Layer 2 in LICENSING.md
+(services/platform-api, apps/web, packages/db, packages/contracts, packages/reports).
+
+### Use Grant
+Subject to your compliance with this License, We hereby grant you the right to use,
+copy, modify, create derivative works, publicly perform, publicly display, and
+redistribute the Software for any Permitted Purpose.
+
+### Permitted Purpose
+A Permitted Purpose is any purpose other than a Competing Use. A Competing Use means
+making the Software available to others in a commercial product or service that:
+1. Substitutes for the Software or another product or service We offer using the Software
+   (including managed Commercial Real Estate brokerage SaaS, white-label brokerage websites,
+   or multi-tenant CRE operating systems);
+2. Substitutes for any other product or service We offer using the Software that exists as
+   of the date We make the Software available; or
+3. Offers the Software's functionality as a hosted service, API, or managed platform to
+   third-party brokerages, property owners, or external commercial customers.
+
+Internal single-organization evaluation, security auditing, education, and contributing
+back to FactLot are expressly Permitted Purposes.
+
+### Change License (Apache 2.0 After 2 Years)
+We hereby irrevocably grant you an additional license to use the Software under the
+Apache License, Version 2.0, effective on the second anniversary of the date We make the
+Software available. On or after that date, you may use the Software under the Apache
+License, Version 2.0, in which case the following will apply:
+- Licensed under the Apache License, Version 2.0; you may not use this file except in
+  compliance with the License.
+
+### Disclaimer
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT.

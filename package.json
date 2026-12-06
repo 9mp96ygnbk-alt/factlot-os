@@ -1,0 +1,19 @@
+{
+  "name": "factlot-os",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FactLot OS (FSL 1.1-Apache-2.0) — Multi-Tenant PostgreSQL 17 RLS Commercial Real Estate Operating System for Brokers, Owners, Property Managers, Tenants, Lenders, Tax Consultants, Attorneys & AI Agents.",
+  "license": "FSL-1.1-Apache-2.0",
+  "packageManager": "pnpm@11.21.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "migrate": "node packages/db/dist/migrate.js",
+    "start:api": "node services/platform-api/dist/server.js",
+    "start:mcp": "node services/ai-mcp/dist/server.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

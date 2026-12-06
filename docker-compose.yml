@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: factlot_dev_password
+      POSTGRES_DB: factlot_os
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d factlot_os"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  platform-api:
+    build:
+      context: .
+      dockerfile: services/platform-api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      PLATFORM_APP_DATABASE_URL: postgres://postgres:factlot_dev_password@postgres:5432/factlot_os
+      PLATFORM_SITE_DATABASE_URL: postgres://postgres:factlot_dev_password@postgres:5432/factlot_os
+      PUBLIC_SITE_ORIGIN: http://localhost:8080
+      AI_MCP_URL: http://ai-mcp:8090
+    ports:
+      - "8080:8080"
+
+  ai-mcp:
+    build:
+      context: .
+      dockerfile: services/ai-mcp/Dockerfile
+    depends_on:
+      - platform-api
+    environment:
+      PORT: 8090
+      PLATFORM_API_URL: http://platform-api:8080
+    ports:
+      - "8090:8090"
