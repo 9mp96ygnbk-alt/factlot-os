@@ -176,9 +176,14 @@ export function toBedrockSchema(schema: unknown): Json {
       .map((v) => (typeof v === "string" ? v : JSON.stringify(v)))
       .join(", ");
     const note = `One of: ${values}.`;
-    const d = typeof out.description === "string" ? out.description : "";
-    const merged = d.includes(note) ? d : [d, note].filter(Boolean).join(" ");
-    out.description = merged.length > 700 ? shortenDescription(merged, 700) : merged;
+    const rawDesc = typeof out.description === "string" ? out.description : "";
+    if (!rawDesc.includes(note)) {
+      const budget = Math.max(0, 700 - note.length - (rawDesc ? 1 : 0));
+      const trimmedBase = rawDesc.length > budget ? shortenDescription(rawDesc, budget) : rawDesc;
+      out.description = [trimmedBase, note].filter(Boolean).join(" ");
+    } else if (rawDesc.length > 700) {
+      out.description = shortenDescription(rawDesc, 700);
+    }
     delete out.enum;
     return out;
   }) as Json;

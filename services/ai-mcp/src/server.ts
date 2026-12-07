@@ -484,7 +484,7 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
         };
       } catch (err) {
         if (err instanceof ReportInputError) {
-          throw new Error(`${err.code}: ${err.message}`);
+          throw new StructuredToolError({ error: err.code, message: err.message });
         }
         throw err;
       }
@@ -505,9 +505,85 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       return body;
     }
 
+    // 3b. Operational 10-Stakeholder Platform API tools (do NOT require recordPool; route to factlot-platform-api)
+    const platformApiUrl = (
+      process.env.PLATFORM_API_URL ?? "http://localhost:8080"
+    ).replace(/\/+$/, "");
+
+    const fetchPlatformJson = async (path: string, init?: RequestInit): Promise<unknown> => {
+      const r = await fetch(`${platformApiUrl}${path}`, { signal: AbortSignal.timeout(10_000), ...init });
+      const text = await r.text();
+      let parsed: unknown;
+      try {
+        parsed = text ? JSON.parse(text) : {};
+      } catch {
+        parsed = { message: text.slice(0, 300) };
+      }
+      if (!r.ok) {
+        const msg =
+          typeof parsed === "object" && parsed !== null && "error" in parsed
+            ? String((parsed as { error?: unknown }).error)
+            : typeof parsed === "object" && parsed !== null && "message" in parsed
+              ? String((parsed as { message?: unknown }).message)
+              : `Upstream platform API HTTP ${r.status}`;
+        throw new StructuredToolError({ error: `UpstreamHTTP${r.status}`, message: msg });
+      }
+      return parsed;
+    };
+
+    if (name === "platform_stakeholder_overview") return fetchPlatformJson("/api/v1/stakeholders/overview");
+    if (name === "platform_broker_workspace") return fetchPlatformJson("/api/v1/broker/workspace");
+    if (name === "platform_create_deal_draft") {
+      return fetchPlatformJson("/api/v1/broker/workspace/drafts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    }
+    if (name === "platform_owner_portfolio") return fetchPlatformJson("/api/v1/owner/workspace");
+    if (name === "platform_custody_list") return fetchPlatformJson("/api/v1/stakeholders/custody");
+    if (name === "platform_custody_verify_rely") {
+      const pkgId = String(args.package_id ?? "").trim();
+      if (!pkgId) throw new StructuredToolError({ error: "InputError", message: "package_id is required", issues: [{ path: "package_id", message: "Required" }] });
+      return fetchPlatformJson(`/api/v1/stakeholders/custody/${encodeURIComponent(pkgId)}/rely`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    }
+    if (name === "platform_submit_loi") {
+      return fetchPlatformJson("/api/v1/stakeholders/lois", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    }
+    if (name === "platform_broker_analytics") {
+      const days = Math.min(90, Math.max(7, Number(args.days ?? 30)));
+      return fetchPlatformJson(`/api/v1/broker/workspace/analytics?days=${days}`);
+    }
+    if (name === "platform_owner_executive_hub") return fetchPlatformJson("/api/v1/flows/owner-hub");
+    if (name === "platform_tenant_disputes") return fetchPlatformJson("/api/v1/flows/disputes");
+    if (name === "platform_factlot_db_lookup") {
+      const qs = new URLSearchParams({
+        role: String(args.role ?? "owner"),
+        county: String(args.county ?? "201"),
+        limit: String(args.limit ?? 6),
+      });
+      if (args.type) qs.set("type", String(args.type));
+      if (args.q) qs.set("q", String(args.q));
+      return fetchPlatformJson(`/api/v1/flows/factlot-db?${qs.toString()}`);
+    }
+    if (name === "platform_growth_summary") return fetchPlatformJson("/api/v1/growth/summary");
+    if (name === "platform_founder_alerts") return fetchPlatformJson("/api/v1/growth/alerts");
+
     // 4. Live GCP Cloud SQL cre-record-pg tools
+    const isCreRecordTool = name.startsWith("cre_");
+    if (!isCreRecordTool) {
+      throw new StructuredToolError({ error: "UnknownTool", message: `Unknown tool: ${name}` });
+    }
     if (!recordPool) {
-      throw new Error(`Tool ${name} requires RECORD_DATABASE_URL connection to cre-record-pg`);
+      throw new StructuredToolError({ error: "ServiceUnavailable", message: `Tool ${name} requires RECORD_DATABASE_URL connection to cre-record-pg` });
     }
 
     if (name === "cre_coverage") {
@@ -725,92 +801,7 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       return { source: rows[0].slug, load_id: loadId, row_num: raw.row_num, capture_sha256: raw.capture_sha256, data: cleaned };
     }
 
-    // Operational 10-Stakeholder Platform API tools (routed to factlot-platform-api)
-    const platformApiUrl = (
-      process.env.PLATFORM_API_URL ?? "http://localhost:8080"
-    ).replace(/\/+$/, "");
-
-    if (name === "platform_stakeholder_overview") {
-      const r = await fetch(`${platformApiUrl}/api/v1/stakeholders/overview`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_broker_workspace") {
-      const r = await fetch(`${platformApiUrl}/api/v1/broker/workspace`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_create_deal_draft") {
-      const r = await fetch(`${platformApiUrl}/api/v1/broker/workspace/drafts`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(args),
-        signal: AbortSignal.timeout(10_000),
-      });
-      return r.json();
-    }
-    if (name === "platform_owner_portfolio") {
-      const r = await fetch(`${platformApiUrl}/api/v1/owner/workspace`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_custody_list") {
-      const r = await fetch(`${platformApiUrl}/api/v1/stakeholders/custody`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_custody_verify_rely") {
-      const pkgId = String(args.package_id ?? "").trim();
-      if (!pkgId) throw new Error("package_id is required");
-      const r = await fetch(`${platformApiUrl}/api/v1/stakeholders/custody/${encodeURIComponent(pkgId)}/rely`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(args),
-        signal: AbortSignal.timeout(10_000),
-      });
-      return r.json();
-    }
-    if (name === "platform_submit_loi") {
-      const r = await fetch(`${platformApiUrl}/api/v1/stakeholders/lois`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(args),
-        signal: AbortSignal.timeout(10_000),
-      });
-      return r.json();
-    }
-    if (name === "platform_broker_analytics") {
-      const days = Math.min(90, Math.max(7, Number(args.days ?? 30)));
-      const r = await fetch(`${platformApiUrl}/api/v1/broker/workspace/analytics?days=${days}`, {
-        signal: AbortSignal.timeout(10_000),
-      });
-      return r.json();
-    }
-    if (name === "platform_owner_executive_hub") {
-      const r = await fetch(`${platformApiUrl}/api/v1/flows/owner-hub`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_tenant_disputes") {
-      const r = await fetch(`${platformApiUrl}/api/v1/flows/disputes`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_factlot_db_lookup") {
-      const qs = new URLSearchParams({
-        role: String(args.role ?? "owner"),
-        county: String(args.county ?? "201"),
-        limit: String(args.limit ?? 6),
-      });
-      if (args.type) qs.set("type", String(args.type));
-      if (args.q) qs.set("q", String(args.q));
-      const r = await fetch(`${platformApiUrl}/api/v1/flows/factlot-db?${qs.toString()}`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_growth_summary") {
-      const r = await fetch(`${platformApiUrl}/api/v1/growth/summary`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-    if (name === "platform_founder_alerts") {
-      const r = await fetch(`${platformApiUrl}/api/v1/growth/alerts`, { signal: AbortSignal.timeout(10_000) });
-      return r.json();
-    }
-
-    throw new Error(`Unknown tool: ${name}`);
+    throw new StructuredToolError({ error: "UnknownTool", message: `Unknown tool: ${name}` });
   }
 
   // ---- Health & Agent Discovery ----
@@ -945,9 +936,17 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     return c.text(lines.join("\n"));
   });
 
+  const getExternalOrigin = (c: Context): string => {
+    const u = new URL(c.req.url);
+    const fwdProto = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
+    const fwdHost = c.req.header("x-forwarded-host")?.split(",")[0]?.trim();
+    const host = fwdHost || c.req.header("host")?.trim() || u.host;
+    const proto = fwdProto || (host.endsWith(".run.app") ? "https" : u.protocol.replace(":", ""));
+    return `${proto}://${host}`;
+  };
+
   app.get("/.well-known/mcp.json", (c) => {
-    const reqOrigin = new URL(c.req.url).origin;
-    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
+    const base = getExternalOrigin(c);
     return c.json({
       schema_version: "2025-12-11",
       name: "FactLot Unified 10-Stakeholder CRE OS MCP Server",
@@ -972,9 +971,9 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     });
   });
 
-  // RFC 9728 OAuth 2.0 Protected Resource Metadata (delegates OAuth 2.1 authorization to api.factlot.com)
+  // RFC 9728 OAuth 2.0 Protected Resource Metadata (honors X-Forwarded-Proto behind Cloud Run)
   const servePrm = (resourceSuffix: string) => (c: Context) => {
-    const reqOrigin = new URL(c.req.url).origin;
+    const reqOrigin = getExternalOrigin(c);
     return c.json({
       resource: `${reqOrigin}${resourceSuffix}`,
       authorization_servers: ["https://api.factlot.com"],
@@ -988,14 +987,12 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
   app.get("/.well-known/oauth-protected-resource/mcp/signin", servePrm("/mcp/signin"));
 
   app.get("/openapi.json", (c) => {
-    const reqOrigin = new URL(c.req.url).origin;
-    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
+    const base = getExternalOrigin(c);
     return c.json(buildOpenApiDocument(allTools, { version: "3.1.0", serverUrl: base, operations: "all" }));
   });
 
   app.get("/openapi-3.0.json", (c) => {
-    const reqOrigin = new URL(c.req.url).origin;
-    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
+    const base = getExternalOrigin(c);
     const profileParam = c.req.query("profile");
     const opsParam = c.req.query("operations");
     const profile = profileParam === "bedrock" ? "bedrock" : undefined;
@@ -1091,6 +1088,14 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     );
   });
 
+  app.delete("/mcp", (c) => {
+    c.header("Allow", "POST, OPTIONS");
+    return c.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Method Not Allowed: stateless server has no sessions to delete" } },
+      405,
+    );
+  });
+
   app.get("/mcp/signin", (c) => {
     c.header("Allow", "POST, OPTIONS");
     return c.json(
@@ -1100,16 +1105,26 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
   });
 
   const handleMcpPost = async (c: Context, requireAuthChallenge: boolean) => {
-    const reqOrigin = new URL(c.req.url).origin;
+    const reqOrigin = getExternalOrigin(c);
     const authHeader = c.req.header("authorization")?.trim();
-    const apiKeyHeader = c.req.header("x-factlot-api-key")?.trim();
+    const bearerToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+    const apiKeyHeader = c.req.header("x-factlot-api-key")?.trim() || bearerToken;
 
-    if (requireAuthChallenge && !authHeader && !apiKeyHeader) {
+    if (requireAuthChallenge && !apiKeyHeader) {
       c.header(
         "WWW-Authenticate",
         `Bearer resource_metadata="${reqOrigin}/.well-known/oauth-protected-resource/mcp/signin", scope="mcp"`,
       );
-      return c.json({ error: "unauthorized", message: "Sign in with OAuth 2.1 or pass X-FactLot-Api-Key." }, 401);
+      return c.json({ error: "unauthorized", message: "Sign in with OAuth 2.1 or pass a valid FactLot API key." }, 401);
+    }
+
+    // Reject malformed/invalid Bearer tokens immediately with RFC 9728 invalid_token challenge
+    if (bearerToken && !bearerToken.startsWith("fl_")) {
+      const prmPath = requireAuthChallenge
+        ? `${reqOrigin}/.well-known/oauth-protected-resource/mcp/signin`
+        : `${reqOrigin}/.well-known/oauth-protected-resource/mcp`;
+      c.header("WWW-Authenticate", `Bearer error="invalid_token", resource_metadata="${prmPath}", scope="mcp"`);
+      return c.json({ error: "invalid_token", message: "Invalid Bearer token." }, 401);
     }
 
     const body = (await c.req.json().catch(() => null)) as
@@ -1187,10 +1202,14 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       }
       try {
         const result = await executeTool(name, args);
+        const isObj = result !== null && typeof result === "object" && !Array.isArray(result);
         return c.json({
           jsonrpc: "2.0",
           id,
-          result: { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result },
+          result: {
+            content: [{ type: "text", text: JSON.stringify(result) }],
+            ...(isObj ? { structuredContent: result } : {}),
+          },
         });
       } catch (err) {
         const payload =
@@ -1256,7 +1275,7 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
           "calc_walt",
           "calc_irr",
           "calc_dcf_pro_forma",
-          "calc_waterfall",
+          "calc_equity_waterfall",
           "calc_exchange_1031",
           "calc_lease_vs_own",
           "calc_renew_vs_relocate",
