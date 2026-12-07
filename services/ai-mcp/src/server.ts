@@ -7,7 +7,7 @@
  *  - Deterministic XLSX/PDF/ICS report generator (`report_create`, model-free)
  *  - Autonomous Vertex AI Gemini 3 Flash CRE analyst (`POST /agent/ask`) with role-aware guardrails
  */
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { serve } from "@hono/node-server";
 import pg from "pg";
@@ -30,6 +30,17 @@ import {
   type CopySurface,
 } from "@factlot-platform/guardrails";
 import { sha256Hex, type StakeholderRole } from "@factlot-platform/contracts";
+import {
+  annotateTool,
+  buildOpenApiDocument,
+  FETCH_TOOL_DEF,
+  negotiateProtocolVersion,
+  runFetchTool,
+  runSearchTool,
+  SEARCH_TOOL_DEF,
+  StructuredToolError,
+  type ConformantMcpTool,
+} from "./conformance.ts";
 
 const { Pool } = pg;
 
@@ -340,18 +351,29 @@ const REPORT_TOOL: McpToolDef = {
   inputSchema: reportRequestJsonSchema() as unknown as Record<string, unknown>,
 };
 
-export function listAllTools(): McpToolDef[] {
+export function listAllTools(): ConformantMcpTool[] {
+  const coreTitles = new Map(FACTLOT_CORE_SPECS.map((t) => [t.name, t.title]));
   const coreSchemas = anthropicTools((t) => !t.name.startsWith("registry_")) as Array<{
     name: string;
     description: string;
     input_schema: Record<string, unknown>;
   }>;
-  const core: McpToolDef[] = coreSchemas.map((t) => ({
-    name: t.name,
-    description: t.description,
-    inputSchema: t.input_schema,
-  }));
-  return [...CRE_RECORD_TOOLS, ...PLATFORM_OPERATIONAL_TOOLS, ...core, REPORT_TOOL];
+  const core = coreSchemas.map((t) =>
+    annotateTool({
+      name: t.name,
+      title: coreTitles.get(t.name),
+      description: t.description,
+      inputSchema: t.input_schema,
+    }),
+  );
+  return [
+    ...CRE_RECORD_TOOLS.map((t) => annotateTool(t)),
+    ...PLATFORM_OPERATIONAL_TOOLS.map((t) => annotateTool(t)),
+    ...core,
+    annotateTool(REPORT_TOOL),
+    SEARCH_TOOL_DEF,
+    FETCH_TOOL_DEF,
+  ];
 }
 
 export function createAiMcpApp(config: AiMcpConfig = {}) {
@@ -365,7 +387,25 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
   const allTools = listAllTools();
   const coreToolNames = new Set(FACTLOT_CORE_SPECS.map((t) => t.name));
 
-  app.use("*", cors({ origin: "*", allowMethods: ["GET", "POST", "OPTIONS"] }));
+  app.use(
+    "*",
+    cors({
+      origin: "*",
+      allowMethods: ["GET", "POST", "OPTIONS"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "Accept",
+        "Mcp-Session-Id",
+        "MCP-Protocol-Version",
+        "Mcp-Method",
+        "Mcp-Name",
+        "Last-Event-Id",
+        "X-FactLot-Api-Key",
+      ],
+      exposeHeaders: ["WWW-Authenticate", "Mcp-Session-Id", "MCP-Protocol-Version"],
+    }),
+  );
 
   async function queryBigQueryRawRow(state: string, load: number, row: number) {
     if (!gcpProjectId) return null;
@@ -407,11 +447,21 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
   }
 
   async function executeTool(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    // 0. ChatGPT Deep Research & Company Knowledge search / fetch tools
+    if (name === "search") {
+      return runSearchTool(allTools, String(args.query ?? ""), publicBaseUrl);
+    }
+    if (name === "fetch") {
+      return runFetchTool(allTools, String(args.id ?? ""), publicBaseUrl);
+    }
+
     // 1. FactLot deterministic calculators, IDs, doc verification, lease comps & TX rules
     if (coreToolNames.has(name)) {
       const outcome = await runToolAsync(name, args);
       if (!outcome.ok) {
-        throw new Error(`${outcome.error.error}: ${outcome.error.message}`);
+        throw new StructuredToolError(
+          outcome.error as { error?: string; message?: string; issues?: Array<{ path: string; message: string }> },
+        );
       }
       return outcome.result;
     }
@@ -895,24 +945,126 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     return c.text(lines.join("\n"));
   });
 
-  app.get("/openapi.json", (c) => {
-    const paths: Record<string, unknown> = {};
-    for (const t of allTools) {
-      paths[`/tools/${t.name}`] = {
-        post: {
-          operationId: t.name,
-          summary: t.description.slice(0, 160),
-          requestBody: { content: { "application/json": { schema: t.inputSchema } } },
-          responses: { "200": { description: "Tool result" } },
-        },
-      };
-    }
+  app.get("/.well-known/mcp.json", (c) => {
+    const reqOrigin = new URL(c.req.url).origin;
+    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
     return c.json({
-      openapi: "3.1.0",
-      info: { title: "FactLot Unified CRE AI API", version: "1.0.0" },
-      servers: [{ url: publicBaseUrl }],
-      paths,
+      schema_version: "2025-12-11",
+      name: "FactLot Unified 10-Stakeholder CRE OS MCP Server",
+      identifier: "@factlot/mcp-os",
+      description:
+        "Agent-first Commercial Real Estate OS MCP server uniting 2.08M public parcels, deterministic underwriting calculators, RFC 6962 custody, and 10-stakeholder operational tools.",
+      homepage: "https://factlot.com",
+      documentation: "https://factlot.com/llms.txt",
+      transports: [
+        {
+          type: "streamable-http",
+          url: `${base}/mcp`,
+          protocol_versions: ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"],
+          auth: {
+            anonymous_free_tier: true,
+            api_key_header: "X-FactLot-Api-Key",
+            oauth_protected_resource: `${base}/.well-known/oauth-protected-resource/mcp`,
+          },
+        },
+      ],
+      tools_count: allTools.length,
     });
+  });
+
+  // RFC 9728 OAuth 2.0 Protected Resource Metadata (delegates OAuth 2.1 authorization to api.factlot.com)
+  const servePrm = (resourceSuffix: string) => (c: Context) => {
+    const reqOrigin = new URL(c.req.url).origin;
+    return c.json({
+      resource: `${reqOrigin}${resourceSuffix}`,
+      authorization_servers: ["https://api.factlot.com"],
+      scopes_supported: ["mcp"],
+      bearer_methods_supported: ["header"],
+      resource_documentation: "https://factlot.com/connect/",
+    });
+  };
+  app.get("/.well-known/oauth-protected-resource", servePrm("/mcp"));
+  app.get("/.well-known/oauth-protected-resource/mcp", servePrm("/mcp"));
+  app.get("/.well-known/oauth-protected-resource/mcp/signin", servePrm("/mcp/signin"));
+
+  app.get("/openapi.json", (c) => {
+    const reqOrigin = new URL(c.req.url).origin;
+    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
+    return c.json(buildOpenApiDocument(allTools, { version: "3.1.0", serverUrl: base, operations: "all" }));
+  });
+
+  app.get("/openapi-3.0.json", (c) => {
+    const reqOrigin = new URL(c.req.url).origin;
+    const base = publicBaseUrl !== "https://record.factlot.com" ? publicBaseUrl : reqOrigin;
+    const profileParam = c.req.query("profile");
+    const opsParam = c.req.query("operations");
+    const profile = profileParam === "bedrock" ? "bedrock" : undefined;
+    const operations =
+      opsParam === "all" || opsParam === "gpt_actions" || opsParam === "bedrock"
+        ? opsParam
+        : undefined;
+    return c.json(buildOpenApiDocument(allTools, { version: "3.0.0", serverUrl: base, profile, operations }));
+  });
+
+  // ---- Native Provider Tool Definitions (Anthropic, OpenAI, Gemini, Bedrock Converse) ----
+  app.get("/v1/providers/:provider", (c) => {
+    const provider = c.req.param("provider");
+    const callable = allTools.filter((t) => t.name !== "search" && t.name !== "fetch");
+    if (provider === "anthropic") {
+      return c.json({
+        provider: "anthropic",
+        tools: callable.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema })),
+      });
+    }
+    if (provider === "openai-chat") {
+      return c.json({
+        provider: "openai-chat",
+        tools: callable.map((t) => ({
+          type: "function",
+          function: { name: t.name, description: t.description, parameters: t.inputSchema },
+        })),
+      });
+    }
+    if (provider === "openai-responses") {
+      return c.json({
+        provider: "openai-responses",
+        tools: callable.map((t) => ({
+          type: "function",
+          name: t.name,
+          description: t.description,
+          parameters: t.inputSchema,
+          strict: false,
+        })),
+      });
+    }
+    if (provider === "gemini") {
+      return c.json({
+        provider: "gemini",
+        tools: [
+          {
+            functionDeclarations: callable.map((t) => ({
+              name: t.name,
+              description: t.description.slice(0, 500),
+              parameters: toGeminiSchema(t.inputSchema),
+            })),
+          },
+        ],
+      });
+    }
+    if (provider === "bedrock-converse") {
+      return c.json({
+        provider: "bedrock-converse",
+        toolConfig: {
+          tools: callable.map((t) => ({
+            toolSpec: { name: t.name, description: t.description, inputSchema: { json: t.inputSchema } },
+          })),
+        },
+      });
+    }
+    return c.json(
+      { ok: false, error: "Unsupported provider", supported: ["anthropic", "openai-chat", "openai-responses", "gemini", "bedrock-converse"] },
+      404,
+    );
   });
 
   // ---- Direct REST Tool Execution ----
@@ -923,29 +1075,87 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       const result = await executeTool(name, args);
       return c.json({ ok: true, tool: name, result });
     } catch (err) {
+      if (err instanceof StructuredToolError) {
+        return c.json({ ok: false, tool: name, ...err.payload }, 400);
+      }
       return c.json({ ok: false, tool: name, error: err instanceof Error ? err.message : String(err) }, 400);
     }
   });
 
-  // ---- Streamable HTTP MCP (JSON-RPC 2.0) ----
-  app.post("/mcp", async (c) => {
+  // ---- Streamable HTTP MCP (JSON-RPC 2.0, 2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05) ----
+  app.get("/mcp", (c) => {
+    c.header("Allow", "POST, OPTIONS");
+    return c.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Method Not Allowed: use POST /mcp for stateless Streamable HTTP MCP" } },
+      405,
+    );
+  });
+
+  app.get("/mcp/signin", (c) => {
+    c.header("Allow", "POST, OPTIONS");
+    return c.json(
+      { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Method Not Allowed: use POST /mcp/signin" } },
+      405,
+    );
+  });
+
+  const handleMcpPost = async (c: Context, requireAuthChallenge: boolean) => {
+    const reqOrigin = new URL(c.req.url).origin;
+    const authHeader = c.req.header("authorization")?.trim();
+    const apiKeyHeader = c.req.header("x-factlot-api-key")?.trim();
+
+    if (requireAuthChallenge && !authHeader && !apiKeyHeader) {
+      c.header(
+        "WWW-Authenticate",
+        `Bearer resource_metadata="${reqOrigin}/.well-known/oauth-protected-resource/mcp/signin", scope="mcp"`,
+      );
+      return c.json({ error: "unauthorized", message: "Sign in with OAuth 2.1 or pass X-FactLot-Api-Key." }, 401);
+    }
+
     const body = (await c.req.json().catch(() => null)) as
       | { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> }
       | null;
-    if (!body || body.jsonrpc !== "2.0") {
+    if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
       return c.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid JSON-RPC request" } }, 400);
     }
-    const id = body.id ?? null;
+
+    // Dual-mode 2026-07-28 client probe: refuse with plain 400 (no -32020/-32022) so clients fall back to initialize
+    if (body.method === "server/discover" || c.req.header("mcp-protocol-version") === "2026-07-28") {
+      return c.json(
+        {
+          jsonrpc: "2.0",
+          id: body.id ?? null,
+          error: {
+            code: -32000,
+            message:
+              "Bad Request: Unsupported protocol version: 2026-07-28 (supported versions: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)",
+          },
+        },
+        400,
+      );
+    }
+
+    // JSON-RPC notifications (no id, or notifications/*) MUST return 202 Accepted on Streamable HTTP
+    if (body.method.startsWith("notifications/") || body.id === undefined) {
+      return new Response(null, { status: 202 });
+    }
+
+    const id = body.id;
     if (body.method === "initialize") {
+      const negotiated = negotiateProtocolVersion(body.params?.protocolVersion);
+      c.header("MCP-Protocol-Version", negotiated);
       return c.json({
         jsonrpc: "2.0",
         id,
         result: {
-          protocolVersion: "2025-03-26",
-          serverInfo: { name: "factlot-ai-mcp", version: "1.0.0" },
-          capabilities: { tools: {} },
+          protocolVersion: negotiated,
+          serverInfo: { name: "factlot-ai-mcp", version: "2.0.0" },
+          capabilities: { tools: { listChanged: false } },
         },
       });
+    }
+    if (body.method === "ping") {
+      return c.json({ jsonrpc: "2.0", id, result: {} });
     }
     if (body.method === "tools/list") {
       return c.json({ jsonrpc: "2.0", id, result: { tools: allTools } });
@@ -953,7 +1163,6 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     if (body.method === "tools/call") {
       const name = String(body.params?.name ?? "");
       const args = (body.params?.arguments ?? {}) as Record<string, unknown>;
-      const apiKeyHeader = c.req.header("x-factlot-api-key")?.trim();
       if (apiKeyHeader) {
         const platformApiUrl = (
           process.env.PLATFORM_API_URL ?? "http://localhost:8080"
@@ -984,15 +1193,26 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
           result: { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result },
         });
       } catch (err) {
+        const payload =
+          err instanceof StructuredToolError
+            ? err.payload
+            : {
+                error: "ToolError",
+                message: err instanceof Error ? err.message : String(err),
+                issues: [{ path: "", message: err instanceof Error ? err.message : String(err) }],
+              };
         return c.json({
           jsonrpc: "2.0",
           id,
-          result: { isError: true, content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }] },
+          result: { isError: true, content: [{ type: "text", text: JSON.stringify(payload) }] },
         });
       }
     }
     return c.json({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${body.method}` } });
-  });
+  };
+
+  app.post("/mcp", (c) => handleMcpPost(c, false));
+  app.post("/mcp/signin", (c) => handleMcpPost(c, true));
 
   // ---- Autonomous Vertex AI Gemini 3 Flash Analyst with Role-Aware Guardrails ----
   app.post("/agent/ask", async (c) => {
