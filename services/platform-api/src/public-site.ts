@@ -148,13 +148,17 @@ function renderPage(org: PublicOrg, title: string, body: string, jsonLd?: unknow
     ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>`
     : "";
   const safeHttps = (u?: string | null) => (u && /^https:\/\//i.test(u.trim()) ? u.trim() : null);
-  const safeIabs = safeHttps(org.trec_iabs_url);
+  const rawIabs = safeHttps(org.trec_iabs_url);
+  const safeIabs =
+    rawIabs && !/trec\.texas\.gov\/forms\/information-about-brokerage-services\/?$/i.test(rawIabs)
+      ? rawIabs
+      : `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(org.org_slug || "bayou-commercial")}`;
   const safeCpn = safeHttps(org.trec_cpn_url);
   const trecBlock =
     org.state_code === "TX"
       ? `<div class="trec" style="font-size:10.5pt">
           <strong>Texas Real Estate Commission Notices:</strong>
-          ${safeIabs ? `<a href="${esc(safeIabs)}" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Information About Brokerage Services</a>` : "<span>Texas Real Estate Commission Information About Brokerage Services (IABS 1-2) available on request</span>"}
+          <a href="${esc(safeIabs)}" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Information About Brokerage Services</a>
           &middot;
           ${safeCpn ? `<a href="${esc(safeCpn)}" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Consumer Protection Notice</a>` : `<a href="https://www.trec.texas.gov/forms/consumer-protection-notice" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Consumer Protection Notice</a>`}
           ${org.trec_broker_license ? `&middot; TX Broker License #${esc(org.trec_broker_license)}` : ""}

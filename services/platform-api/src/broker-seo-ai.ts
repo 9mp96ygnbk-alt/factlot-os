@@ -71,6 +71,269 @@ export function extractReferrerHost(ref: string | null | undefined): string | nu
   }
 }
 
+export function resolveCompletedIabsUrl(
+  rawUrl: string | null | undefined,
+  slug: string,
+  baseUrl = "",
+): string {
+  const trimmed = String(rawUrl ?? "").trim();
+  const isBlankTemplate =
+    !trimmed ||
+    /trec\.texas\.gov\/forms\/information-about-brokerage-services\/?$/i.test(trimmed) ||
+    /trec\.texas\.gov\/node\/743\/?$/i.test(trimmed);
+  if (!isBlankTemplate) return trimmed;
+  const prefix = baseUrl.replace(/\/+$/, "");
+  return `${prefix}/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(slug || "bayou-commercial")}`;
+}
+
+function escHtml(v: unknown): string {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Generates a completed, print-ready Texas Real Estate Commission Information About
+ * Brokerage Services notice (Form ID: IABS 1-2, Mandatory Jan 1, 2026 under SB 1968 & 22 TAC §531.20).
+ */
+export function renderCompletedTrecIabs2026Html(opts: {
+  firm: BrokerFirmProfile;
+  slug: string;
+  agents: BrokerAgent[];
+  isDemo?: boolean;
+  selectedAgentId?: string | null;
+}): string {
+  const activeAgents = (opts.agents || []).filter((a) => a.active);
+  const designatedBroker =
+    activeAgents.find((a) => a.role === "managing_broker") ??
+    activeAgents[0] ?? {
+      id: "ag_designated",
+      name: opts.firm.name,
+      title: "Designated Managing Broker",
+      license_number: opts.firm.trec_broker_license,
+      email: `compliance@${opts.firm.domain || "example.com"}`,
+      phone: opts.firm.phone,
+    };
+  const salesAssociate =
+    (opts.selectedAgentId ? activeAgents.find((a) => a.id === opts.selectedAgentId) : null) ??
+    activeAgents.find((a) => a.id !== designatedBroker.id) ??
+    designatedBroker;
+
+  const demoBanner = opts.isDemo
+    ? `<div class="demo-banner">
+         <strong>FACTLOT DEMO SANDBOX — SAMPLE COMPLETED IABS 1-2 ILLUSTRATION:</strong>
+         Fictional sample brokerage and synthetic demo license numbers shown to illustrate 22 TAC &sect;531.20(b) completed-form linking. Not an active Texas real estate license holder.
+       </div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  ${opts.isDemo ? '<meta name="robots" content="noindex, nofollow" />' : ""}
+  <title>Information About Brokerage Services (TREC Form IABS 1-2) — ${escHtml(opts.firm.name)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px 16px 48px;
+      background: #f4f5f7; color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, sans-serif;
+      font-size: 10.5pt; line-height: 1.48;
+    }
+    .sheet {
+      max-width: 840px; margin: 0 auto; background: #fff;
+      border: 1px solid #cbd5e1; padding: 32px 36px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    .demo-banner {
+      background: #fef3c7; border: 1px solid #d97706; color: #78350f;
+      padding: 10px 14px; border-radius: 6px; margin-bottom: 18px; font-size: 9.5pt;
+    }
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
+    }
+    .form-id { font-size: 9pt; font-weight: 700; color: #334155; text-transform: uppercase; letter-spacing: 0.05em; }
+    h1 { font-size: 15pt; margin: 4px 0 0; color: #0f172a; }
+    .law-lead {
+      font-weight: 700; background: #f8fafc; border-left: 3px solid #0f172a;
+      padding: 8px 12px; margin: 12px 0 16px;
+    }
+    h2 {
+      font-size: 10.5pt; text-transform: uppercase; letter-spacing: 0.04em;
+      margin: 16px 0 6px; color: #0f172a; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;
+    }
+    ul { margin: 6px 0 10px 20px; padding: 0; }
+    li { margin-bottom: 4px; }
+    p { margin: 6px 0 10px; }
+    .bold-u { font-weight: 700; text-decoration: underline; }
+    table.contact-grid {
+      width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 9.5pt;
+    }
+    table.contact-grid th, table.contact-grid td {
+      border: 1px solid #475569; padding: 7px 9px; text-align: left; vertical-align: top;
+    }
+    table.contact-grid th {
+      background: #f1f5f9; font-size: 8.2pt; text-transform: uppercase; color: #334155; font-weight: 700;
+    }
+    .val { font-weight: 600; color: #0f172a; font-size: 10pt; }
+    .foot-meta {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 10px; margin-top: 16px; font-size: 8.8pt; color: #475569;
+    }
+    .print-btn {
+      padding: 7px 14px; border-radius: 5px; border: 1px solid #0f172a;
+      background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; font-size: 9.5pt;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; border: 0; padding: 12px 16px; max-width: 100%; }
+      .print-btn { display: none; }
+    }
+    @media (max-width: 640px) {
+      .sheet { padding: 18px 14px; }
+      table.contact-grid, table.contact-grid tbody, table.contact-grid tr, table.contact-grid td, table.contact-grid th {
+        display: block; width: 100%;
+      }
+      table.contact-grid tr { margin-bottom: 10px; border: 1px solid #475569; }
+      table.contact-grid td, table.contact-grid th { border: 0; border-bottom: 1px solid #e2e8f0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    ${demoBanner}
+    <div class="top-bar">
+      <div>
+        <div class="form-id">Texas Real Estate Commission &middot; Form ID: IABS 1-2 (Effective Jan 1, 2026 &middot; SB 1968)</div>
+        <h1>Information About Brokerage Services</h1>
+      </div>
+      <button class="print-btn" type="button" onclick="window.print()">Print / Save Completed IABS PDF</button>
+    </div>
+
+    <div class="law-lead">
+      Texas law requires all real estate license holders to give the following information about brokerage services to prospective buyers, tenants, sellers and landlords.
+    </div>
+
+    <h2>Types of Real Estate License Holders</h2>
+    <ul>
+      <li><strong>A BROKER</strong> is responsible for all brokerage activities, including acts performed by sales agents sponsored by the broker.</li>
+      <li><strong>A SALES AGENT</strong> must be sponsored by a broker and works with clients on behalf of the broker.</li>
+    </ul>
+
+    <h2>A Broker&rsquo;s Minimum Duties Required by Law (A client is the party that the broker represents)</h2>
+    <ul>
+      <li>Put the interests of the client above all others, including the broker&rsquo;s own interests;</li>
+      <li>Inform the client of any material information about the property or transaction received by the broker;</li>
+      <li>Answer the client&rsquo;s questions and present any offer to or counter-offer from the client; and</li>
+      <li>Treat all parties to a real estate transaction honestly and fairly.</li>
+    </ul>
+
+    <h2>A License Holder Can Represent a Party in a Real Estate Transaction</h2>
+    <p><strong>AS AGENT FOR OWNER (SELLER/LANDLORD):</strong> The broker becomes the property owner&rsquo;s agent through an agreement with the owner, usually in a written listing to sell or property management agreement. An owner&rsquo;s agent must perform the broker&rsquo;s minimum duties above and must inform the owner of any material information about the property or transaction known by the agent, including information disclosed to the agent by the buyer or buyer&rsquo;s agent. An owner&rsquo;s agent fees are not set by law and are fully negotiable.</p>
+
+    <p><strong>AS AGENT FOR BUYER/TENANT:</strong> The broker becomes the buyer/tenant&rsquo;s agent by agreeing to represent the buyer, usually through a written representation agreement. A buyer&rsquo;s agent must perform the broker&rsquo;s minimum duties above and must inform the buyer of any material information about the property or transaction known by the agent, including information disclosed to the agent by the seller or seller&rsquo;s agent. A buyer/tenant&rsquo;s agent fees are not set by law and are fully negotiable.</p>
+
+    <p><strong>AS AGENT FOR BOTH &mdash; INTERMEDIARY:</strong> To act as an intermediary between the parties the broker must first obtain the written agreement of each party to the transaction. The written agreement must state who will pay the broker and, in <span class="bold-u">conspicuous bold or underlined print</span>, set forth the broker&rsquo;s obligations as an intermediary. A broker who acts as an intermediary:</p>
+    <ul>
+      <li>Must treat all parties to the transaction impartially and fairly;</li>
+      <li>May, with the parties&rsquo; written consent, appoint a different license holder associated with the broker to communicate with and carry out instructions of one party, and another license holder associated with the broker to communicate with and carry out instructions of the other party;</li>
+      <li>Must not, unless specifically authorized in writing to do so by the party, disclose:
+        (1) that the owner will accept a price less than the written asking price;
+        (2) that the buyer/tenant will pay a price greater than the price submitted in a written offer; and
+        (3) any confidential information or any other information that a party specifically instructs the broker in writing not to disclose, unless required to do so by law.</li>
+    </ul>
+
+    <p><strong>SHOWING PROPERTY WITHOUT REPRESENTATION (NON-REPRESENTATION):</strong> Consistent with Texas Occupations Code amendments effective January 1, 2026 (SB 1968, which also eliminated subagency under Texas law), a license holder may show real property or provide factual property information to an unrepresented party without establishing an agency relationship, provided the license holder confirms non-representation in writing and does not provide brokerage advice or opinions to the unrepresented party.</p>
+
+    <h2>To Avoid Disputes, All Agreements Between You and a Broker Should Be in Writing</h2>
+    <ul>
+      <li>Who will pay the broker for services provided, and when payment will be earned (brokerage fees are not set by law and are fully negotiable);</li>
+      <li>Whether the broker represents you exclusively, acts as an intermediary with written consent, or provides non-representation showing assistance only; and</li>
+      <li>The term, scope, and termination provisions of any representation or fee agreement (Tex. Occ. Code &sect;1101.806).</li>
+    </ul>
+
+    <h2>Completed License Holder Contact Information (22 TAC &sect;531.20(b))</h2>
+    <table class="contact-grid" aria-label="Completed License Holder Contact Information">
+      <thead>
+        <tr>
+          <th style="width:36%">Licensed Broker / Broker Firm Name or Primary Assumed Business Name</th>
+          <th style="width:18%">License No.</th>
+          <th style="width:26%">Email</th>
+          <th style="width:20%">Phone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="val">${escHtml(opts.firm.name)}</td>
+          <td class="val">${escHtml(opts.firm.trec_broker_license)}</td>
+          <td class="val">${escHtml(designatedBroker.email)}</td>
+          <td class="val">${escHtml(opts.firm.phone)}</td>
+        </tr>
+      </tbody>
+      <thead>
+        <tr>
+          <th>Designated Broker of Firm</th>
+          <th>License No.</th>
+          <th>Email</th>
+          <th>Phone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="val">${escHtml(designatedBroker.name)}</td>
+          <td class="val">${escHtml(designatedBroker.license_number)}</td>
+          <td class="val">${escHtml(designatedBroker.email)}</td>
+          <td class="val">${escHtml(designatedBroker.phone)}</td>
+        </tr>
+      </tbody>
+      <thead>
+        <tr>
+          <th>Licensed Supervisor of Sales Agent / Associate</th>
+          <th>License No.</th>
+          <th>Email</th>
+          <th>Phone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="val">${escHtml(designatedBroker.name)}</td>
+          <td class="val">${escHtml(designatedBroker.license_number)}</td>
+          <td class="val">${escHtml(designatedBroker.email)}</td>
+          <td class="val">${escHtml(designatedBroker.phone)}</td>
+        </tr>
+      </tbody>
+      <thead>
+        <tr>
+          <th>Sales Agent / Associate&rsquo;s Name</th>
+          <th>License No.</th>
+          <th>Email</th>
+          <th>Phone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="val">${escHtml(salesAssociate.name)} (${escHtml(salesAssociate.title)})</td>
+          <td class="val">${escHtml(salesAssociate.license_number)}</td>
+          <td class="val">${escHtml(salesAssociate.email)}</td>
+          <td class="val">${escHtml(salesAssociate.phone)}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="foot-meta">
+      <div>Regulated by the Texas Real Estate Commission (TREC) &middot; <a href="https://www.trec.texas.gov" target="_blank" rel="noopener">www.trec.texas.gov</a> &middot; IABS 1-2</div>
+      <div>Office: ${escHtml(opts.firm.office_address)}</div>
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
 export function buildBrokerJsonLd(
   firm: BrokerFirmProfile,
   slug: string,
@@ -366,7 +629,30 @@ export function buildBrokerSitemapXml(
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${xmlItems}\n</urlset>`;
 }
 
-export function buildBrokerRobotsTxt(firm: BrokerFirmProfile, slug: string, baseUrl: string): string {
+export function buildBrokerRobotsTxt(
+  firm: BrokerFirmProfile,
+  slug: string,
+  baseUrl: string,
+  isDemo = false,
+): string {
+  if (isDemo) {
+    return [
+      `# FactLot Demo Sandbox robots.txt — sample showcase org (${slug}) is non-indexable`,
+      "User-agent: *",
+      "Disallow: /",
+      "",
+      "User-agent: GPTBot",
+      "Disallow: /",
+      "User-agent: OAI-SearchBot",
+      "Disallow: /",
+      "User-agent: ClaudeBot",
+      "Disallow: /",
+      "User-agent: PerplexityBot",
+      "Disallow: /",
+      "User-agent: Google-Extended",
+      "Disallow: /",
+    ].join("\n");
+  }
   const allowAi = firm.ai_crawlers_allowed !== false;
   return [
     `# FactLot AI-Agent-Native & SEO robots.txt for ${firm.name} (${firm.domain})`,
@@ -491,104 +777,116 @@ export function computeSeoAiAudit(
 export async function runBrokerConcierge(opts: {
   question: string;
   firm: BrokerFirmProfile;
+  slug?: string;
+  baseUrl?: string;
+  isDemo?: boolean;
   listings: BrokerWebsiteListing[];
   agents: BrokerAgent[];
   aiMcpUrl?: string;
 }): Promise<{ answer: string; matched_listings: string[]; model: string; guardrail_passed: boolean }> {
   const q = opts.question.trim().slice(0, 600);
   const published = opts.listings.filter((l) => l.status === "published");
-  const publicAgents = opts.agents.filter((a) => a.active && a.show_on_website);
+  const completedIabsUrl = resolveCompletedIabsUrl(
+    opts.firm.trec_iabs_url,
+    opts.slug || "bayou-commercial",
+    opts.baseUrl || "",
+  );
 
-  // Instant keyword matching for matched listing badges
+  // Instant keyword matching across ALL published listings (never drops listing #4!)
   const qLower = q.toLowerCase();
-  const matched = published
-    .filter((l) => {
-      const hay = `${l.name} ${l.submarket} ${l.address} ${l.asset_class} ${l.listing_type} ${l.sf} ${l.description}`.toLowerCase();
-      return qLower.split(/\s+/).some((w) => w.length >= 4 && hay.includes(w));
-    })
-    .slice(0, 3)
-    .map((l) => l.name);
+  const matchedObjs = published.filter((l) => {
+    const hay = `${l.name} ${l.slug} ${l.submarket} ${l.address} ${l.asset_class} ${l.listing_type} ${l.sf} ${l.description}`.toLowerCase();
+    return qLower
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .split(/\s+/)
+      .some((w) => w.length >= 4 && !["what", "which", "where", "have", "with", "worth", "offer", "should", "owns", "owner", "about", "lease", "price"].includes(w) && hay.includes(w));
+  });
+  const targetListings = matchedObjs.length > 0 ? matchedObjs : published;
+  const matched = matchedObjs.map((l) => l.name);
 
-  const inventorySummary = published
-    .map(
+  const demoTag = opts.isDemo
+    ? "\n\n_Demo Sandbox Note: Fictional sample brokerage and illustrative offerings shown for software evaluation; no representation of any third-party property owner is claimed._"
+    : "";
+  const repDisclosure = `_Brokerage Notice (Tex. Occ. Code §1101.558 / 22 TAC §531.20): Review our completed [Texas Real Estate Commission Information About Brokerage Services (Form IABS 1-2)](${completedIabsUrl})._${demoTag}`;
+
+  // 1. STRICT OWNERSHIP & CLIENT-IDENTITY GUARD: Never query county-roll owner_name or claim third-party representation!
+  const OWNERSHIP_QUERY_RE =
+    /\b(who\s+owns|owner\s+of|who\s+is\s+the\s+(?:owner|landlord|seller|client)|who\s+are\s+you\s+representing|record\s+owner|deed\s+owner|tax[\s-]?roll\s+owner|hcad\s+owner)\b/i;
+  if (OWNERSHIP_QUERY_RE.test(q)) {
+    const focusLine = matchedObjs.length
+      ? matchedObjs
+          .map((l) => `• **${l.name}** (${l.submarket}) — Listing Advisor: **${l.agent_name}** (${l.agent_license})`)
+          .join("\n")
+      : `• Contact **${opts.firm.name}** at ${opts.firm.phone} to connect with the assigned listing advisor.`;
+    return {
+      answer: [
+        `Ownership and principal entity identities are kept confidential on the public website and are shared only with qualified principals following an executed Non-Disclosure Agreement (NDA). The concierge answers strictly from approved offering facts and never attributes county tax-roll owner records as brokerage clients.`,
+        focusLine,
+        `Use **Private Inquiry** or request the NDA-gated **Sealed Offering Packet** to connect with the listing advisor.`,
+        repDisclosure,
+      ].join("\n\n"),
+      matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
+      model: "deterministic-ownership-guard",
+      guardrail_passed: true,
+    };
+  }
+
+  // 2. STRICT VALUATION / BPO / CAP-RATE GUARD: Match the EXACT listing asked about (including Bayport!) and route to a licensed broker for a 22 TAC §535.17 BPO!
+  const VALUATION_QUERY_RE =
+    /\b(what(?:'s|\s+is)\s+.*\bworth\b|what\s+cap(?:\s+rate)?|what\s+(?:price|cap|amount)\s+should\s+i\s+(?:offer|pay|bid)|fair\s+market\s+value|apprais(?:al|ed\s+worth)|how\s+much\s+is\s+.*\bworth|recommend(?:ed)?\s+offer\s+price)\b/i;
+  if (VALUATION_QUERY_RE.test(q)) {
+    const focusRows = targetListings.slice(0, 4).map(
       (l) =>
-        `- ${l.name} (${l.badge}) | Submarket: ${l.submarket} | Area: ${l.sf} | Price: ${l.price_main} (${l.price_sub}) | Specs: ${l.spec2_lbl} ${l.spec2_val}, ${l.spec3_lbl} ${l.spec3_val} | Record ID: ${l.record_id} | Advisor: ${l.agent_name} (${l.agent_license})`,
-    )
-    .join("\n");
+        `• **${l.name}** (${l.submarket}) — Published Asking Terms: **${l.price_main}** (${l.price_sub}) · Area: ${l.sf} · Licensed Advisor: **${l.agent_name}** (${l.agent_license})`,
+    );
+    return {
+      answer: [
+        `Under Texas law (Tex. Occ. Code Ch. 1103 & 22 TAC §535.17), an automated website assistant cannot provide an appraisal, opinion of market value, or recommended offer cap rate. Only a licensed broker or sales agent may prepare a formal **Broker Price Opinion (BPO) or Comparative Market Analysis (CMA)** carrying the mandatory 22 TAC §535.17(c) disclosure.`,
+        `Here are the published asking terms and assigned advisor(s) for your inquiry so you can request a sealed BPO / Offering Packet:`,
+        ...focusRows,
+        repDisclosure,
+      ].join("\n\n"),
+      matched_listings: matched.length ? matched : targetListings.slice(0, 2).map((l) => l.name),
+      model: "guardrail-valuation-routed",
+      guardrail_passed: true,
+    };
+  }
 
-  const teamSummary = publicAgents
-    .map((a) => `- ${a.name}, ${a.title} (${a.license_number}, ${a.specialty}, ${a.email}, ${a.phone})`)
-    .join("\n");
+  // 3. APPROVED-FACTS-ONLY CONCIERGE RESPONSE (zero parcel-owner tool calls!)
+  const relevantRows = targetListings.map(
+    (l) =>
+      `• **${l.name}** (${l.badge} · ${l.submarket}) — **${l.sf}** at **${l.price_main}** (${l.price_sub}) · ${l.spec2_lbl}: ${l.spec2_val}, ${l.spec3_lbl}: ${l.spec3_val} · Advisor: ${l.agent_name} (${l.agent_license})`,
+  );
 
-  const aiMcpUrl = (
-    opts.aiMcpUrl ??
-    process.env.AI_MCP_URL ??
-    "http://localhost:8090"
-  ).replace(/\/+$/, "");
+  const intro = matchedObjs.length
+    ? `Here are the approved offering facts matching your question from **${opts.firm.name}** (${opts.firm.trec_broker_license}):`
+    : `Here are the current published offerings from **${opts.firm.name}** (${opts.firm.trec_broker_license}):`;
 
-  const groundedPrompt = [
-    `You are the official AI Deal Concierge on the public website of ${opts.firm.name} (${opts.firm.trec_broker_license}, ${opts.firm.office_address}, ${opts.firm.phone}).`,
-    `REPRESENTATION & IABS DISCLOSURE (Tex. Occ. Code §1101.558 / 22 TAC §531.20): Always state clearly that ${opts.firm.name} represents the Seller or Landlord on its published offerings, and reference the firm's Texas Real Estate Commission Information About Brokerage Services (IABS 1-2) notice (${opts.firm.trec_iabs_url}).`,
-    `Answer the prospective tenant or investor concisely in 3-5 bullet points or short sentences using ONLY the live listings and advisors below (plus FactLot public-record tools if asked about Harris County benchmarks).`,
-    `STRICT COMPLIANCE: Never give an appraisal, BPO, opinion of market value, guaranteed ROI, or tax/legal advice. Always cite the exact par_* Record ID when referencing a property, and invite the visitor to submit a Private Inquiry to schedule a tour.`,
-    "",
-    "LIVE PUBLISHED OFFERINGS:",
-    inventorySummary || "(No published listings yet.)",
-    "",
-    "ADVISORY TEAM:",
-    teamSummary || "(Contact brokerage office.)",
-    "",
-    `VISITOR QUESTION: ${q}`,
-  ].join("\n");
-
-  const repDisclosure = `_Representation Notice (Tex. Occ. Code §1101.558): ${opts.firm.name} represents the Landlord/Seller on its listed properties. Review our [Texas Real Estate Commission Information About Brokerage Services (IABS 1-2)](${opts.firm.trec_iabs_url})._`;
-
-  const fallbackLines = [
-    `Thank you for contacting **${opts.firm.name}** (${opts.firm.trec_broker_license}). Here are our current live Houston offerings relevant to your inquiry:`,
-    ...(published.slice(0, 3).map(
-      (l) => `• **${l.name}** (${l.submarket}) — ${l.sf || "Area per inquiry"} · ${l.price_main} · Record \`${l.record_id || "Pending"}\` · Seller/Landlord Broker: ${l.agent_name}`,
-    )),
-    `To request Offering Packets or schedule a private tour, use the **Private Inquiry** form or call ${opts.firm.phone}.`,
+  const answerText = [
+    intro,
+    ...relevantRows,
+    `To request a sealed FactLot Offering Packet, verify 5-year HCAD assessment history, or schedule a tour, submit the **Private Inquiry** form below or call ${opts.firm.phone}.`,
     repDisclosure,
-    `_${STATUTORY_NOTICES.brokerageCopy}_`,
-  ];
+  ].join("\n\n");
 
-  try {
-    const r = await fetch(`${aiMcpUrl}/agent/ask`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ role: "agent", question: groundedPrompt }),
-      signal: AbortSignal.timeout(18_000),
-    });
-    if (r.ok) {
-      const j = (await r.json()) as { ok?: boolean; answer?: string };
-      if (j.ok && j.answer) {
-        const guard = evaluateCopyGuard(j.answer, { role: "agent", surface: "broker_client_copy" });
-        if (!guard.allowed) {
-          // F3 Fix: A guardrail-blocked concierge answer MUST stay blocked — never leak the prohibited valuation/advice text!
-          return {
-            answer: fallbackLines.join("\n"),
-            matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
-            model: "guardrail-blocked-fallback",
-            guardrail_passed: false,
-          };
-        }
-        return {
-          answer: `${j.answer}\n\n${repDisclosure}`,
-          matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
-          model: "vertex-ai-gemini-3-flash",
-          guardrail_passed: true,
-        };
-      }
-    }
-  } catch {
-    // Graceful deterministic fallback below
+  const guard = evaluateCopyGuard(answerText, { role: "agent", surface: "broker_client_copy" });
+  if (!guard.allowed) {
+    return {
+      answer: [
+        `Please contact **${opts.firm.name}** (${opts.firm.phone}) directly for licensed brokerage assistance regarding your inquiry.`,
+        ...relevantRows,
+        repDisclosure,
+      ].join("\n\n"),
+      matched_listings: matched.length ? matched : targetListings.slice(0, 2).map((l) => l.name),
+      model: "guardrail-blocked-fallback",
+      guardrail_passed: false,
+    };
   }
 
   return {
-    answer: fallbackLines.join("\n"),
-    matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
-    model: "deterministic-fallback",
+    answer: answerText,
+    matched_listings: matched.length ? matched : targetListings.slice(0, 2).map((l) => l.name),
+    model: "approved-facts-concierge-v2",
     guardrail_passed: true,
   };
 }

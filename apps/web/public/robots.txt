@@ -1,0 +1,10 @@
+# FactLot Application & Demo Sandbox Host — robots.txt
+# Production marketing pages live at https://factlot.com; demo workspaces,
+# sample brokerage templates, and zero-account packet tokens are non-indexable.
+User-agent: *
+Disallow: /broker-site.html
+Disallow: /packet.html
+Disallow: /p/
+Disallow: /demo/
+Disallow: /demos.html
+Disallow: /api/

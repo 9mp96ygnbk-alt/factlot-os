@@ -46,7 +46,7 @@
   }
 
   const ROLE_META = {
-    broker: { label: "Managing Broker", desk: "broker", scope: "Deal OS, 0058 Splits, Website Publish, Gate Overrides" },
+    broker: { label: "Managing Broker", desk: "broker", scope: "Deal Pipeline, Commission Splits, Website Publish, Gate Approvals" },
     agent: { label: "Brokerage Agent", desk: "broker", scope: "Deals, Listing Drafts, Marketing Kits, eSign" },
     assistant: { label: "Deal Coordinator / Assistant", desk: "broker", scope: "Draft-Only Prep, Document Intake, Listing Drafts" },
     owner: { label: "Commercial Owner", desk: "owner", scope: "Asset OS, Rent Ledger, CAM, Custody Certify, Mandates" },
@@ -54,12 +54,12 @@
     tenant: { label: "Commercial Tenant", desk: "tenant-pm", scope: "Single-Tenant Scoped Portal, Estoppel Confirm/Redline" },
     lender: { label: "Institutional Lender", desk: "diligence", scope: "Debt Sizing, RFC 6962 Merkle Verification & Reliance" },
     tax_consultant: { label: "TX Tax Consultant", desk: "tax", scope: "TX §41.43 / §42.26 Unequal Appraisal & ARB Hearings" },
-    attorney: { label: "CRE Attorney / Counsel", desk: "diligence", scope: "Zero-LLM Quote Verify, Use Conflicts, Custody Reliance" },
+    attorney: { label: "CRE Attorney / Counsel", desk: "diligence", scope: "Verbatim Clause Verify, Use Conflicts, Custody Reliance" },
     investor: { label: "Institutional Investor", desk: "diligence", scope: "Underwriting, Structured LOIs, Certified Data Rooms" },
   };
 
   let activeDesk = "tenant-pm";
-  let currentTenantName = "Sabine Intermodal Freight LLC";
+  let currentTenantName = "Sabine River Industrial Supply, Inc.";
 
   function switchDesk(deskName) {
     activeDesk = deskName;
@@ -655,7 +655,7 @@
 
     $("btn-st-refresh")?.addEventListener("click", async () => {
       await refreshAll();
-      toast("✓ Synced all 10 stakeholder desks from PostgreSQL 17 RLS");
+      toast("✓ Synced all 10 stakeholder desks");
     });
   }
 
@@ -681,18 +681,23 @@
     if (deskParam && ["tenant-pm", "diligence", "tax", "a2a"].includes(deskParam)) {
       switchDesk(deskParam);
     }
-    refreshAll().then(() => {
-      if (focusParam) {
-        const card = $(`card-stakeholder-${focusParam}`);
-        if (card) {
-          setTimeout(() => {
-            card.scrollIntoView({ behavior: "smooth", block: "start" });
-            card.style.boxShadow = "0 0 0 2px #c9a86a, 0 12px 32px rgba(201,168,106,0.22)";
-            setTimeout(() => { card.style.boxShadow = ""; }, 2600);
-          }, 120);
+    const shouldHydrateImmediately =
+      window.location.hash === "#stakeholders" || Boolean(deskParam) || Boolean(focusParam);
+    if (shouldHydrateImmediately) {
+      window._stakeholdersLoaded = true;
+      refreshAll().then(() => {
+        if (focusParam) {
+          const card = $(`card-stakeholder-${focusParam}`);
+          if (card) {
+            setTimeout(() => {
+              card.scrollIntoView({ behavior: "smooth", block: "start" });
+              card.style.boxShadow = "0 0 0 2px #c9a86a, 0 12px 32px rgba(201,168,106,0.22)";
+              setTimeout(() => { card.style.boxShadow = ""; }, 2600);
+            }, 120);
+          }
         }
-      }
-    });
+      });
+    }
   });
 
   window.addEventListener("factlot:workspace-changed", () => {

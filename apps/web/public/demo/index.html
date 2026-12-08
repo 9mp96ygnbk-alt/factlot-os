@@ -29,9 +29,10 @@
     }
 
     * { box-sizing: border-box; }
-    html { background: var(--bg); }
+    html { background: var(--bg); max-width: 100%; overflow-x: hidden; }
     body {
       margin: 0;
+      max-width: 100%;
       font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -69,6 +70,8 @@
       position: relative;
       z-index: 1;
       max-width: 1220px;
+      width: 100%;
+      overflow-x: hidden;
       margin: 0 auto;
       padding: 26px 28px 88px;
     }
@@ -497,11 +500,11 @@
         </div>
       </div>
       <div class="telemetry">
-        <span class="tele-item"><span class="tele-dot"></span><span id="pill-parcels">2,102,832 Parcels Live</span></span>
+        <span class="tele-item"><span class="tele-dot"></span><span id="pill-parcels">123,690 Houston CRE Parcels (2.11M TX Registry)</span></span>
         <span class="tele-sep"></span>
         <span class="tele-item">70 MCP &amp; A2A Tools</span>
         <span class="tele-sep"></span>
-        <span class="tele-item">RFC 6962 Custody</span>
+        <span class="tele-item">Ed25519 + Merkle Sealed Packets</span>
       </div>
     </header>
 
@@ -525,7 +528,7 @@
       <div class="arch-header">
         <div>
           <h2 class="arch-title">Seven of the ten main hand-offs pass through the owner</h2>
-          <p class="arch-hint">Hover any stakeholder to trace live directional hand-offs &middot; click any card to open its live Postgres-backed workspace.</p>
+          <p class="arch-hint">Hover any stakeholder to trace directional hand-offs &middot; click any card to open its isolated firm workspace.</p>
         </div>
         <span class="arch-badge">8 / 8 Live &amp; Verified</span>
       </div>
@@ -614,11 +617,11 @@
 
         <a class="node node-tax" data-role="tax" href="/?desk=tax&focus=tax#stakeholders" target="_blank" rel="noopener">
           <div class="node-top">
-            <span class="node-kicker">Tax Equity</span>
+            <span class="node-kicker">Property Tax</span>
             <span class="node-arrow">↗</span>
           </div>
           <div class="node-name">Tax consultant</div>
-          <div class="node-sub">Protests county values (§41.43 / §42.26)</div>
+          <div class="node-sub">Appeals &amp; 2027 roll reviews (§41.43 / §42.26)</div>
         </a>
 
         <!-- Row 2 -->
@@ -684,40 +687,43 @@
     <div class="lower-grid">
       <section class="panel">
         <div class="panel-head">
-          <h2>Prospect Brokerage Call Rebrander</h2>
-          <span class="panel-kicker">White-Label Prep</span>
+          <h2>Sample Theme &amp; Private Mock-Up Studio</h2>
+          <span class="panel-kicker">TREC-Safe Preview</span>
         </div>
         <p style="margin:0; font-size:13px; color:var(--text-soft);">
-          Pre-brand the live public brokerage website and Broker Deal OS for any commercial brokerage prior to a partner call—complete with HCAD parcel intelligence and the embedded Gemini 3 Flash Deal Concierge.
+          Public demos use fictional <code>.example</code> sample archetypes only (never real third-party Houston brokerages). Signed-in team members can open a watermarked, 72-hour expiring prospect mock-up with placeholder stats.
         </p>
         <div class="presets">
-          <button class="preset-btn" data-firm="Bayou Commercial Partners" data-domain="bayoucommercial.com" data-theme="portfolio">Bayou Commercial</button>
-          <button class="preset-btn" data-firm="Stream Realty Houston" data-domain="streamrealty.com" data-theme="slate">Stream Realty</button>
-          <button class="preset-btn" data-firm="NewQuest Commercial" data-domain="newquest.com" data-theme="emerald">NewQuest</button>
-          <button class="preset-btn" data-firm="Partners Real Estate" data-domain="partnersrealestate.com" data-theme="portfolio">Partners RE</button>
+          <button class="preset-btn" data-sample="1" data-firm="Bayou Commercial Partners" data-domain="bayoucommercial.example" data-theme="portfolio">Bayou Commercial (Demo)</button>
+          <button class="preset-btn" data-sample="1" data-firm="Gulf Coast Industrial Advisory" data-domain="gulfcoast-sample.example" data-theme="principal">Gulf Coast Industrial (Sample)</button>
+          <button class="preset-btn" data-sample="1" data-firm="Lone Star Commercial Advisory" data-domain="lonestar-sample.example" data-theme="index">Lone Star Advisory (Sample)</button>
         </div>
         <div class="form-grid">
           <div class="field">
-            <label for="c-firm">Prospect Brokerage</label>
+            <label for="c-firm">Sample or Signed-In Mock-Up Name</label>
             <input id="c-firm" type="text" value="Bayou Commercial Partners" />
           </div>
           <div class="field">
-            <label for="c-domain">Domain</label>
-            <input id="c-domain" type="text" value="bayoucommercial.com" />
+            <label for="c-domain">Sample Domain (.example)</label>
+            <input id="c-domain" type="text" value="bayoucommercial.example" />
           </div>
         </div>
         <div class="field">
           <label for="c-theme">Editorial Theme</label>
           <select id="c-theme">
-            <option value="portfolio">Portfolio Navy &amp; Champagne Gold</option>
-            <option value="slate">Architectural Slate</option>
-            <option value="emerald">Institutional Emerald</option>
+            <option value="portfolio">Portfolio Ivory &amp; Brass</option>
+            <option value="principal">Principal Navy &amp; Gold</option>
+            <option value="gallery">Architectural White</option>
+            <option value="index">Midnight Institutional</option>
           </select>
         </div>
+        <div id="mockup-auth-hint" style="margin-top:10px;font-size:11.5px;color:var(--muted);">
+          Public visitors launch the fictional Bayou Commercial sandbox; sign in inside Deal OS to generate watermarked prospect mock-up previews.
+        </div>
         <div class="cta-row">
-          <a id="btn-launch-site" class="btn btn-gold" href="/broker-site.html" target="_blank" rel="noopener">Open Branded Website ↗</a>
+          <a id="btn-launch-site" class="btn btn-gold" href="/broker-site.html" target="_blank" rel="noopener">Open Sample Website ↗</a>
           <a id="btn-launch-os" class="btn btn-ghost" href="/#broker" target="_blank" rel="noopener">Open Deal OS ↗</a>
-          <button id="btn-copy-custom" class="btn btn-ghost" type="button">Copy Prospect URL</button>
+          <button id="btn-copy-custom" class="btn btn-ghost" type="button">Copy Demo Link</button>
         </div>
       </section>
 
@@ -764,22 +770,22 @@
           </a>
           <a class="surface-item" href="/packet.html?t=demo_pitch_portway_v1" target="_blank" rel="noopener">
             <div>
-              <div class="surface-title">Live Sealed Packet #1: Houston Industrial Listing Pitch &amp; BPO</div>
-              <div class="surface-sub">Zero-account WebCrypto Ed25519 + RFC 6962 verifier &amp; TREC 22 TAC §535.17 notice</div>
+              <div class="surface-title">Live Sealed Packet #1: Portway Listing Pitch &amp; BPO ($23.04M)</div>
+              <div class="surface-sub">HCAD roll match, badged 6.25% cap rate, 2-comp sales grid, Suite 100/200 tenancy &amp; 22 TAC §535.17 notice</div>
             </div>
             <span class="surface-go">VERIFY ↗</span>
           </a>
           <a class="surface-item" href="/packet.html?t=demo_estoppel_sabine_v1" target="_blank" rel="noopener">
             <div>
-              <div class="surface-title">Live Sealed Packet #2: Single-Tenant Estoppel (v1 &rarr; v2 Diff)</div>
-              <div class="surface-sub">Suite 100 isolated estoppel showing Fact #4 dispute, v2 diff &amp; Tenant confirmation</div>
+              <div class="surface-title">Live Sealed Packet #2: Suite 100 Tenant Lease Estoppel (v1 &rarr; v2 Diff)</div>
+              <div class="surface-sub">12-item lender estoppel with forward timeline, $50,000 &rarr; $62,500 deposit resolution &amp; Tenant CFO certification</div>
             </div>
             <span class="surface-go">VERIFY ↗</span>
           </a>
           <a class="surface-item" href="/packet.html?t=demo_tax_energy_v1" target="_blank" rel="noopener">
             <div>
-              <div class="surface-title">Live Sealed Packet #3: Harris County Tax §42.26 Review</div>
-              <div class="surface-sub">Deterministic @factlot/calc unequal-appraisal median across 3 Harris County peers</div>
+              <div class="surface-title">Live Sealed Packet #3: 2026 §42.26 Tax Appeal &amp; 2027 Roll Review</div>
+              <div class="surface-sub">5 real Harris County office comparables from HCAD roll + badged TDLR consultant adjustments</div>
             </div>
             <span class="surface-go">VERIFY ↗</span>
           </a>
@@ -850,20 +856,20 @@
         detail: "Executes zero-LLM verbatim lease quote verification and exclusive-use conflict screening, and verifies WebCrypto Ed25519 + RFC 6962 Packet seals before recording counsel reliance."
       },
       tax: {
-        title: "Tax consultant — Tax Equity",
-        detail: "Seals Tex. Tax Code §41.43 / §42.26 unequal-appraisal Tax Review & ARB Evidence Packets from live HCAD rolls, tracks statutory §41.44 protest deadlines, and syncs settlements to the Owner Hub."
+        title: "Tax consultant — Property Tax",
+        detail: "Seals Tex. Tax Code §41.43 ARB protest and §42.26 judicial appeal packets using 5+ real HCAD comparables and badged consultant adjustments; commercial protests sealed by TDLR-registered consultants (Occ. Code Ch. 1152)."
       },
       tenant: {
         title: "Tenant — Occupier Portal",
-        detail: "Strictly isolated single-tenant workspace: receives Single-Tenant Estoppel & CAM Reconciliation Packets (with open-dispute waiver safeguards), confirms or disputes line-item facts, and receives Tenant Space Comparison Packets from Broker."
+        detail: "Strictly isolated tenant workspace: receives Suite Lease Estoppel & CAM Reconciliation Packets (with open-dispute waiver safeguards), certifies or disputes line-item facts, and reviews space comparisons."
       },
       lender: {
         title: "Lender — Credit & Debt",
-        detail: "Independently recomputes SHA-256 RFC 6962 Merkle roots and Ed25519 signatures in the browser across Sealed Rent Roll and Tenant-Confirmed Estoppel Packets, recording version-pinned reliance receipts."
+        detail: "Independently recomputes SHA-256 Merkle roots, Ed25519 signatures, and hash-chained audit events in the browser across Sealed Rent Roll and Tenant-Certified Estoppel Packets."
       },
       broker: {
         title: "Broker — Advisory & Deal OS",
-        detail: "Seals Listing Pitch BPO/CMA Packets (22 TAC §535.17 compliant), Tenant Comparison Packets, and NDA-gated Offering Packets; manages 8-stage Houston pipeline, TXR-1801 Feasibility, TREC Intermediary, Reported Houston Comps Vault, and 0058 commission caps."
+        detail: "Seals Listing Pitch BPO/CMA Packets (22 TAC §535.17 compliant), Tenant Comparison Packets, and NDA-gated Offering Packets; manages Houston deal milestones, TXR-1801 feasibility dates, TREC intermediary records, Texas non-disclosure Comps Vault, and annual commission caps."
       },
       investor: {
         title: "Investor — Capital Markets",
@@ -932,23 +938,52 @@
       window._t = setTimeout(() => toast.classList.remove("show"), 2200);
     }
 
+    function isSignedIn() {
+      try {
+        const raw = localStorage.getItem("factlot_auth_v1");
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.idToken);
+      } catch {
+        return false;
+      }
+    }
+
     function buildQuery() {
       const qs = new URLSearchParams();
-      if (firmEl.value.trim()) qs.set("firm", firmEl.value.trim());
-      if (domainEl.value.trim()) qs.set("domain", domainEl.value.trim());
       if (themeEl.value) qs.set("theme", themeEl.value);
+      if (isSignedIn()) {
+        const f = firmEl.value.trim();
+        const d = domainEl.value.trim();
+        if (f && f !== "Bayou Commercial Partners") {
+          qs.set("mockup", "1");
+          qs.set("firm", f);
+          if (d) qs.set("domain", d);
+          qs.set("preview_exp", new Date(Date.now() + 72 * 3600 * 1000).toISOString());
+        }
+      }
       return qs.toString();
     }
 
     function syncLinks() {
+      const signed = isSignedIn();
       const q = buildQuery();
       const siteHref = `/broker-site.html${q ? "?" + q : ""}`;
-      const osHref = `/${q ? "?" + q : ""}#broker`;
+      const osHref = `/${themeEl.value ? "?theme=" + encodeURIComponent(themeEl.value) : ""}#broker`;
       launchSite.href = siteHref;
-      inspectSite.href = siteHref;
-      heroSite.href = siteHref;
+      launchSite.textContent = signed && firmEl.value.trim() !== "Bayou Commercial Partners"
+        ? "Open Watermarked Mock-Up ↗"
+        : "Open Sample Website ↗";
+      inspectSite.href = "/broker-site.html";
+      heroSite.href = "/broker-site.html";
       launchOs.href = osHref;
-      brokerNode.href = osHref;
+      brokerNode.href = "/#broker";
+      const hint = document.getElementById("mockup-auth-hint");
+      if (hint) {
+        hint.textContent = signed
+          ? "Signed in: custom firm names open a watermarked, non-indexed 72-hour mock-up with placeholder stats."
+          : "Signed out: custom firm rebranding is locked so real third-party firms are never shown on public pages. Theme preview remains active.";
+      }
     }
 
     [firmEl, domainEl, themeEl].forEach((el) => el.addEventListener("input", syncLinks));
@@ -990,7 +1025,8 @@
       .then((d) => {
         const count = d?.parcels ?? d?.total_parcels ?? d?.stats?.parcels;
         if (count) {
-          document.getElementById("pill-parcels").textContent = `${Number(count).toLocaleString()} Parcels Live`;
+          const millions = (Number(count) / 1e6).toFixed(2);
+          document.getElementById("pill-parcels").textContent = `123,690 Houston CRE Parcels (${millions}M Registry)`;
         }
       })
       .catch(() => {});

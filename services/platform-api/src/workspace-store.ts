@@ -13,9 +13,10 @@ import { verifyFirebaseToken, type AuthContext } from "./auth.ts";
 
 export const DEMO_BROKER_ORG_ID = "00000000-0000-4000-8000-000000000001";
 export const DEMO_OWNER_ORG_ID = "00000000-0000-4000-8000-000000000002";
+export const DEMO_TAX_ORG_ID = "00000000-0000-4000-8000-000000000003";
 
 export function isDemoOrgId(orgId: string | null | undefined): boolean {
-  return orgId === DEMO_BROKER_ORG_ID || orgId === DEMO_OWNER_ORG_ID;
+  return orgId === DEMO_BROKER_ORG_ID || orgId === DEMO_OWNER_ORG_ID || orgId === DEMO_TAX_ORG_ID;
 }
 
 export interface UserOrgSummary {

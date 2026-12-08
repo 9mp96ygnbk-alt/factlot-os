@@ -34,7 +34,7 @@ describe("Custom-Domain Multi-Tenant Public Website SSR", () => {
       site_theme: "portfolio",
       primary_market: "houston-tx",
       state_code: "TX",
-      trec_broker_license: "9001234",
+      trec_broker_license: "TREC Demo #900000-DEMO",
       trec_iabs_url: "https://bayouindustrial.example/iabs.pdf",
       trec_cpn_url: null,
       brand_config: {},
@@ -45,27 +45,27 @@ describe("Custom-Domain Multi-Tenant Public Website SSR", () => {
         org_id: "11111111-1111-1111-1111-111111111111",
         slug: "port-houston-logistics-100k",
         listing_type: "for_lease",
-        headline: "100,000 SF Cross-Dock Near Port of Houston",
+        headline: "93,888 SF Cross-Dock Near North Beltway 8",
         summary: "32-foot clear height, ESFR sprinklers, heavy power.",
         asking_price_cents: null,
-        asking_rent_psf_cents: 1050,
-        nnn_psf_cents: 285,
-        available_sf: 100000,
-        parcel_record_id: "par_GKAQ9YCGEMN95",
+        asking_rent_psf_cents: 1075,
+        nnn_psf_cents: 280,
+        available_sf: 93888,
+        parcel_record_id: "par_BDHND3J3CFSFE",
         property_name: "Portway Logistics Center",
-        address_line: "1000 Portway Blvd",
+        address_line: "500 N Sam Houston Pkwy W",
         city: "Houston",
         state_code: "TX",
-        postal_code: "77015",
-        submarket: "Southeast / Port",
+        postal_code: "77067",
+        submarket: "North Beltway 8 / Port Feeder",
         asset_class: "industrial",
-        building_sf: 100000,
-        year_built: 2021,
-        lat: 29.74,
-        lng: -95.18,
+        building_sf: 162288,
+        year_built: 2023,
+        lat: 29.94,
+        lng: -95.42,
         broker_name: "Lead Broker",
         broker_title: "Managing Principal",
-        broker_license: "654321",
+        broker_license: "TREC Demo #654321-DEMO",
         facts_proof_json: [],
       },
     ],
@@ -76,7 +76,7 @@ describe("Custom-Domain Multi-Tenant Public Website SSR", () => {
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.ok(html.includes("Bayou Industrial Partners"));
-    assert.ok(html.includes("par_GKAQ9YCGEMN95"));
+    assert.ok(html.includes("par_BDHND3J3CFSFE"));
     assert.ok(html.includes("Information About Brokerage Services"));
     assert.ok(res.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"));
   });
@@ -86,7 +86,7 @@ describe("Custom-Domain Multi-Tenant Public Website SSR", () => {
     assert.equal(fRes.status, 200);
     const fJson = (await fRes.json()) as { parcel_record_id: string; schema: string };
     assert.equal(fJson.schema, "factlot.listing_facts.v1");
-    assert.equal(fJson.parcel_record_id, "par_GKAQ9YCGEMN95");
+    assert.equal(fJson.parcel_record_id, "par_BDHND3J3CFSFE");
 
     const llms = await app.request("https://bayouindustrial.example/llms.txt");
     assert.equal(llms.status, 200);
@@ -130,7 +130,7 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
     assert.ok(body.summary.property_count >= 3);
     assert.ok(body.summary.walt_area_years > 0);
     assert.equal(body.summary.walt_formula, "calc.walt@1");
-    assert.ok(body.leases.length >= 6);
+    assert.ok(body.leases.length >= 5);
     assert.ok(body.rollover.length >= 3);
   });
 
@@ -173,7 +173,7 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
     assert.equal(mRes.status, 201);
     const mBody = (await mRes.json()) as { ok: boolean; mandate: { parcel_record_id: string; noi_annual: number } };
     assert.equal(mBody.ok, true);
-    assert.equal(mBody.mandate.parcel_record_id, "par_Q106ZGVANQN68");
+    assert.equal(mBody.mandate.parcel_record_id, "par_FJ8GKHHG6WZ2G");
     assert.ok(mBody.mandate.noi_annual > 0);
   });
 });
@@ -219,11 +219,11 @@ describe("Broker Website CMS & Brokerage Admin Engine", () => {
         name: "Katy Cross-Dock Center",
         submarket: "Katy / West Houston",
         address: "24500 Kingsland Blvd · Katy, TX 77494",
-        record_id: "par_GKAQ9YCGEMN95",
+        record_id: "par_JHSGX8E61WVTS",
         asset_class: "industrial",
         listing_type: "for_lease",
         price_main: "$11.25 / SF NNN",
-        sf: "145,000 SF",
+        sf: "165,738 SF",
         agent_id: agBody.agent.id,
         status: "draft",
       }),

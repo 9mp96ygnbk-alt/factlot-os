@@ -77,7 +77,8 @@ function domainToFirmName(domain: string): string {
 }
 
 function buildRebrandedDemoUrl(firmName: string, domain?: string | null, theme = "portfolio"): string {
-  const qs = new URLSearchParams({ firm: firmName, theme });
+  const previewExp = new Date(Date.now() + 72 * 3600 * 1000).toISOString();
+  const qs = new URLSearchParams({ mockup: "1", firm: firmName, theme, preview_exp: previewExp });
   if (domain) qs.set("domain", domain);
   return `/broker-site.html?${qs.toString()}`;
 }
@@ -109,7 +110,7 @@ async function dispatchFounderWebhook(alert: FounderAlertRow): Promise<boolean> 
   const url = process.env.FOUNDER_ALERT_WEBHOOK_URL?.trim();
   if (!url || !/^https:\/\//i.test(url)) return false;
   try {
-    const origin = process.env.PUBLIC_SITE_ORIGIN || "http://localhost:8080";
+    const origin = process.env.PUBLIC_SITE_ORIGIN || "https://app.factlot.com";
     const demoAbs = alert.rebranded_demo_url?.startsWith("http")
       ? alert.rebranded_demo_url
       : `${origin}${alert.rebranded_demo_url || "/broker-site.html"}`;
@@ -566,7 +567,7 @@ export function createGrowthRoutes(opts: {
         mcp_snippet: {
           mcpServers: {
             factlot: {
-              url: `${process.env.PUBLIC_SITE_ORIGIN || "https://factlot.com"}/mcp`,
+              url: "https://app.factlot.com/mcp",
               headers: { "x-factlot-api-key": rawSecret },
             },
           },

@@ -48,11 +48,13 @@ import { guardMutation, guardPacketAction, guardWorkspaceRead } from "./rbac-pol
 import {
   DEMO_BROKER_ORG_ID,
   DEMO_OWNER_ORG_ID,
+  DEMO_TAX_ORG_ID,
   loadWorkspaceState,
   resolveWorkspaceContext,
   saveWorkspaceState,
   type WorkspaceRequestContext,
 } from "./workspace-store.ts";
+import { verifyPacketParcelIntegrity } from "./parcel-registry.ts";
 
 export type HonestLabel =
   | "public_record"
@@ -94,7 +96,7 @@ export const PACKET_PURPOSE_TEMPLATES: Record<PacketType, string> = {
   offering_package:
     "Confidential commercial real estate Offering Packet prepared for prospective purchaser / tenant underwriting subject to executed non-disclosure terms. Figures carry their stated provenance labels; verify independently before relying.",
   estoppel:
-    "Single-tenant lease estoppel certificate packet prepared for tenant confirmation of lease terms, rent, security deposit, and default status as of the stated date.",
+    "Tenant lease estoppel certificate packet scoped to one tenant lease (zero co-tenant rent figures included), prepared for tenant certification of lease documents, dates, options, rent, CAM status, security deposit, offsets, and default status as of the stated date.",
   rent_roll:
     "Property-wide rent roll packet stating leased suites, rentable areas, base rents, lease dates, and provenance labels as of the stated date.",
   rent_statement:
@@ -366,7 +368,9 @@ function fromBase64url(s: string): Uint8Array | undefined {
 
 function ctxOrgName(ctx: WorkspaceRequestContext): string {
   if (ctx.org?.name) return ctx.org.name;
-  return ctx.orgId === DEMO_OWNER_ORG_ID ? "Gulf Coast Industrial Holdings LLC" : "Bayou City Commercial Partners";
+  if (ctx.orgId === DEMO_OWNER_ORG_ID) return "Gulf Coast Industrial Holdings LLC";
+  if (ctx.orgId === DEMO_TAX_ORG_ID) return "Bayou Property Tax Advisors LLC";
+  return "Bayou Commercial Partners";
 }
 
 function ctxActorName(ctx: WorkspaceRequestContext, fallback = "Authorized Signer"): string {
@@ -452,13 +456,14 @@ const SALE_PRICE_LABEL_RE =
   /\b(?:sale[_\s-]?price|purchase[_\s-]?price|contract[_\s-]?price|asking[_\s-]?price|closing[_\s-]?price|sold[_\s-]?price|bpo[_\s-]?price|estimated[_\s-]?sale[_\s-]?price|comparable[_\s-]?sale|sale[_\s-]?comp|transaction[_\s-]?price|acquisition[_\s-]?price|disposition[_\s-]?price|consideration)\b|price\s*\/\s*sf/i;
 
 function normalizeSubjectUrn(rawSubject: string | undefined, fallbackId: string): string {
-  const s = String(rawSubject ?? "").trim();
-  if (/^fl:[a-z]+:[^\s:]+(?::[^\s]+)?$/.test(s)) return s;
-  const slug = (s || fallbackId || "record")
-    .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80) || "record";
+  const candidate = String(rawSubject || fallbackId || "").trim();
+  if (/^fl:[a-z0-9_]+:[^\s:]+(?::[^\s]+)?$/i.test(candidate)) return candidate;
+  const slug =
+    (candidate || "record")
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "record";
   return `fl:parcel:${slug}`;
 }
 
@@ -735,10 +740,20 @@ function runOptionalPacketCalculators(
       ? (calcInput.inputs_honest_label as HonestLabel)
       : "reported";
 
+  if (calcInput.comp_grid && typeof calcInput.comp_grid === "object") {
+    calcReceipts.push({
+      calculator: "exhibit.comp_grid@1",
+      input: calcInput.comp_grid,
+      result: calcInput.comp_grid,
+      warnings: [],
+    });
+  }
+
   if (calcInput.direct_cap && typeof calcInput.direct_cap === "object") {
     const res = directCap(calcInput.direct_cap as Parameters<typeof directCap>[0]);
-    calcReceipts.push({ calculator: "calc.direct_cap@1", input: calcInput.direct_cap, result: res.value, warnings: res.warnings });
+    calcReceipts.push({ calculator: "calc.direct_cap@1", input: calcInput.direct_cap, result: res.value, warnings: res.warnings, steps: res.steps });
     const indicatedVal = res.value.as_is_value ?? res.value.stabilized_value;
+    const dcLabels: HonestLabel[] = [...new Set<HonestLabel>([inputBasis, "inferred"])];
     if (typeof indicatedVal === "number") {
       derivedFacts.push({
         label: "Direct Capitalization Indicated Price",
@@ -748,8 +763,8 @@ function runOptionalPacketCalculators(
         as_of: asOfDate,
         honest_label: "calculated",
         formula: "calc.direct_cap@1",
-        source_citation: "Deterministic @factlot/calc directCap",
-        input_labels: [inputBasis],
+        source_citation: "Deterministic @factlot/calc directCap (NOI less CapEx reserve ÷ broker cap rate)",
+        input_labels: dcLabels,
       });
     }
   }
@@ -798,8 +813,11 @@ function runOptionalPacketCalculators(
   }
 
   if (calcInput.tx_unequal_appraisal && typeof calcInput.tx_unequal_appraisal === "object") {
-    const res = txUnequalAppraisal(calcInput.tx_unequal_appraisal as Parameters<typeof txUnequalAppraisal>[0]);
-    calcReceipts.push({ calculator: "calc.tx_unequal_appraisal@1", input: calcInput.tx_unequal_appraisal, result: res.value, warnings: res.warnings });
+    const txInput = calcInput.tx_unequal_appraisal as Parameters<typeof txUnequalAppraisal>[0];
+    const res = txUnequalAppraisal(txInput);
+    calcReceipts.push({ calculator: "calc.tx_unequal_appraisal@1", input: calcInput.tx_unequal_appraisal, result: res.value, warnings: res.warnings, steps: res.steps });
+    const hasAdjustments = Array.isArray(txInput.comparables) && txInput.comparables.some((cp) => Array.isArray(cp.adjustments) && cp.adjustments.length > 0);
+    const txInputLabels: HonestLabel[] = hasAdjustments ? ["public_record", "inferred"] : ["public_record"];
     const val = res.value as { median_adjusted_value?: number; subject_minus_median?: number };
     if (typeof val.median_adjusted_value === "number") {
       derivedFacts.push({
@@ -811,7 +829,7 @@ function runOptionalPacketCalculators(
         honest_label: "calculated",
         formula: "calc.tx_unequal_appraisal@1",
         source_citation: "Deterministic @factlot/calc txUnequalAppraisal (Tex. Tax Code §§41.43(b)(3), 42.26(a)(3))",
-        input_labels: ["public_record"],
+        input_labels: txInputLabels,
       });
     }
     if (typeof val.subject_minus_median === "number") {
@@ -824,7 +842,7 @@ function runOptionalPacketCalculators(
         honest_label: "calculated",
         formula: "calc.tx_unequal_appraisal@1",
         source_citation: "Deterministic @factlot/calc txUnequalAppraisal",
-        input_labels: ["public_record"],
+        input_labels: txInputLabels,
       });
     }
   }
@@ -891,8 +909,9 @@ async function buildSealedVersionArtifacts(opts: {
   labelSummary: Record<HonestLabel, number>;
   conflicts: PacketConflictWarning[];
   changeSummary: PacketChangeSummary | null;
+  sealedAtIso?: string;
 }): Promise<SealedVersionRecord> {
-  const sealedAt = new Date().toISOString();
+  const sealedAt = opts.sealedAtIso ?? new Date().toISOString();
   const created = createFactPackage({
     title: `${opts.title} (v${opts.version})`,
     created_at: sealedAt,
@@ -976,6 +995,12 @@ async function buildSealedVersionArtifacts(opts: {
 // PRE-SEEDED READ-ONLY DEMO SHOWCASE PACKETS (GENUINELY SEALED WITH ED25519!)
 // ============================================================================
 
+const DEMO_SHOWCASE_TOKENS = new Set([
+  "demo_pitch_portway_v1",
+  "demo_estoppel_sabine_v1",
+  "demo_tax_energy_v1",
+]);
+
 interface DemoShowcaseBundle {
   packets: Map<string, PacketRecord>;
   versions: Map<string, SealedVersionRecord[]>;
@@ -984,6 +1009,56 @@ interface DemoShowcaseBundle {
 }
 
 let cachedDemoShowcasePromise: Promise<DemoShowcaseBundle> | null = null;
+let demoShowcasePersistedPromise: Promise<void> | null = null;
+
+/**
+ * Computes a deterministic SHA-256 hash chain (`GENESIS -> e[0] -> e[1] -> ...`) and
+ * monotonic forward chronology flag over the ordered audit events of a packet payload.
+ */
+function attachAuditHashChainToPayload<T extends Record<string, unknown>>(payload: T): T {
+  const pkt = payload.packet as { id?: string } | undefined;
+  const rawEvents = Array.isArray(payload.events) ? (payload.events as Array<Record<string, unknown>>) : null;
+  if (!pkt?.id || !rawEvents) return payload;
+
+  let prevHash = "GENESIS";
+  let prevMs = -Infinity;
+  let monotonic = true;
+  const chainedEvents = rawEvents.map((ev, idx) => {
+    const rawTs = String(ev.created_at ?? "");
+    const parsedMs = Date.parse(rawTs);
+    const isoTime = Number.isFinite(parsedMs) ? new Date(parsedMs).toISOString() : rawTs;
+    if (Number.isFinite(parsedMs)) {
+      if (parsedMs < prevMs) monotonic = false;
+      prevMs = parsedMs;
+    }
+    const idStr = String(ev.id ?? `evt_${idx + 1}`);
+    const verStr = ev.version !== null && ev.version !== undefined ? String(ev.version) : "";
+    const kindStr = String(ev.event_kind ?? "");
+    const actorStr = String(ev.actor_name ?? "");
+    const preimage = `${prevHash}|${pkt.id}|${idStr}|${verStr}|${kindStr}|${actorStr}|${isoTime}`;
+    const eventHash = sha256Hex(preimage);
+    const out = {
+      ...ev,
+      created_at: isoTime,
+      prev_event_hash: prevHash,
+      event_hash: eventHash,
+    };
+    prevHash = eventHash;
+    return out;
+  });
+
+  return {
+    ...payload,
+    events: chainedEvents,
+    audit_chain: {
+      algorithm: "SHA-256",
+      genesis: "GENESIS",
+      head: prevHash,
+      event_count: chainedEvents.length,
+      chronologically_monotonic: monotonic,
+    },
+  };
+}
 
 async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
   if (!cachedDemoShowcasePromise) {
@@ -994,80 +1069,206 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
       const events = new Map<string, PacketEventRecord[]>();
       const futureExpiry = "2030-12-31T23:59:59.000Z";
 
-      // 1. Houston Industrial Listing Pitch & BPO Packet (demo_pitch_portway_v1)
+      // 1. Portway Logistics Center — Exclusive Disposition Listing Pitch & BPO (demo_pitch_portway_v1)
+      //    Unified Story on real owner-withheld Harris County parcel par_BDHND3J3CFSFE (APN 1286270010001):
+      //    162,288 SF 2023 tilt-wall building ($20,222,072 HCAD 2026 roll); Suite 100 (68,400 SF) leased to Sabine;
+      //    Suite 200 (93,888 SF) marketed at $10.75/SF NNN; Stabilized NOI $1,472,000 - $32,000 reserve / 6.25% cap = $23,040,000 BPO.
       const pitchPktId = "pkt_demo_pitch_portway";
+      const pitchSubject = "fl:parcel:us-tx-48201-1286270010001";
+      const pitchSealedAt = "2026-11-25T15:00:00.000Z";
       const pitchCalc = runOptionalPacketCalculators(
         {
           inputs_honest_label: "reported",
-          direct_cap: { noi: 1_128_000, cap_rate: 0.0625, capex_reserve_annual: 28_000 },
+          comp_grid: {
+            title: "Houston North Beltway / Port Feeder Industrial Comparable Sales & Rent Roll Summary",
+            subject_summary: {
+              property_name: "Portway Logistics Center — Building A",
+              address: "500 N Sam Houston Pkwy W, Houston, TX 77067",
+              parcel_record_id: "par_BDHND3J3CFSFE",
+              apn: "1286270010001",
+              building_sf: 162288,
+              year_built: 2023,
+              hcad_2026_roll_usd: 20222072,
+              bpo_indicated_price_usd: 23040000,
+              bpo_psf_usd: 141.97,
+              in_place_occupancy_pct: 42.15,
+              stabilized_occupancy_pct: 95.0,
+              walt_years: 4.59,
+            },
+            rent_roll_rows: [
+              {
+                suite: "Suite 100",
+                tenant: "Sabine River Industrial Supply, Inc.",
+                area_sf: 68400,
+                share_pct: 42.15,
+                rate_psf_yr: "$9.50 / SF NNN",
+                annual_rent_usd: 649800,
+                lease_expiration: "2031-06-30",
+                status: "Leased · Estoppel v2 Tenant-Certified",
+                badge: "Checked by a person",
+              },
+              {
+                suite: "Suite 200",
+                tenant: "Available / Active Leasing (Bayou Commercial Exclusive)",
+                area_sf: 93888,
+                share_pct: 57.85,
+                rate_psf_yr: "$10.75 / SF NNN (Asking)",
+                annual_rent_usd: 1009296,
+                lease_expiration: "Pro-Forma 60-Mo Term",
+                status: "For Lease · Stabilized at 95% Bldg Occ.",
+                badge: "Reported",
+              },
+            ],
+            comparable_sales: [
+              {
+                comp_no: "Comp #1",
+                property_name: "Beltway North Cross-Dock I",
+                address: "780 N Sam Houston Pkwy W, Houston, TX 77067",
+                close_date: "2026-09-18",
+                area_sf: 155000,
+                sale_price_usd: 22320000,
+                price_psf_usd: 144.0,
+                cap_rate_pct: 6.15,
+                tenancy: "95% NNN Leased (2 Tenants, 32' Clear)",
+                parties: "Sunbelt Industrial Income REIT / North Beltway Logistics LP",
+                badge: "Reported",
+                source: "Seller's Broker Closing Abstract Q3 2026 (Texas non-disclosure)",
+              },
+              {
+                comp_no: "Comp #2",
+                property_name: "Greenspoint Intermodal Distribution II",
+                address: "16150 Aldine Westfield Rd, Houston, TX 77032",
+                close_date: "2026-08-05",
+                area_sf: 168000,
+                sale_price_usd: 23436000,
+                price_psf_usd: 139.5,
+                cap_rate_pct: 6.35,
+                tenancy: "92% NNN Leased (2-Suite Tilt-Wall, 32' Clear)",
+                parties: "Gulf Coast Logistics Fund IV / Aldine Industrial Holdings LLC",
+                badge: "Checked by a person",
+                source: "Redacted Commercial Closing Settlement Statement (ALTA) in Bayou Commercial prior deal file",
+              },
+            ],
+            reconciliation_note:
+              "Subject indicated BPO of $23,040,000 ($141.97/SF at a 6.25% stabilized cap rate) brackets cleanly between Comp #2 ($139.50/SF, 6.35% cap) and Comp #1 ($144.00/SF, 6.15% cap). Note: HCAD 2026 assessed value is $20,222,072 ($124.61/SF); forwarding is disabled on this pitch packet to protect ownership's tax posture.",
+          },
+          direct_cap: {
+            noi: 1_472_000,
+            noi_basis: "stabilized",
+            cap_rate: 0.0625,
+            capex_reserve_annual: 32_000,
+            area_sf: 162_288,
+          },
+          walt: {
+            as_of: "2026-11-25",
+            leases: [
+              {
+                id: "suite-100",
+                tenant: "Sabine River Industrial Supply, Inc.",
+                area_sf: 68_400,
+                annual_rent: 649_800,
+                expiration_date: "2031-06-30",
+              },
+            ],
+          },
         },
-        "2026-05-01",
+        "2026-11-25",
       );
       const pitchNorm = normalizeAndValidatePacketFacts({
         rawFacts: [
           {
             label: "Harris County Appraisal District (HCAD) 2026 Appraised Roll Value",
-            subject: "fl:parcel:us-tx-48201-portway-ii",
-            value: 14_210_000,
+            subject: pitchSubject,
+            value: 20_222_072,
             unit: "USD",
             honest_label: "public_record",
-            source_citation: "HCAD Certified Commercial Roll Account #124-889-001-0002 (Tax Year 2026)",
+            source_citation: "HCAD 2026 Certified Commercial Roll · APN 1286270010001 (par_BDHND3J3CFSFE)",
           },
           {
-            label: "Gross Building Area (Tilt-Wall Industrial, 32' Clear)",
-            subject: "fl:parcel:us-tx-48201-portway-ii",
-            value: 148_500,
+            label: "Gross Building Area (2-Suite Tilt-Wall Industrial, 32' Clear, Built 2023)",
+            subject: pitchSubject,
+            value: 162_288,
             unit: "sf",
             honest_label: "public_record",
-            source_citation: "HCAD Commercial Improvement Card #1 (148,500 SF Gross)",
+            source_citation: "HCAD Commercial Improvement Record · APN 1286270010001 (162,288 SF Gross, 10.76 Acres)",
           },
           {
-            label: "Trailing-12 Net Operating Income (Owner Operating Statement)",
-            subject: "fl:parcel:us-tx-48201-portway-ii",
-            value: 1_128_000,
+            label: "In-Place Tenancy — Suite 100 (Sabine River Industrial Supply, Inc.)",
+            subject: pitchSubject,
+            value: "68,400 Rentable SF (42.15% of building) leased at $9.50/SF/yr NNN ($649,800/yr) through 2031-06-30",
+            honest_label: "checked_by_person",
+            verified_by: "Jordan Vance, Designated Managing Broker (TREC Demo #900000-DEMO)",
+            source_citation: "Executed Industrial Net Lease & Tenant-Certified Estoppel Packet v2",
+          },
+          {
+            label: "Available Lease-Up Space — Suite 200 (Active Exclusive Marketing)",
+            subject: pitchSubject,
+            value: "93,888 Rentable SF (57.85% of building) marketed at $10.75/SF/yr NNN (95% stabilized occupancy basis)",
+            honest_label: "reported",
+            source_citation: "Bayou Commercial Partners Exclusive Leasing Schedule (Suite 100 + Suite 200 = 162,288 SF)",
+          },
+          {
+            label: "Stabilized Net Operating Income (NOI Basis: Stabilized Year-1)",
+            subject: pitchSubject,
+            value: 1_472_000,
             unit: "USD",
             honest_label: "reported",
-            source_citation: "Owner T-12 P&L Statement (Jan–Dec 2025, unaudited)",
+            source_citation: "Owner 2026 T-12 P&L Statement + Suite 200 NNN Lease-Up Pro-Forma at 95% Occupancy (unaudited)",
           },
           {
-            label: "Houston Port / East-Southeast Comparable Sale #1 (Bayport Logistics Park)",
-            subject: "fl:parcel:us-tx-48201-portway-ii",
-            value: "$121.50 / SF (6.15% Reported Cap Rate)",
+            label: "Broker Opinion Capitalization Rate (6.25% Going-In / Stabilized)",
+            subject: pitchSubject,
+            value: "6.25% (interpolated between Comp #1 at 6.15% and Comp #2 at 6.35%)",
+            honest_label: "inferred",
+            source_citation: "Broker opinion by Jordan Vance (TREC Demo #900000-DEMO) citing Q3 2026 North Beltway comps",
+          },
+          {
+            label: "Broker Opinion Structural Capital Reserve ($0.20/SF/yr)",
+            subject: pitchSubject,
+            value: 32_000,
+            unit: "USD",
+            honest_label: "inferred",
+            source_citation: "Broker underwriting reserve ($0.197/SF rounded to $32,000/yr across 162,288 SF) by Jordan Vance",
+          },
+          {
+            label: "Comparable Sale #1 — Beltway North Cross-Dock I (780 N Sam Houston Pkwy W)",
+            subject: pitchSubject,
+            value: "$22,320,000 ($144.00/SF · 155,000 SF · Closed 2026-09-18 · 6.15% Cap · 95% NNN Leased)",
             honest_label: "reported",
-            source_citation: "Brokerage Closing Comp Note — Q1 2026 (Texas non-disclosure; broker-reported)",
+            source_citation: "Seller's Broker Closing Abstract Q3 2026 (Texas non-disclosure; broker-reported)",
           },
           {
-            label: "Houston Port / East-Southeast Comparable Sale #2 (225 Rail Corridor Hub)",
-            subject: "fl:parcel:us-tx-48201-portway-ii",
-            value: "$117.00 / SF (6.35% Reported Cap Rate)",
+            label: "Comparable Sale #2 — Greenspoint Intermodal Distribution II (16150 Aldine Westfield Rd)",
+            subject: pitchSubject,
+            value: "$23,436,000 ($139.50/SF · 168,000 SF · Closed 2026-08-05 · 6.35% Cap · 92% NNN Leased)",
             honest_label: "checked_by_person",
-            verified_by: "Marcus Vance, Managing Broker (TREC #592814)",
-            source_citation: "Closing Settlement Statement HUD-1/ALTA reviewed by Managing Broker",
+            verified_by: "Jordan Vance, Designated Managing Broker (TREC Demo #900000-DEMO)",
+            source_citation: "Redacted Commercial Closing Settlement Statement (ALTA) from Bayou Commercial prior deal file",
           },
           ...pitchCalc.derivedFacts,
         ],
-        subjectId: "fl:parcel:us-tx-48201-portway-ii",
-        asOfDate: "2026-05-01",
-        sealedAtIso: "2026-05-01T15:00:00.000Z",
-        sealerName: "Marcus Vance (Managing Broker, TREC #592814)",
+        subjectId: pitchSubject,
+        asOfDate: "2026-11-25",
+        sealedAtIso: pitchSealedAt,
+        sealerName: "Jordan Vance, Designated Managing Broker (TREC Demo #900000-DEMO)",
         isTexasSubject: true,
       });
       if (!pitchNorm.ok) throw new Error(pitchNorm.error);
       const pitchV1 = await buildSealedVersionArtifacts({
         packetId: pitchPktId,
         orgId: DEMO_BROKER_ORG_ID,
-        orgName: "Bayou City Commercial Partners",
+        orgName: "Bayou Commercial Partners",
         packetType: "listing_pitch",
-        title: "Portway Logistics Center II — Exclusive Disposition Listing Pitch & BPO",
-        subjectId: "fl:parcel:us-tx-48201-portway-ii",
+        title: "Portway Logistics Center — Exclusive Disposition Listing Pitch & BPO",
+        subjectId: pitchSubject,
         version: 1,
         purposeText: PACKET_PURPOSE_TEMPLATES.listing_pitch,
-        asOfDate: "2026-05-01",
-        note: "Prepared for Gulf Coast Industrial Holdings LLC. Separates HCAD 2026 appraised roll facts from broker-reported Houston Port comps and direct-cap pricing.",
+        asOfDate: "2026-11-25",
+        note: "Prepared for Gulf Coast Industrial Holdings LLC. Separates 2026 HCAD certified roll facts ($20,222,072 / 162,288 SF) from Suite 100/200 tenancy, badged broker cap-rate judgment (6.25%), and North Beltway comparable sales. Forwarding is disabled to protect owner property-tax posture.",
         attestation:
-          "I attest that each fact in this packet carries its stated provenance label and source citation, and that estimated sale pricing is subject to 22 TAC §535.17(c).",
+          "I attest that each fact in this packet carries its stated provenance label and source citation, and that this Broker Price Opinion ($23,040,000) is issued under 22 TAC §535.17(c) and is not an appraisal.",
         sealerUserId: null,
-        sealerName: "Marcus Vance (Managing Broker, TREC #592814)",
+        sealerName: "Jordan Vance (Designated Managing Broker, TREC Demo #900000-DEMO)",
         sealerRole: "broker",
         schemaFacts: pitchNorm.schemaFacts,
         factLabels: pitchNorm.factLabels,
@@ -1075,38 +1276,39 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         labelSummary: pitchNorm.labelSummary,
         conflicts: [],
         changeSummary: null,
+        sealedAtIso: pitchSealedAt,
       });
       packets.set(pitchPktId, {
         id: pitchPktId,
         org_id: DEMO_BROKER_ORG_ID,
-        org_name: "Bayou City Commercial Partners",
+        org_name: "Bayou Commercial Partners",
         packet_type: "listing_pitch",
-        title: "Portway Logistics Center II — Exclusive Disposition Listing Pitch & BPO",
-        subject_id: "fl:parcel:us-tx-48201-portway-ii",
-        parcel_record_id: "par_GKAQ9YCGEMN95",
+        title: "Portway Logistics Center — Exclusive Disposition Listing Pitch & BPO",
+        subject_id: pitchSubject,
+        parcel_record_id: "par_BDHND3J3CFSFE",
         property_id: "prop_portway",
-        listing_id: null,
-        deal_id: null,
+        listing_id: "lst_1",
+        deal_id: "d1",
         lease_id: null,
         status: "verified",
         current_version: 1,
         approved_version: 1,
         draft_payload_json: null,
-        forwarding_allowed: true,
+        forwarding_allowed: false,
         requires_approval: false,
         approved_by_user_id: null,
-        approved_by_name: "Marcus Vance",
+        approved_by_name: "Jordan Vance",
         approved_at: pitchV1.sealed_at,
         recall_reason: null,
         recalled_by_name: null,
         recalled_at: null,
         created_by_user_id: null,
-        created_by_name: "Marcus Vance",
+        created_by_name: "Jordan Vance",
         created_by_role: "broker",
         archived_at: null,
         retention_until: null,
         created_at: pitchV1.sealed_at,
-        updated_at: pitchV1.sealed_at,
+        updated_at: "2026-11-26T10:20:00.000Z",
       });
       versions.set(pitchPktId, [pitchV1]);
       recipientsByHash.set(sha256Hex("demo_pitch_portway_v1"), {
@@ -1121,7 +1323,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         token_hash: sha256Hex("demo_pitch_portway_v1"),
         email_otp_hash: null,
         email_otp_expires_at: null,
-        email_verified_at: pitchV1.sealed_at,
+        email_verified_at: "2026-11-26T10:15:00.000Z",
         expires_at: futureExpiry,
         nda_required: false,
         nda_accepted_at: null,
@@ -1135,7 +1337,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         response_json: null,
         claimed_at: null,
         created_at: pitchV1.sealed_at,
-        updated_at: pitchV1.sealed_at,
+        updated_at: "2026-11-26T10:20:00.000Z",
         is_demo_showcase: true,
       });
       events.set(pitchPktId, [
@@ -1146,7 +1348,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           recipient_id: null,
           version: 1,
           event_kind: "sealed",
-          actor_name: "Marcus Vance (Managing Broker)",
+          actor_name: "Jordan Vance (Designated Managing Broker, TREC Demo #900000-DEMO)",
           actor_email: null,
           actor_role: "broker",
           fact_index: null,
@@ -1154,57 +1356,126 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           billable: false,
           created_at: pitchV1.sealed_at,
         },
+        {
+          id: "evt_demo_pitch_2",
+          packet_id: pitchPktId,
+          org_id: DEMO_BROKER_ORG_ID,
+          recipient_id: "rcp_demo_pitch_owner",
+          version: 1,
+          event_kind: "verified",
+          actor_name: "Elena Rostova, Managing Principal — Gulf Coast Industrial Holdings LLC",
+          actor_email: null,
+          actor_role: "owner",
+          fact_index: null,
+          detail_json: { verified_version: 1, note: "Verified HCAD roll match and reviewed $23.04M BPO comp grid." },
+          billable: false,
+          created_at: "2026-11-26T10:20:00.000Z",
+        },
       ]);
 
-      // 2. Single-Tenant Estoppel Packet v1 -> v2 Diff Showcase (demo_estoppel_sabine_v1)
+      // 2. Suite 100 Tenant Lease Estoppel Packet v1 -> v2 Diff Showcase (demo_estoppel_sabine_v1)
+      //    Full 12-item lender-grade commercial estoppel with strictly forward chronological timestamps
+      //    (Nov 18 14:00Z -> Nov 19 10:15Z -> Nov 19 16:30Z -> Nov 20 15:05Z) and Tenant CFO certification.
       const estPktId = "pkt_demo_estoppel_sabine";
+      const estSubject = "fl:lease:us-tx-portway-suite-100";
+      const estV1SealedAt = "2026-11-18T14:00:00.000Z";
+      const estDisputedAt = "2026-11-19T10:15:00.000Z";
+      const estV2SealedAt = "2026-11-19T16:30:00.000Z";
+      const estConfirmedAt = "2026-11-20T15:05:00.000Z";
+
       const estBaseFacts: PacketFactInput[] = [
         {
-          label: "Tenant Legal Entity & Suite",
-          subject: "fl:lease:us-tx-portway-suite-100",
-          value: "Sabine River Industrial Supply, Inc. — Suite 100",
-          honest_label: "checked_by_person",
-          verified_by: "Elena Rostova, Asset Manager",
-          source_citation: " Industrial Net Lease Agreement dated 2022-07-01, §1.1",
+          label: "Tenant Legal Entity & Leased Suite",
+          subject: estSubject,
+          value: "Sabine River Industrial Supply, Inc. (Texas Corporation) — Suite 100",
+          honest_label: "extracted",
+          source_citation: "Industrial Net Lease Agreement dated 2022-07-01, §1.1 (Parties)",
         },
         {
-          label: "Leased Premises Area & Measurement Basis",
-          subject: "fl:lease:us-tx-portway-suite-100",
-          value: 68_400,
-          unit: "sf (Rentable, BOMA Industrial)",
-          honest_label: "checked_by_person",
-          verified_by: "Elena Rostova, Asset Manager",
-          source_citation: "Industrial Net Lease Agreement §1.2 & Exhibit A",
+          label: "Complete Schedule of Lease Documents & Amendments",
+          subject: estSubject,
+          value: "Industrial Net Lease dated 2022-07-01 and First Amendment dated 2024-03-15; no other oral or written modifications exist",
+          honest_label: "extracted",
+          source_citation: "Lease File Index & First Amendment Recitals (pages 1–2)",
         },
         {
-          label: "Current Monthly Base Rent & Lease Expiration",
-          subject: "fl:lease:us-tx-portway-suite-100",
-          value: "$54,150.00 / month ($9.50/SF/yr NNN) through 2029-06-30",
-          honest_label: "checked_by_person",
-          verified_by: "Elena Rostova, Asset Manager",
-          source_citation: "First Amendment to Lease §3 (Rent Step Schedule)",
+          label: "Leased Premises Area & Pro-Rata Building Share",
+          subject: estSubject,
+          value: "68,400 Rentable SF (42.15% pro-rata share of 162,288 SF Portway Logistics Center Bldg A)",
+          honest_label: "extracted",
+          source_citation: "Industrial Net Lease §1.2 & Exhibit A Site Plan (par_BDHND3J3CFSFE)",
+        },
+        {
+          label: "Lease Commencement & Expiration Dates",
+          subject: estSubject,
+          value: "Commenced 2022-07-01 · Expires 2031-06-30 (108-month primary term)",
+          honest_label: "extracted",
+          source_citation: "First Amendment §2 (Term Extension to June 30, 2031)",
+        },
+        {
+          label: "Renewal, Expansion & Early Termination Options",
+          subject: estSubject,
+          value: "Two (2) 5-year renewal options at 95% prevailing market rate (9-month prior written notice); no early termination right",
+          honest_label: "extracted",
+          source_citation: "Industrial Net Lease Rider 1 (Renewal Options) & §24",
+        },
+        {
+          label: "Purchase Options, Right of First Refusal (ROFR) or ROFO",
+          subject: estSubject,
+          value: "None — Tenant holds no option to purchase, ROFR, or ROFO on the Property",
+          honest_label: "extracted",
+          source_citation: "Industrial Net Lease §28.4 (No Purchase Rights)",
+        },
+        {
+          label: "Current Monthly Base Rent & Escalation Schedule",
+          subject: estSubject,
+          value: "$54,150.00 / month ($9.50/SF/yr NNN; $649,800.00/yr), escalating 3.00% annually each July 1",
+          honest_label: "extracted",
+          source_citation: "First Amendment §3 (Base Rent Schedule: 68,400 SF × $9.50 ÷ 12 = $54,150.00)",
+        },
+        {
+          label: "Rent Paid-Through Date & Prepaid Rent",
+          subject: estSubject,
+          value: "Base rent and estimated NNN charges paid through 2026-11-30; $0.00 rent prepaid more than 30 days in advance",
+          honest_label: "reported",
+          source_citation: "Property Management Accounts Receivable Trial Balance as of 2026-11-18",
         },
         {
           label: "Security Deposit Held by Landlord",
-          subject: "fl:lease:us-tx-portway-suite-100",
+          subject: estSubject,
           value: 50_000,
           unit: "USD",
           honest_label: "reported",
-          source_citation: "PM Security Deposit Sub-Ledger (prior to First Amendment credit)",
+          source_citation: "Legacy PM Security Deposit Sub-Ledger (prior to First Amendment §6 supplement)",
         },
         {
-          label: "Landlord / Tenant Default & Unpaid Rent Status",
-          subject: "fl:lease:us-tx-portway-suite-100",
-          value: "No uncured default claimed; $0.00 past-due base rent as of 2026-05-01",
+          label: "CAM / NNN Operating Expense Reconciliation Status",
+          subject: estSubject,
+          value: "2025 NNN reconciliation settled in full ($0.00 open audit or dispute); 2026 estimated NNN billed at $2.85/SF/yr (5% controllable CAM cap)",
           honest_label: "reported",
-          source_citation: "Owner Rent Ledger Trial Balance as of 2026-05-01",
+          source_citation: "2025 Annual CAM Settlement Statement & Lease §7.4",
+        },
+        {
+          label: "Tenant Improvements, Landlord Work & Offset Claims",
+          subject: estSubject,
+          value: "All Landlord construction obligations and $444,600 TI allowance ($6.50/SF) completed and paid in full; $0.00 unpaid allowances, defenses, or rent offsets",
+          honest_label: "extracted",
+          source_citation: "Executed TI Acceptance & Final Lien Waiver Certificate dated 2024-06-10",
+        },
+        {
+          label: "Assignment / Sublease, Corporate Guaranty, Default & SNDA",
+          subject: estSubject,
+          value: "No assignment or sublease; Continuing Guaranty by Sabine River Holdings Corp. in full force; no uncured Landlord or Tenant default; Tenant will execute lender's standard SNDA within 10 business days",
+          honest_label: "reported",
+          source_citation: "Exhibit D Continuing Guaranty & Lease §19 (Subordination / Estoppel)",
         },
       ];
+
       const estV1Norm = normalizeAndValidatePacketFacts({
         rawFacts: estBaseFacts,
-        subjectId: "fl:lease:us-tx-portway-suite-100",
-        asOfDate: "2026-04-28",
-        sealedAtIso: "2026-04-28T14:00:00.000Z",
+        subjectId: estSubject,
+        asOfDate: "2026-11-18",
+        sealedAtIso: estV1SealedAt,
         sealerName: "Elena Rostova (Owner Principal)",
         isTexasSubject: true,
       });
@@ -1214,13 +1485,13 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         orgId: DEMO_OWNER_ORG_ID,
         orgName: "Gulf Coast Industrial Holdings LLC",
         packetType: "estoppel",
-        title: "Tenant Lease Estoppel — Sabine River Industrial Supply (Suite 100 Only)",
-        subjectId: "fl:lease:us-tx-portway-suite-100",
+        title: "Suite 100 Tenant Lease Estoppel — Sabine River Industrial Supply, Inc.",
+        subjectId: estSubject,
         version: 1,
         purposeText: PACKET_PURPOSE_TEMPLATES.estoppel,
-        asOfDate: "2026-04-28",
-        note: "Single-tenant estoppel packet (zero co-tenant rent figures included).",
-        attestation: "Owner states these lease facts for Suite 100 and requests Tenant confirmation or line-item dispute.",
+        asOfDate: "2026-11-18",
+        note: "Suite 100 tenant lease estoppel within 2-suite Portway Logistics Center Bldg A (68,400 SF of 162,288 SF; zero co-tenant rent figures included).",
+        attestation: "Draft estoppel schedule extracted from Suite 100 lease file and delivered to Tenant CFO for line-by-line certification or dispute.",
         sealerUserId: null,
         sealerName: "Elena Rostova (Owner Principal)",
         sealerRole: "owner",
@@ -1230,24 +1501,31 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         labelSummary: estV1Norm.labelSummary,
         conflicts: [],
         changeSummary: null,
+        sealedAtIso: estV1SealedAt,
       });
 
-      const estV2Facts = estBaseFacts.map((f, idx) =>
-        idx === 3
-          ? {
-              ...f,
-              value: 62_500,
-              honest_label: "checked_by_person" as const,
-              verified_by: "Elena Rostova, Asset Manager",
-              source_citation: "First Amendment §6 Security Deposit Supplement Receipt ($62,500.00 verified)",
-            }
-          : f,
-      );
+      const tenantCertifier = "Carla Morales, CFO — Sabine River Industrial Supply, Inc. (Tenant Certification)";
+      const estV2Facts: PacketFactInput[] = estBaseFacts.map((f, idx) => {
+        if (idx === 8) {
+          return {
+            ...f,
+            value: 62_500,
+            honest_label: "checked_by_person" as const,
+            verified_by: tenantCertifier,
+            source_citation: "First Amendment §6 Security Deposit Supplement Wire Receipt ($50,000 + $12,500 = $62,500.00 certified by Tenant CFO & Landlord)",
+          };
+        }
+        return {
+          ...f,
+          honest_label: "checked_by_person" as const,
+          verified_by: tenantCertifier,
+        };
+      });
       const estV2Norm = normalizeAndValidatePacketFacts({
         rawFacts: estV2Facts,
-        subjectId: "fl:lease:us-tx-portway-suite-100",
-        asOfDate: "2026-05-01",
-        sealedAtIso: "2026-05-01T16:30:00.000Z",
+        subjectId: estSubject,
+        asOfDate: "2026-11-19",
+        sealedAtIso: estV2SealedAt,
         sealerName: "Elena Rostova (Owner Principal)",
         isTexasSubject: true,
       });
@@ -1258,13 +1536,13 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         orgId: DEMO_OWNER_ORG_ID,
         orgName: "Gulf Coast Industrial Holdings LLC",
         packetType: "estoppel",
-        title: "Tenant Lease Estoppel — Sabine River Industrial Supply (Suite 100 Only)",
-        subjectId: "fl:lease:us-tx-portway-suite-100",
+        title: "Suite 100 Tenant Lease Estoppel — Sabine River Industrial Supply, Inc.",
+        subjectId: estSubject,
         version: 2,
         purposeText: PACKET_PURPOSE_TEMPLATES.estoppel,
-        asOfDate: "2026-05-01",
-        note: "v2 updates Fact #4 (Security Deposit Held) from $50,000 to $62,500 per Tenant dispute citing First Amendment §6.",
-        attestation: "Owner re-seals Suite 100 lease facts as v2 following verification of First Amendment §6 deposit receipt.",
+        asOfDate: "2026-11-19",
+        note: "v2 updates Fact #9 (Security Deposit Held) from $50,000 to $62,500 per Tenant CFO dispute citing First Amendment §6, with all 12 lender items certified by Tenant CFO Carla Morales. Serves as the cryptographic reconciliation record feeding the closing lender's executed estoppel certificate.",
+        attestation: "Re-sealed as v2 after verifying First Amendment §6 wire receipt ($62,500.00) and certified by Tenant CFO Carla Morales on 2026-11-20.",
         sealerUserId: null,
         sealerName: "Elena Rostova (Owner Principal)",
         sealerRole: "owner",
@@ -1274,18 +1552,19 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         labelSummary: estV2Norm.labelSummary,
         conflicts: [],
         changeSummary: estDiff,
+        sealedAtIso: estV2SealedAt,
       });
       packets.set(estPktId, {
         id: estPktId,
         org_id: DEMO_OWNER_ORG_ID,
         org_name: "Gulf Coast Industrial Holdings LLC",
         packet_type: "estoppel",
-        title: "Tenant Lease Estoppel — Sabine River Industrial Supply (Suite 100 Only)",
-        subject_id: "fl:lease:us-tx-portway-suite-100",
-        parcel_record_id: "par_GKAQ9YCGEMN95",
+        title: "Suite 100 Tenant Lease Estoppel — Sabine River Industrial Supply, Inc.",
+        subject_id: estSubject,
+        parcel_record_id: "par_BDHND3J3CFSFE",
         property_id: "prop_portway",
         listing_id: null,
-        deal_id: null,
+        deal_id: "d1",
         lease_id: "lse_sabine_100",
         status: "confirmed",
         current_version: 2,
@@ -1305,7 +1584,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         archived_at: null,
         retention_until: null,
         created_at: estV1.sealed_at,
-        updated_at: estV2.sealed_at,
+        updated_at: estConfirmedAt,
       });
       versions.set(estPktId, [estV1, estV2]);
       recipientsByHash.set(sha256Hex("demo_estoppel_sabine_v1"), {
@@ -1314,13 +1593,13 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         org_id: DEMO_OWNER_ORG_ID,
         recipient_org_id: null,
         recipient_name: "David Chen, VP Commercial Real Estate Credit",
-        recipient_email: "dchen@frostbank-cre.example",
+        recipient_email: "dchen@gulfcoastbank-demo.example",
         recipient_role: "lender",
-        recipient_firm: "Texas Gulf Regional Bank N.A.",
+        recipient_firm: "Gulf Coast Commercial Bank N.A. (Sample)",
         token_hash: sha256Hex("demo_estoppel_sabine_v1"),
         email_otp_hash: null,
         email_otp_expires_at: null,
-        email_verified_at: estV2.sealed_at,
+        email_verified_at: estConfirmedAt,
         expires_at: futureExpiry,
         nda_required: false,
         nda_accepted_at: null,
@@ -1334,7 +1613,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         response_json: null,
         claimed_at: null,
         created_at: estV1.sealed_at,
-        updated_at: estV2.sealed_at,
+        updated_at: estConfirmedAt,
         is_demo_showcase: true,
       });
       events.set(estPktId, [
@@ -1345,13 +1624,13 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           recipient_id: null,
           version: 1,
           event_kind: "sealed",
-          actor_name: "Elena Rostova (Owner)",
+          actor_name: "Elena Rostova (Owner — Gulf Coast Industrial Holdings LLC)",
           actor_email: null,
           actor_role: "owner",
           fact_index: null,
-          detail_json: { merkle_root: estV1.merkle_root },
+          detail_json: { merkle_root: estV1.merkle_root, note: "Sealed initial 12-item Suite 100 estoppel schedule (v1)." },
           billable: false,
-          created_at: estV1.sealed_at,
+          created_at: estV1SealedAt,
         },
         {
           id: "evt_demo_est_2",
@@ -1360,13 +1639,15 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           recipient_id: "rcp_demo_est_lender",
           version: 1,
           event_kind: "disputed",
-          actor_name: "Carla Morales, CFO — Sabine River Industrial Supply",
+          actor_name: "Carla Morales, CFO — Sabine River Industrial Supply, Inc.",
           actor_email: null,
           actor_role: "tenant",
-          fact_index: 3,
-          detail_json: { reason: "First Amendment §6 added $12,500 deposit supplement; total deposit held is $62,500." },
+          fact_index: 8,
+          detail_json: {
+            reason: "Fact #9 Security Deposit Held: First Amendment §6 wired an additional $12,500 deposit supplement on 2024-03-18; total deposit held by Landlord is $62,500.00, not $50,000.00.",
+          },
           billable: false,
-          created_at: "2026-04-29T10:15:00.000Z",
+          created_at: estDisputedAt,
         },
         {
           id: "evt_demo_est_3",
@@ -1375,13 +1656,16 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           recipient_id: null,
           version: 2,
           event_kind: "updated",
-          actor_name: "Elena Rostova (Owner)",
+          actor_name: "Elena Rostova (Owner — Gulf Coast Industrial Holdings LLC)",
           actor_email: null,
           actor_role: "owner",
-          fact_index: 3,
-          detail_json: { change_summary: estDiff.summary_text, merkle_root: estV2.merkle_root },
+          fact_index: 8,
+          detail_json: {
+            change_summary: "Updated Security Deposit Held from $50,000 to $62,500 per First Amendment §6 wire receipt",
+            merkle_root: estV2.merkle_root,
+          },
           billable: false,
-          created_at: estV2.sealed_at,
+          created_at: estV2SealedAt,
         },
         {
           id: "evt_demo_est_4",
@@ -1397,105 +1681,251 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
           detail_json: {
             signer_name: "Carla Morales",
             signer_title: "Chief Financial Officer, Sabine River Industrial Supply, Inc.",
+            signature_consent: "Electronic Estoppel Certification (ESIGN / Texas UETA) verified via 6-digit email OTP",
             confirmed_version: 2,
-            note: "Confirmed v2 estoppel terms as accurate for Suite 100.",
+            note: "Tenant certifies all 12 items of Suite 100 Lease Estoppel v2 (including $62,500.00 security deposit and $0.00 offsets) as true and accurate.",
           },
           billable: true,
-          created_at: "2026-05-01T18:05:00.000Z",
+          created_at: estConfirmedAt,
         },
       ]);
 
-      // 3. Harris County Unequal Appraisal Review Packet (demo_tax_energy_v1)
+      // 3. West Loop Corporate Plaza — 2026 Tex. Tax Code §42.26 Judicial Appeal & 2027 Roll Review (demo_tax_energy_v1)
+      //    Anchored to real owner-withheld Harris County office parcel par_FJ8GKHHG6WZ2G (1510 W Loop S, APN 1360760010004,
+      //    113,299 SF, $19,995,281 2026 HCAD roll) + 5 real Harris County office comparables from cre_record!
+      //    Sealed by distinct tax firm org DEMO_TAX_ORG_ID (Bayou Property Tax Advisors LLC, TDLR Demo #00042-DEMO).
       const taxPktId = "pkt_demo_tax_energy";
+      const taxSubject = "fl:parcel:us-tx-48201-1360760010004";
+      const taxSealedAt = "2026-12-02T16:00:00.000Z";
       const taxCalc = runOptionalPacketCalculators(
         {
           inputs_honest_label: "public_record",
           tx_unequal_appraisal: {
             tax_year: 2026,
             subject: {
-              id: "hcad-118-400-001",
-              label: "Energy Corridor Plaza",
+              id: "hcad-1360760010004",
+              label: "West Loop Corporate Plaza (1510 W Loop S)",
+              address: "1510 W Loop S, Houston, TX 77027",
               county_fips: "201",
-              value: 19_450_000,
+              value: 19_995_281,
               value_basis: "appraised",
-              improvement_area_sf: 112_000,
+              improvement_area_sf: 113_299,
             },
             normalize_by: "improvement_area_sf",
             comparables: [
               {
-                id: "hcad-118-402-001",
-                label: "Eldridge Oaks Office II",
+                id: "hcad-0451400060052",
+                label: "2121 Sage Rd (par_8C0404F9GJRGF)",
+                address: "2121 Sage Rd, Houston, TX 77056",
+                citation: {
+                  document_id: "fl:document:tx-harris-cad-2026",
+                  locator: "HCAD 2026 Certified Roll · APN 0451400060052 (par_8C0404F9GJRGF)",
+                  as_of: "2026-12-02",
+                },
                 county_fips: "201",
-                value: 16_100_000,
+                value: 14_256_648,
                 value_basis: "appraised",
-                improvement_area_sf: 108_000,
-                adjustments: [{ label: "Garage", kind: "percent", value: -0.02, reason: "Superior structured garage ratio" }],
+                improvement_area_sf: 114_942,
+                adjustments: [
+                  {
+                    label: "Vintage (1978 vs. 2000)",
+                    kind: "percent",
+                    value: 0.04,
+                    reason: "Older 1978 construction vintage vs. subject 2000 West Loop build",
+                  },
+                ],
               },
               {
-                id: "hcad-118-419-004",
-                label: "Memorial West Tower B",
+                id: "hcad-1449450030005",
+                label: "2940 Riverby Rd (par_MGH4239KNQCP5)",
+                address: "2940 Riverby Rd, Houston, TX 77020",
+                citation: {
+                  document_id: "fl:document:tx-harris-cad-2026",
+                  locator: "HCAD 2026 Certified Roll · APN 1449450030005 (par_MGH4239KNQCP5)",
+                  as_of: "2026-12-02",
+                },
                 county_fips: "201",
-                value: 17_250_000,
+                value: 15_280_828,
                 value_basis: "appraised",
-                improvement_area_sf: 116_500,
-                adjustments: [],
+                improvement_area_sf: 114_244,
+                adjustments: [
+                  {
+                    label: "Newer Build (2022 vs. 2000)",
+                    kind: "percent",
+                    value: -0.03,
+                    reason: "Superior 2022 construction vintage relative to subject 2000 build",
+                  },
+                ],
               },
               {
-                id: "hcad-118-455-009",
-                label: "Park Row Corporate Center",
+                id: "hcad-1317580010005",
+                label: "6390 N Eldridge Pkwy (par_EY1R6EAGQW19H)",
+                address: "6390 N Eldridge Pkwy, Houston, TX 77041",
+                citation: {
+                  document_id: "fl:document:tx-harris-cad-2026",
+                  locator: "HCAD 2026 Certified Roll · APN 1317580010005 (par_EY1R6EAGQW19H)",
+                  as_of: "2026-12-02",
+                },
                 county_fips: "201",
-                value: 15_400_000,
+                value: 15_316_873,
                 value_basis: "appraised",
-                improvement_area_sf: 104_000,
-                adjustments: [{ label: "Lobby Vintage", kind: "percent", value: 0.015, reason: "Inferior lobby renovation vintage" }],
+                improvement_area_sf: 114_696,
+                adjustments: [
+                  {
+                    label: "Submarket vs. 2012 Build Net",
+                    kind: "percent",
+                    value: 0.025,
+                    reason: "NW corridor location discount partially offset by newer 2012 build",
+                  },
+                ],
+              },
+              {
+                id: "hcad-1409380010003",
+                label: "14517 Kirby Dr (par_PX6K6RSHQ4HRJ)",
+                address: "14517 Kirby Dr, Houston, TX 77047",
+                citation: {
+                  document_id: "fl:document:tx-harris-cad-2026",
+                  locator: "HCAD 2026 Certified Roll · APN 1409380010003 (par_PX6K6RSHQ4HRJ)",
+                  as_of: "2026-12-02",
+                },
+                county_fips: "201",
+                value: 18_333_809,
+                value_basis: "appraised",
+                improvement_area_sf: 121_404,
+                adjustments: [
+                  {
+                    label: "Newer Campus Build (2019 vs. 2000)",
+                    kind: "percent",
+                    value: -0.02,
+                    reason: "Superior 2019 build vintage relative to subject 2000 build",
+                  },
+                ],
+              },
+              {
+                id: "hcad-1198560010001",
+                label: "4700 W Sam Houston Pkwy N (par_1ZJ0M9KGGAHEP)",
+                address: "4700 W Sam Houston Pkwy N, Houston, TX 77041",
+                citation: {
+                  document_id: "fl:document:tx-harris-cad-2026",
+                  locator: "HCAD 2026 Certified Roll · APN 1198560010001 (par_1ZJ0M9KGGAHEP)",
+                  as_of: "2026-12-02",
+                },
+                county_fips: "201",
+                value: 14_207_661,
+                value_basis: "appraised",
+                improvement_area_sf: 130_488,
+                adjustments: [
+                  {
+                    label: "Submarket Tier (Beltway 8 vs. West Loop)",
+                    kind: "percent",
+                    value: 0.05,
+                    reason: "Beltway 8 West submarket rent tier relative to West Loop / Uptown",
+                  },
+                ],
               },
             ],
           },
         },
-        "2026-05-01",
+        "2026-12-02",
       );
       const taxNorm = normalizeAndValidatePacketFacts({
         rawFacts: [
           {
-            label: "HCAD 2026 Noticed Appraised Value — Energy Corridor Plaza",
-            subject: "fl:parcel:us-tx-48201-energy-corridor-plaza",
-            value: 19_450_000,
+            label: "Subject 2026 HCAD Certified Appraised Roll Value — 1510 W Loop S",
+            subject: taxSubject,
+            value: 19_995_281,
             unit: "USD",
             honest_label: "public_record",
-            source_citation: "HCAD 2026 Notice of Appraised Value (Dated 2026-04-15)",
+            source_citation: "HCAD 2026 Certified Commercial Roll · APN 1360760010004 (par_FJ8GKHHG6WZ2G)",
           },
           {
-            label: "Statutory Protest Filing Deadline (Tex. Tax Code §41.44(a)(1))",
-            subject: "fl:parcel:us-tx-48201-energy-corridor-plaza",
-            value: "2026-05-15 (later of May 15 or 30 days after April 15 notice date)",
+            label: "Subject Improvement Area (Office Tower, Built 2000)",
+            subject: taxSubject,
+            value: 113_299,
+            unit: "sf",
+            honest_label: "public_record",
+            source_citation: "HCAD Commercial Improvement Record · APN 1360760010004 (113,299 SF · $176.48/SF)",
+          },
+          {
+            label: "Comparable #1 Roll Value — 2121 Sage Rd, Houston 77056 (114,942 SF · $124.03/SF)",
+            subject: "fl:parcel:us-tx-48201-0451400060052",
+            value: 14_256_648,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Certified Roll · APN 0451400060052 (par_8C0404F9GJRGF, Built 1978)",
+          },
+          {
+            label: "Comparable #2 Roll Value — 2940 Riverby Rd, Houston 77020 (114,244 SF · $133.76/SF)",
+            subject: "fl:parcel:us-tx-48201-1449450030005",
+            value: 15_280_828,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Certified Roll · APN 1449450030005 (par_MGH4239KNQCP5, Built 2022)",
+          },
+          {
+            label: "Comparable #3 Roll Value — 6390 N Eldridge Pkwy, Houston 77041 (114,696 SF · $133.54/SF)",
+            subject: "fl:parcel:us-tx-48201-1317580010005",
+            value: 15_316_873,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Certified Roll · APN 1317580010005 (par_EY1R6EAGQW19H, Built 2012)",
+          },
+          {
+            label: "Comparable #4 Roll Value — 14517 Kirby Dr, Houston 77047 (121,404 SF · $151.01/SF)",
+            subject: "fl:parcel:us-tx-48201-1409380010003",
+            value: 18_333_809,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Certified Roll · APN 1409380010003 (par_PX6K6RSHQ4HRJ, Built 2019)",
+          },
+          {
+            label: "Comparable #5 Roll Value — 4700 W Sam Houston Pkwy N, Houston 77041 (130,488 SF · $108.88/SF)",
+            subject: "fl:parcel:us-tx-48201-1198560010001",
+            value: 14_207_661,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Certified Roll · APN 1198560010001 (par_1ZJ0M9KGGAHEP, Built 1998)",
+          },
+          {
+            label: "TDLR Consultant Vintage & Submarket Characteristic Adjustments (Comps #1–#5)",
+            subject: taxSubject,
+            value: "+4.0% (Comp #1 1978 vintage), -3.0% (Comp #2 2022 build), +2.5% (Comp #3 NW submarket/2012 net), -2.0% (Comp #4 2019 build), +5.0% (Comp #5 Beltway 8 submarket)",
+            honest_label: "inferred",
+            source_citation: "Professional characteristic adjustments by Grant Holloway, Senior Property Tax Consultant (TDLR Demo #00042-DEMO)",
+          },
+          {
+            label: "2026 Ch. 42 Judicial Appeal Posture & 2027 Statutory Protest Deadline",
+            subject: taxSubject,
+            value: "Active 2026 District-Court Appeal (Tex. Tax Code §§42.21, 42.26(a)(3)); 2027 ARB Protest Deadline: May 17, 2027 (May 15 falls on Saturday · §41.44(a)(1) & §1.06)",
             honest_label: "calculated",
             formula: "rules.tx_property_tax_protest_deadline@1",
-            source_citation: "Tex. Tax Code §41.44(a)(1) & §1.06",
+            source_citation: "Tex. Tax Code §§42.21, 42.26(a)(3), 41.43(b)(3), 41.44(a)(1) & §1.06",
             input_labels: ["public_record"],
           },
           ...taxCalc.derivedFacts,
         ],
-        subjectId: "fl:parcel:us-tx-48201-energy-corridor-plaza",
-        asOfDate: "2026-05-01",
-        sealedAtIso: "2026-05-01T12:00:00.000Z",
-        sealerName: "Grant Holloway, Senior Property Tax Consultant (TDLR #10842)",
+        subjectId: taxSubject,
+        asOfDate: "2026-12-02",
+        sealedAtIso: taxSealedAt,
+        sealerName: "Grant Holloway, Senior Property Tax Consultant (TDLR Demo #00042-DEMO)",
         isTexasSubject: true,
       });
       if (!taxNorm.ok) throw new Error(taxNorm.error);
       const taxV1 = await buildSealedVersionArtifacts({
         packetId: taxPktId,
-        orgId: DEMO_OWNER_ORG_ID,
+        orgId: DEMO_TAX_ORG_ID,
         orgName: "Bayou Property Tax Advisors LLC",
         packetType: "owner_review_tax",
-        title: "Energy Corridor Plaza — 2026 Harris County Unequal Appraisal Review Packet",
-        subjectId: "fl:parcel:us-tx-48201-energy-corridor-plaza",
+        title: "West Loop Corporate Plaza — 2026 Tex. Tax Code §42.26 Judicial Appeal & 2027 Roll Review",
+        subjectId: taxSubject,
         version: 1,
         purposeText: PACKET_PURPOSE_TEMPLATES.owner_review_tax,
-        asOfDate: "2026-05-01",
-        note: "Prepared by TDLR-registered tax consultant for Owner protest authorization ahead of the May 15 statutory deadline.",
-        attestation: "All roll values are cited from HCAD 2026 public records and unequal-appraisal median math is reproducible via @factlot/calc.",
+        asOfDate: "2026-12-02",
+        note: "December 2026 Ch. 42 district-court settlement conference exhibit (§42.26(a)(3)) and Spring 2027 HCAD notice baseline (§41.43(b)(3)), sealed by a TDLR-registered commercial property tax consultant (Tex. Occ. Code Ch. 1152; paid commercial tax consulting requires TDLR registration).",
+        attestation:
+          "All 6 parcel roll values (subject + 5 Harris County office comparables) match 2026 HCAD certified records; consultant adjustments are explicitly badged as Inferred judgment.",
         sealerUserId: null,
-        sealerName: "Grant Holloway (TDLR #10842)",
+        sealerName: "Grant Holloway (Senior Property Tax Consultant, TDLR Demo #00042-DEMO)",
         sealerRole: "tax_consultant",
         schemaFacts: taxNorm.schemaFacts,
         factLabels: taxNorm.factLabels,
@@ -1503,17 +1933,18 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         labelSummary: taxNorm.labelSummary,
         conflicts: [],
         changeSummary: null,
+        sealedAtIso: taxSealedAt,
       });
       packets.set(taxPktId, {
         id: taxPktId,
-        org_id: DEMO_OWNER_ORG_ID,
+        org_id: DEMO_TAX_ORG_ID,
         org_name: "Bayou Property Tax Advisors LLC",
         packet_type: "owner_review_tax",
-        title: "Energy Corridor Plaza — 2026 Harris County Unequal Appraisal Review Packet",
-        subject_id: "fl:parcel:us-tx-48201-energy-corridor-plaza",
-        parcel_record_id: "par_ENERGYCORRIDOR01",
+        title: "West Loop Corporate Plaza — 2026 Tex. Tax Code §42.26 Judicial Appeal & 2027 Roll Review",
+        subject_id: taxSubject,
+        parcel_record_id: "par_FJ8GKHHG6WZ2G",
         property_id: "prop_energy",
-        listing_id: null,
+        listing_id: "lst_2",
         deal_id: null,
         lease_id: null,
         status: "sent",
@@ -1523,8 +1954,8 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         forwarding_allowed: true,
         requires_approval: false,
         approved_by_user_id: null,
-        approved_by_name: null,
-        approved_at: null,
+        approved_by_name: "Grant Holloway",
+        approved_at: taxV1.sealed_at,
         recall_reason: null,
         recalled_by_name: null,
         recalled_at: null,
@@ -1534,13 +1965,13 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         archived_at: null,
         retention_until: null,
         created_at: taxV1.sealed_at,
-        updated_at: taxV1.sealed_at,
+        updated_at: "2026-12-03T11:10:00.000Z",
       });
       versions.set(taxPktId, [taxV1]);
       recipientsByHash.set(sha256Hex("demo_tax_energy_v1"), {
         id: "rcp_demo_tax_owner",
         packet_id: taxPktId,
-        org_id: DEMO_OWNER_ORG_ID,
+        org_id: DEMO_TAX_ORG_ID,
         recipient_org_id: DEMO_OWNER_ORG_ID,
         recipient_name: "Elena Rostova, Managing Principal",
         recipient_email: "elena@gulfcoastindustrial.example",
@@ -1563,24 +1994,39 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         response_json: null,
         claimed_at: null,
         created_at: taxV1.sealed_at,
-        updated_at: taxV1.sealed_at,
+        updated_at: "2026-12-03T11:10:00.000Z",
         is_demo_showcase: true,
       });
       events.set(taxPktId, [
         {
           id: "evt_demo_tax_1",
           packet_id: taxPktId,
-          org_id: DEMO_OWNER_ORG_ID,
+          org_id: DEMO_TAX_ORG_ID,
           recipient_id: null,
           version: 1,
           event_kind: "sealed",
-          actor_name: "Grant Holloway (TDLR #10842)",
+          actor_name: "Grant Holloway (TDLR Demo #00042-DEMO — Bayou Property Tax Advisors LLC)",
           actor_email: null,
           actor_role: "tax_consultant",
           fact_index: null,
-          detail_json: { merkle_root: taxV1.merkle_root },
+          detail_json: { merkle_root: taxV1.merkle_root, comparables_count: 5 },
           billable: false,
           created_at: taxV1.sealed_at,
+        },
+        {
+          id: "evt_demo_tax_2",
+          packet_id: taxPktId,
+          org_id: DEMO_TAX_ORG_ID,
+          recipient_id: "rcp_demo_tax_owner",
+          version: 1,
+          event_kind: "opened",
+          actor_name: "Elena Rostova, Managing Principal — Gulf Coast Industrial Holdings LLC",
+          actor_email: null,
+          actor_role: "owner",
+          fact_index: null,
+          detail_json: { note: "Reviewed 5-comp §42.26 appeal grid ahead of settlement conference." },
+          billable: false,
+          created_at: "2026-12-03T11:10:00.000Z",
         },
       ]);
 
@@ -1588,6 +2034,165 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
     })();
   }
   return cachedDemoShowcasePromise;
+}
+
+/**
+ * Persists the 3 showcase packets into PostgreSQL `ON CONFLICT DO NOTHING` once so that
+ * their sealed timestamps, Merkle roots, and Ed25519 signatures are stored permanently in
+ * Cloud SQL and NEVER regenerated or rewritten across server restarts ("Seal once, never rewrite").
+ */
+async function ensureDemoShowcasePersisted(pool: DbPool): Promise<void> {
+  if (!demoShowcasePersistedPromise) {
+    demoShowcasePersistedPromise = (async () => {
+      const bundle = await getDemoShowcaseBundle();
+      for (const pkt of bundle.packets.values()) {
+        await withOrg(pool, pkt.org_id, async (db) => {
+          const exists = await db.query<{ cnt: number }>(
+            "SELECT count(*)::int AS cnt FROM app.packets WHERE id = $1",
+            [pkt.id],
+          );
+          if ((exists.rows[0]?.cnt ?? 0) > 0) return;
+
+          await db.query(
+            `INSERT INTO app.packets (
+               id, org_id, org_name, packet_type, title, subject_id, parcel_record_id,
+               property_id, listing_id, deal_id, lease_id, status, current_version, approved_version,
+               draft_payload_json, forwarding_allowed, requires_approval,
+               approved_by_user_id, approved_by_name, approved_at,
+               created_by_user_id, created_by_name, created_by_role, created_at, updated_at
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NULL,$15,$16,NULL,$17,$18,NULL,$19,$20,$21,$22)
+             ON CONFLICT (id) DO NOTHING`,
+            [
+              pkt.id,
+              pkt.org_id,
+              pkt.org_name,
+              pkt.packet_type,
+              pkt.title,
+              pkt.subject_id,
+              pkt.parcel_record_id,
+              pkt.property_id,
+              pkt.listing_id,
+              pkt.deal_id,
+              pkt.lease_id,
+              pkt.status,
+              pkt.current_version,
+              pkt.approved_version,
+              pkt.forwarding_allowed,
+              pkt.requires_approval,
+              pkt.approved_by_name,
+              pkt.approved_at,
+              pkt.created_by_name,
+              pkt.created_by_role,
+              pkt.created_at,
+              pkt.updated_at,
+            ],
+          );
+
+          for (const ver of bundle.versions.get(pkt.id) ?? []) {
+            await db.query(
+              `INSERT INTO app.packet_versions (
+                 id, packet_id, org_id, version, purpose_code, purpose_text, as_of_date,
+                 note, attestation, facts_json, fact_labels_json, calc_receipts_json,
+                 label_summary_json, conflicts_json, change_summary_json, fact_package_json,
+                 merkle_root, package_digest, envelope_json, envelope_digest, signature_json,
+                 sealed_by_user_id, sealed_by_name, sealed_by_role, sealed_at
+               ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NULL,$22,$23,$24)
+               ON CONFLICT (id) DO NOTHING`,
+              [
+                ver.id,
+                ver.packet_id,
+                ver.org_id,
+                ver.version,
+                ver.purpose_code,
+                ver.purpose_text,
+                ver.as_of_date,
+                ver.note,
+                ver.attestation,
+                JSON.stringify(ver.facts_json),
+                JSON.stringify(ver.fact_labels_json),
+                JSON.stringify(ver.calc_receipts_json),
+                JSON.stringify(ver.label_summary_json),
+                JSON.stringify(ver.conflicts_json),
+                ver.change_summary_json ? JSON.stringify(ver.change_summary_json) : null,
+                JSON.stringify(ver.fact_package_json),
+                ver.merkle_root,
+                ver.package_digest,
+                JSON.stringify(ver.envelope_json),
+                ver.envelope_digest,
+                JSON.stringify(ver.signature_json),
+                ver.sealed_by_name,
+                ver.sealed_by_role,
+                ver.sealed_at,
+              ],
+            );
+          }
+
+          for (const rcp of bundle.recipientsByHash.values()) {
+            if (rcp.packet_id !== pkt.id) continue;
+            await db.query(
+              `INSERT INTO app.packet_recipients (
+                 id, packet_id, org_id, recipient_org_id, recipient_name, recipient_email,
+                 recipient_role, recipient_firm, token_hash, email_verified_at, expires_at,
+                 nda_required, status, sent_version, last_version_seen, confirmed_version,
+                 created_at, updated_at
+               ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+               ON CONFLICT (id) DO NOTHING`,
+              [
+                rcp.id,
+                rcp.packet_id,
+                rcp.org_id,
+                rcp.recipient_org_id,
+                rcp.recipient_name,
+                rcp.recipient_email,
+                rcp.recipient_role,
+                rcp.recipient_firm,
+                rcp.token_hash,
+                rcp.email_verified_at,
+                rcp.expires_at,
+                rcp.nda_required,
+                rcp.status,
+                rcp.sent_version,
+                rcp.last_version_seen,
+                rcp.confirmed_version,
+                rcp.created_at,
+                rcp.updated_at,
+              ],
+            );
+          }
+
+          for (const ev of bundle.events.get(pkt.id) ?? []) {
+            await db.query(
+              `INSERT INTO app.packet_events (
+                 id, packet_id, org_id, recipient_id, version, event_kind,
+                 actor_name, actor_email, actor_role, fact_index, detail_json, billable, created_at
+               ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+               ON CONFLICT (id) DO NOTHING`,
+              [
+                ev.id,
+                ev.packet_id,
+                ev.org_id,
+                ev.recipient_id,
+                ev.version,
+                ev.event_kind,
+                ev.actor_name,
+                ev.actor_email,
+                ev.actor_role,
+                ev.fact_index,
+                JSON.stringify(ev.detail_json),
+                ev.billable,
+                ev.created_at,
+              ],
+            );
+          }
+        }).catch(() => {
+          // If DEMO_TAX_ORG_ID is not yet migrated in app.organizations, falls back cleanly until migration runs
+        });
+      }
+    })().catch(() => {
+      demoShowcasePersistedPromise = null;
+    });
+  }
+  return demoShowcasePersistedPromise;
 }
 
 // ============================================================================
@@ -1790,19 +2395,19 @@ export function createPacketRoutes(opts: {
           token: "demo_pitch_portway_v1",
           url: "/packet.html?t=demo_pitch_portway_v1",
           packet_type: "listing_pitch",
-          title: "Portway Logistics Center II — Houston Industrial Listing Pitch & BPO",
+          title: "Portway Logistics Center — Exclusive Disposition Listing Pitch & BPO ($23.04M)",
         },
         {
           token: "demo_estoppel_sabine_v1",
           url: "/packet.html?t=demo_estoppel_sabine_v1",
           packet_type: "estoppel",
-          title: "Sabine River Industrial Supply — Single-Tenant Estoppel (v1 -> v2 Diff)",
+          title: "Sabine River Industrial Supply — Suite 100 Tenant Lease Estoppel (v1 -> v2 Diff)",
         },
         {
           token: "demo_tax_energy_v1",
           url: "/packet.html?t=demo_tax_energy_v1",
           packet_type: "owner_review_tax",
-          title: "Energy Corridor Plaza — 2026 Harris County Unequal Appraisal Review",
+          title: "West Loop Corporate Plaza — 2026 Tex. Tax Code §42.26 Judicial Appeal & 2027 Roll Review",
         },
       ],
     });
@@ -1900,11 +2505,14 @@ export function createPacketRoutes(opts: {
     });
 
     if (ctx.isDemo && !opts.allowDemoWrites) {
+      if (opts.appPool) await ensureDemoShowcasePersisted(opts.appPool);
+      // Outbound threads: show packets sealed/sent BY this firm (never duplicate received counterparty packets)
+      const outboundOnly = showcaseList.filter((p) => p.org_id === ctx.orgId);
       return c.json({
         ok: true,
         role: ctx.role,
         is_demo: true,
-        packets: showcaseList,
+        packets: outboundOnly.length > 0 ? outboundOnly : showcaseList.slice(0, 1),
       });
     }
 
@@ -1964,30 +2572,34 @@ export function createPacketRoutes(opts: {
   r.get("/inbox", async (c) => {
     const ctx = await resolveCtx(c);
     if (ctx.isDemo && !opts.allowDemoWrites) {
+      if (opts.appPool) await ensureDemoShowcasePersisted(opts.appPool);
       const demoBundle = await getDemoShowcaseBundle();
-      const items = [...demoBundle.packets.values()].map((p) => {
-        const latest = (demoBundle.versions.get(p.id) ?? []).slice(-1)[0]!;
-        return {
-          packet_id: p.id,
-          sender_org_name: p.org_name,
-          packet_type: p.packet_type,
-          title: p.title,
-          subject_id: p.subject_id,
-          current_version: p.current_version,
-          packet_status: p.status,
-          purpose_text: latest.purpose_text,
-          as_of_date: latest.as_of_date,
-          merkle_root: latest.merkle_root,
-          envelope_digest: latest.envelope_digest,
-          label_summary: latest.label_summary_json,
-          demo_open_url:
-            p.id === "pkt_demo_pitch_portway"
-              ? "/packet.html?t=demo_pitch_portway_v1"
-              : p.id === "pkt_demo_estoppel_sabine"
-                ? "/packet.html?t=demo_estoppel_sabine_v1"
-                : "/packet.html?t=demo_tax_energy_v1",
-        };
-      });
+      // Firm Inbox: strictly show counterparty packets sent BY OTHER firms (never show a firm's own outbound pitch as received!)
+      const items = [...demoBundle.packets.values()]
+        .filter((p) => p.org_id !== ctx.orgId)
+        .map((p) => {
+          const latest = (demoBundle.versions.get(p.id) ?? []).slice(-1)[0]!;
+          return {
+            packet_id: p.id,
+            sender_org_name: p.org_name,
+            packet_type: p.packet_type,
+            title: p.title,
+            subject_id: p.subject_id,
+            current_version: p.current_version,
+            packet_status: p.status,
+            purpose_text: latest.purpose_text,
+            as_of_date: latest.as_of_date,
+            merkle_root: latest.merkle_root,
+            envelope_digest: latest.envelope_digest,
+            label_summary: latest.label_summary_json,
+            demo_open_url:
+              p.id === "pkt_demo_pitch_portway"
+                ? "/packet.html?t=demo_pitch_portway_v1"
+                : p.id === "pkt_demo_estoppel_sabine"
+                  ? "/packet.html?t=demo_estoppel_sabine_v1"
+                  : "/packet.html?t=demo_tax_energy_v1",
+          };
+        });
       return c.json({ ok: true, role: ctx.role, is_demo: true, inbox: items });
     }
 
@@ -2238,6 +2850,39 @@ export function createPacketRoutes(opts: {
       });
       if (!normalized.ok) {
         return c.json({ ok: false, code: normalized.code, error: normalized.error }, 400);
+      }
+    }
+
+    // Product-Level Parcel Match & Public-Record Roll Gate:
+    // Blocks sealing if `parcel_record_id` does not exist in `cre_record` or if any `public_record`
+    // HCAD assessed value / building SF fact on the subject contradicts the official county roll!
+    if (sealNow && b.parcel_record_id && normalized && normalized.ok) {
+      const parcelCheck = await verifyPacketParcelIntegrity(
+        {
+          parcelRecordId: b.parcel_record_id,
+          subjectUrn: normalizeSubjectUrn(undefined, subjectId),
+          facts: normalized.factLabels.map((fl) => ({
+            subject: fl.subject,
+            label: fl.label,
+            predicate: fl.predicate,
+            value: fl.value,
+            honest_label: fl.honest_label,
+            source_citation: fl.source_citation,
+          })),
+        },
+        { allowOfflineFixture: !opts.appPool },
+      );
+      if (!parcelCheck.ok) {
+        return c.json({ ok: false, code: parcelCheck.code, error: parcelCheck.error }, 422);
+      }
+      if (parcelCheck.parcel) {
+        const cleanHex = parcelCheck.parcel.capture_digest.replace(/^sha256:/, "");
+        for (const sf of normalized.schemaFacts) {
+          const prov = sf.provenance as { method?: string; sources?: Array<Record<string, unknown>> } | undefined;
+          if (prov?.method === "public_record" && Array.isArray(prov.sources) && prov.sources[0] && !prov.sources[0].sha256) {
+            prov.sources[0].sha256 = cleanHex;
+          }
+        }
       }
     }
 
@@ -2594,42 +3239,67 @@ export function createPacketRoutes(opts: {
     const cleanToken = String(rawToken ?? "").trim();
     if (cleanToken.length < 10) return null;
     const tokenHash = sha256Hex(cleanToken);
+    const isShowcaseToken = DEMO_SHOWCASE_TOKENS.has(cleanToken);
 
-    // 1. Check pre-seeded read-only demo showcase tokens first
-    const demoBundle = await getDemoShowcaseBundle();
-    const demoRcp = demoBundle.recipientsByHash.get(tokenHash);
-    if (demoRcp) {
-      const demoPkt = demoBundle.packets.get(demoRcp.packet_id)!;
-      const demoVers = demoBundle.versions.get(demoPkt.id) ?? [];
-      const demoEvts = demoBundle.events.get(demoPkt.id) ?? [];
-      return {
-        source: "demo_showcase" as const,
-        tokenHash,
-        payload: resolveMemTokenPayload(demoPkt, demoRcp, demoVers, demoEvts),
-      };
+    // 1. When PostgreSQL is connected, persist showcase packets once into Cloud SQL and serve
+    //    their immutable stored rows directly from Cloud SQL ("Seal once, never rewrite").
+    if (isShowcaseToken && opts.appPool) {
+      await ensureDemoShowcasePersisted(opts.appPool);
+      const dbShowcase = await opts.appPool.query<{ payload: Record<string, unknown> | null }>(
+        "SELECT app.resolve_packet_by_token_hash($1::text) AS payload",
+        [tokenHash],
+      );
+      if (dbShowcase.rows[0]?.payload) {
+        return {
+          source: "demo_showcase" as const,
+          tokenHash,
+          payload: attachAuditHashChainToPayload({
+            ...dbShowcase.rows[0].payload,
+            is_demo_showcase: true,
+          }),
+        };
+      }
     }
 
-    // 2. In-memory unit test store
+    // 2. Fallback read-only demo showcase bundle (deterministic fixed timestamps)
+    if (isShowcaseToken) {
+      const demoBundle = await getDemoShowcaseBundle();
+      const demoRcp = demoBundle.recipientsByHash.get(tokenHash);
+      if (demoRcp) {
+        const demoPkt = demoBundle.packets.get(demoRcp.packet_id)!;
+        const demoVers = demoBundle.versions.get(demoPkt.id) ?? [];
+        const demoEvts = demoBundle.events.get(demoPkt.id) ?? [];
+        const rawPayload = resolveMemTokenPayload(demoPkt, demoRcp, demoVers, demoEvts);
+        return {
+          source: "demo_showcase" as const,
+          tokenHash,
+          payload: rawPayload ? attachAuditHashChainToPayload(rawPayload) : null,
+        };
+      }
+    }
+
+    // 3. In-memory unit test store
     if (!opts.appPool) {
       const rcp = [...memPacketRecipients.values()].find((x) => x.token_hash === tokenHash);
       if (!rcp) return null;
       const pkt = memPackets.get(rcp.packet_id);
       if (!pkt || pkt.archived_at || pkt.approved_version < 1) return null;
+      const rawPayload = resolveMemTokenPayload(
+        pkt,
+        rcp,
+        memPacketVersions.get(pkt.id) ?? [],
+        memPacketEvents.get(pkt.id) ?? [],
+      );
       return {
         source: "memory" as const,
         tokenHash,
         pkt,
         rcp,
-        payload: resolveMemTokenPayload(
-          pkt,
-          rcp,
-          memPacketVersions.get(pkt.id) ?? [],
-          memPacketEvents.get(pkt.id) ?? [],
-        ),
+        payload: rawPayload ? attachAuditHashChainToPayload(rawPayload) : null,
       };
     }
 
-    // 3. PostgreSQL SECURITY DEFINER token resolver
+    // 4. PostgreSQL SECURITY DEFINER token resolver
     const res = await opts.appPool.query<{ payload: Record<string, unknown> | null }>(
       "SELECT app.resolve_packet_by_token_hash($1::text) AS payload",
       [tokenHash],
@@ -2638,7 +3308,7 @@ export function createPacketRoutes(opts: {
     return {
       source: "db" as const,
       tokenHash,
-      payload: res.rows[0].payload,
+      payload: attachAuditHashChainToPayload(res.rows[0].payload),
     };
   }
 
@@ -3679,6 +4349,36 @@ export function createPacketRoutes(opts: {
     });
     if (!normalized.ok) {
       return c.json({ ok: false, code: normalized.code, error: normalized.error }, 400);
+    }
+
+    if (pkt.parcel_record_id) {
+      const parcelCheck = await verifyPacketParcelIntegrity(
+        {
+          parcelRecordId: pkt.parcel_record_id,
+          subjectUrn: normalizeSubjectUrn(undefined, pkt.subject_id),
+          facts: normalized.factLabels.map((fl) => ({
+            subject: fl.subject,
+            label: fl.label,
+            predicate: fl.predicate,
+            value: fl.value,
+            honest_label: fl.honest_label,
+            source_citation: fl.source_citation,
+          })),
+        },
+        { allowOfflineFixture: !opts.appPool },
+      );
+      if (!parcelCheck.ok) {
+        return c.json({ ok: false, code: parcelCheck.code, error: parcelCheck.error }, 422);
+      }
+      if (parcelCheck.parcel) {
+        const cleanHex = parcelCheck.parcel.capture_digest.replace(/^sha256:/, "");
+        for (const sf of normalized.schemaFacts) {
+          const prov = sf.provenance as { method?: string; sources?: Array<Record<string, unknown>> } | undefined;
+          if (prov?.method === "public_record" && Array.isArray(prov.sources) && prov.sources[0] && !prov.sources[0].sha256) {
+            prov.sources[0].sha256 = cleanHex;
+          }
+        }
+      }
     }
 
     // Same-firm cross-purpose value divergence check on v(n+1) re-seals too

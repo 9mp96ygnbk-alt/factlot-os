@@ -173,7 +173,7 @@
           alerts
             .map((a) => {
               const demoHref = safeHref(
-                a.rebranded_demo_url || `/broker-site.html?firm=${encodeURIComponent(a.firm_name)}&domain=${encodeURIComponent(a.corporate_domain)}`,
+                a.rebranded_demo_url || `/broker-site.html?mockup=1&firm=${encodeURIComponent(a.firm_name)}&domain=${encodeURIComponent(a.corporate_domain)}`,
               );
               const emails = Array.isArray(a.agent_emails) ? a.agent_emails : [];
               return `
@@ -285,7 +285,7 @@
             .map((p) => {
               const nextSt = nextStageMap[p.stage];
               const demoHref = safeHref(
-                p.rebranded_demo_url || `/broker-site.html?firm=${encodeURIComponent(p.firm_name)}&domain=${encodeURIComponent(p.corporate_domain)}`,
+                p.rebranded_demo_url || `/broker-site.html?mockup=1&firm=${encodeURIComponent(p.firm_name)}&domain=${encodeURIComponent(p.corporate_domain)}`,
               );
               return `
                 <tr>

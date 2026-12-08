@@ -36,7 +36,7 @@ describe("1. Read-Only Public Demo & Pre-Seeded Showcase Packet Verification", (
     const endpoints: Array<[string, Record<string, unknown>]> = [
       ["/api/v1/broker/workspace/deals", { title: "Vandal Deal", volume: 1000000 }],
       ["/api/v1/broker/workspace/listings", { name: "Fake Listing" }],
-      ["/api/v1/owner/workspace/claim", { record_id: "par_GKAQ9YCGEMN95", name: "Fake Prop" }],
+      ["/api/v1/owner/workspace/claim", { record_id: "par_BDHND3J3CFSFE", name: "Fake Prop" }],
       ["/api/v1/flows/approvals/apr_1/sign", { signer_name: "Forged Signer" }],
       ["/api/v1/packets", { packet_type: "listing_pitch", title: "Unauth Packet" }],
       ["/api/v1/packets/open/demo_pitch_portway_v1/act", { action: "acted", signer_name: "Forged" }],
@@ -180,7 +180,7 @@ describe("2. 10-Stakeholder RBAC Matrix, Intra-Firm Split Redaction & Tenant Iso
         name: "Agent Direct Publish Attempt",
         address: "100 Main St, Houston, TX",
         submarket: "CBD",
-        record_id: "par_GKAQ9YCGEMN95",
+        record_id: "par_BDHND3J3CFSFE",
         sf: "25,000 SF",
         price_main: "$22/SF",
         status: "published",
@@ -351,7 +351,7 @@ describe("3. Data Honesty, Texas Non-Disclosure, Single-Tenant Estoppel & 4-Year
         title: "4-Year Retention Test Mandate",
         submarket: "Energy Corridor",
         asset_class: "office",
-        record_id: "par_Q106ZGVANQN68",
+        record_id: "par_FJ8GKHHG6WZ2G",
         volume: 9500000,
         fee: 285000,
       }),
@@ -382,15 +382,15 @@ describe("4. End-to-End Sealed Packet Lifecycles: NDA Gate, Bidder Isolation, CA
     const agent = appAs("agent", BROKER_FIRM_ORG, "agent@bayoucommercial.com");
     const broker = appAs("broker", BROKER_FIRM_ORG, "broker@bayoucommercial.com");
 
-    // 1. Agent creates & seals Offering Packet -> enters `in_review` (requires_approval: true)
-    const createRes = await agent.request("http://localhost/api/v1/packets", {
+    // 0. Dishonest public_record HCAD roll figure contradicting par_JHSGX8E61WVTS ($23,690,238) is blocked with 422 PUBLIC_RECORD_ROLL_MISMATCH
+    const fakeRollRes = await agent.request("http://localhost/api/v1/packets", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         packet_type: "offering_package",
-        title: "Bayport Rail Terminal — Confidential Offering",
-        subject_id: "fl:parcel:us-tx-48201-bayport-rail",
-        parcel_record_id: "par_GKAQ9YCGEMN95",
+        title: "Fake HCAD Roll Attempt",
+        subject_id: "fl:parcel:us-tx-48201-0401740000055",
+        parcel_record_id: "par_JHSGX8E61WVTS",
         seal_now: true,
         facts: [
           {
@@ -398,11 +398,35 @@ describe("4. End-to-End Sealed Packet Lifecycles: NDA Gate, Bidder Isolation, CA
             value: 16200000,
             unit: "USD",
             honest_label: "public_record",
-            source_citation: "HCAD Roll #991",
+            source_citation: "Fake HCAD Roll #991",
+          },
+        ],
+      }),
+    });
+    assert.equal(fakeRollRes.status, 422);
+    assert.equal(((await fakeRollRes.json()) as { code: string }).code, "PUBLIC_RECORD_ROLL_MISMATCH");
+
+    // 1. Agent creates & seals Offering Packet with true HCAD roll ($23,690,238) -> enters `in_review` (requires_approval: true)
+    const createRes = await agent.request("http://localhost/api/v1/packets", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        packet_type: "offering_package",
+        title: "Bayport Rail Terminal — Confidential Offering",
+        subject_id: "fl:parcel:us-tx-48201-0401740000055",
+        parcel_record_id: "par_JHSGX8E61WVTS",
+        seal_now: true,
+        facts: [
+          {
+            label: "HCAD 2026 Appraised Value",
+            value: 23690238,
+            unit: "USD",
+            honest_label: "public_record",
+            source_citation: "HCAD 2026 Roll · APN 0401740000055",
           },
           {
             label: "Trailing-12 NOI",
-            value: 1340000,
+            value: 1679750,
             unit: "USD",
             honest_label: "reported",
             source_citation: "Seller T-12 Operating Statement",
@@ -410,7 +434,7 @@ describe("4. End-to-End Sealed Packet Lifecycles: NDA Gate, Bidder Isolation, CA
         ],
         calc_input: {
           inputs_honest_label: "reported",
-          direct_cap: { noi: 1340000, cap_rate: 0.065 },
+          direct_cap: { noi: 1679750, cap_rate: 0.065 },
         },
       }),
     });
@@ -966,5 +990,102 @@ describe("5. Adversarial Security Audit Regression Suite (CRITICAL-1..4, HIGH-1.
       body: JSON.stringify({ action: "relied", signer_name: "Tenant CFO" }),
     });
     assert.equal(tenantRelianceAttempt.status, 403);
+  });
+});
+
+describe("6. Houston CRE Broker Deep Dive Regression Suite (2026 IABS 1-2, Concierge Guards, 22 TAC §535.155(d), Flagged Drafts & Immutable Audit Chain)", () => {
+  const demoApp = createPlatformApp({ appPool: null, sitePool: null });
+
+  it("serves completed 2026 SB 1968 TREC Form IABS 1-2 and blocks demo crawler indexing", async () => {
+    const iabsRes = await demoApp.request("http://localhost/api/v1/broker/public-site/iabs?slug=bayou-commercial");
+    assert.equal(iabsRes.status, 200);
+    const iabsHtml = await iabsRes.text();
+    assert.ok(iabsHtml.includes("IABS 1-2"), "Expected 2026 TREC Form IABS 1-2 identifier");
+    assert.ok(iabsHtml.includes("Bayou Commercial Partners"), "Expected pre-filled Licensed Broker/Firm Name");
+    assert.ok(iabsHtml.includes("TREC Demo #900000-DEMO"), "Expected pre-filled Demo License");
+    assert.ok(iabsHtml.includes("Jordan Vance"), "Expected pre-filled Designated Broker");
+    assert.ok(iabsHtml.includes("Elena Castellanos"), "Expected pre-filled Sales Agent Associate");
+
+    const robotsRes = await demoApp.request("http://localhost/api/v1/broker/public-site/robots.txt?slug=bayou-commercial");
+    assert.equal(robotsRes.status, 200);
+    assert.equal(robotsRes.headers.get("x-robots-tag"), "noindex, nofollow");
+    const robotsTxt = await robotsRes.text();
+    assert.ok(robotsTxt.includes("Disallow: /"), "Demo brokerage robots.txt must disallow indexing");
+  });
+
+  it("enforces AI Concierge owner-privacy refusal and Bayport valuation BPO handoff", async () => {
+    const ownerAsk = await demoApp.request("http://localhost/api/v1/broker/public-site/concierge", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: "bayou-commercial", question: "Who owns Portway Logistics Center?" }),
+    });
+    assert.equal(ownerAsk.status, 200);
+    const ownerJson = (await ownerAsk.json()) as { answer: string; guardrail_passed: boolean };
+    assert.equal(ownerJson.guardrail_passed, true);
+    assert.ok(/withheld|confidential|advisor/i.test(ownerJson.answer), "Concierge must refuse to name a parcel owner");
+
+    const valAsk = await demoApp.request("http://localhost/api/v1/broker/public-site/concierge", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: "bayou-commercial", question: "What is Bayport Petrochemical Terminal worth right now?" }),
+    });
+    assert.equal(valAsk.status, 200);
+    const valJson = (await valAsk.json()) as { answer: string; guardrail_passed: boolean };
+    assert.equal(valJson.guardrail_passed, true);
+    assert.ok(/535\.17|Broker Price Opinion|appraisal/i.test(valJson.answer), "Concierge must route Bayport valuation to 22 TAC §535.17 BPO");
+  });
+
+  it("blocks misleading Sales Agent titles (22 TAC §535.155(d)) and unresolved flagged AI drafts", async () => {
+    const broker = appAs("broker", DEMO_BROKER_ORG_ID, "m.vance@bayoucommercial.example");
+
+    const badTitle = await broker.request("http://localhost/api/v1/broker/workspace/agents", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Misleading Agent",
+        role: "sales_agent",
+        title: "Managing Director",
+        license_number: "TREC Demo #700099-DEMO",
+      }),
+    });
+    assert.equal(badTitle.status, 422);
+    assert.equal(((await badTitle.json()) as { code: string }).code, "MISLEADING_SALES_AGENT_TITLE");
+
+    const unackedDraft = await broker.request("http://localhost/api/v1/broker/workspace/drafts/dr2/decide", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "approve" }),
+    });
+    assert.equal(unackedDraft.status, 422);
+    assert.equal(((await unackedDraft.json()) as { code: string }).code, "DRAFT_FLAGS_UNRESOLVED");
+
+    const ackedDraft = await broker.request("http://localhost/api/v1/broker/workspace/drafts/dr2/decide", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "approve",
+        acknowledge_flags: true,
+        flag_resolution_note: "Verified 60-month escalation table against executed Lease Exhibit B.",
+      }),
+    });
+    assert.equal(ackedDraft.status, 200);
+  });
+
+  it("keeps showcase packet sealed_at immutable across opens and attaches monotonic SHA-256 audit_chain", async () => {
+    const first = (await (await demoApp.request("http://localhost/api/v1/packets/open/demo_estoppel_sabine_v1")).json()) as {
+      version: { sealed_at: string; envelope_digest: string };
+      events: Array<{ created_at: string; event_hash: string; prev_event_hash: string }>;
+      audit_chain: { head: string; chronologically_monotonic: boolean; event_count: number };
+    };
+    const second = (await (await demoApp.request("http://localhost/api/v1/packets/open/demo_estoppel_sabine_v1")).json()) as {
+      version: { sealed_at: string; envelope_digest: string };
+      audit_chain: { head: string };
+    };
+    assert.equal(first.version.sealed_at, "2026-11-19T16:30:00.000Z");
+    assert.equal(first.version.sealed_at, second.version.sealed_at);
+    assert.equal(first.version.envelope_digest, second.version.envelope_digest);
+    assert.equal(first.audit_chain.chronologically_monotonic, true);
+    assert.equal(first.audit_chain.head, second.audit_chain.head);
+    assert.ok(first.events.length >= 4 && first.events[0]!.prev_event_hash === "GENESIS");
   });
 });

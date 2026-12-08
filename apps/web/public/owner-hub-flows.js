@@ -479,18 +479,21 @@
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
-                building_name: "Bayport East Distribution — Suite 200",
-                parcel_record_id: "par_GKAQ9YCGEMN95",
-                available_sf: 78000,
-                asking_rate_psf: 9.75,
+                building_name: "Portway Logistics Center — Bldg A · Suite 200",
+                parcel_record_id: "par_BDHND3J3CFSFE",
+                available_sf: 93888,
+                asking_rate_psf: 10.75,
                 ti_allowance_psf: 8.5,
                 free_rent_months: 3,
-                broker_note: "36ft clear height, ESFR, 1.8-acre trailer drop yard, live 5-yr HCAD roll attached.",
+                broker_note: "32ft clear height, ESFR, 18 dock-high doors at 500 N Sam Houston Pkwy W, live HCAD roll attached.",
               }),
             });
-            if (r.ok) {
+            const j = await r.json().catch(() => ({}));
+            if (r.ok && j.ok !== false) {
               toast("✓ Sent FactLot-backed space proposal directly to Tenant Portal!");
               await loadRequirementsAndOms();
+            } else {
+              toast(j.error || "Live demo is read-only — sign in to send space proposals.");
             }
           });
         });
@@ -499,11 +502,13 @@
           btn.addEventListener("click", async () => {
             const id = btn.dataset.brkConvReq;
             const r = await fetch(`/api/v1/flows/tenant/requirements/${encodeURIComponent(id)}/convert`, { method: "POST" });
-            const j = await r.json();
-            if (j.ok) {
+            const j = await r.json().catch(() => ({}));
+            if (r.ok && j.ok) {
               toast(`✓ Converted Tenant Space Requirement into Broker Deal (${j.deal.id})!`);
               await loadRequirementsAndOms();
               window.dispatchEvent(new CustomEvent("factlot:workspace-changed"));
+            } else {
+              toast(j.error || "Live demo is read-only — sign in to convert space requirements.");
             }
           });
         });

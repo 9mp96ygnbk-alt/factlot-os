@@ -35,8 +35,11 @@ import {
   computeDailyVisitorHash,
   computeSeoAiAudit,
   extractReferrerHost,
+  renderCompletedTrecIabs2026Html,
+  resolveCompletedIabsUrl,
   runBrokerConcierge,
 } from "./broker-seo-ai.ts";
+import { verifyListingAgainstParcel } from "./parcel-registry.ts";
 
 /** Pure deterministic commission split calculation respecting annual house cap (0058). */
 export function computeCommissionSplit(input: {
@@ -129,6 +132,8 @@ export interface BrokerWebsiteListing {
   spec3_val: string;
   spec3_lbl: string;
   record_id: string;
+  parcel_verified?: boolean;
+  parcel_apn?: string | null;
   image: string;
   om_pdf_url?: string | null;
   seo_title?: string | null;
@@ -311,6 +316,7 @@ export interface BrokerAiDraft {
   record_id: string;
   summary: string;
   flags: string[];
+  flag_resolution_note?: string | null;
   status: "pending" | "approved" | "rejected";
 }
 
@@ -325,37 +331,37 @@ export interface BrokerActivityEntry {
 function createInitialBrokerWorkspace() {
   const firm: BrokerFirmProfile = {
     name: "Bayou Commercial Partners",
-    domain: "bayoucommercial.com",
+    domain: "bayoucommercial.example",
     theme: "portfolio",
-    trec_broker_license: "9001234",
-    trec_iabs_url: "https://www.trec.texas.gov/forms/information-about-brokerage-services",
+    trec_broker_license: "TREC Demo #900000-DEMO",
+    trec_iabs_url: "/api/v1/broker/public-site/iabs?slug=bayou-commercial",
     trec_cpn_url: "https://www.trec.texas.gov/forms/consumer-protection-notice",
-    office_address: "2800 Post Oak Blvd, Suite 4100 · Houston, TX 77056",
+    office_address: "100 Bayou Demo Plaza, Suite 400 · Houston, TX 77002 (Sample Demo Office)",
     phone: "(713) 555-0194",
     require_listing_agreement: true,
     seo_title: "Bayou Commercial Partners — Houston Industrial, Office & Retail CRE",
     seo_description:
-      "Institutional Greater Houston commercial real estate brokerage offering verified industrial logistics, Class-A office, and retail listings backed by 5-year HCAD public records.",
+      "Greater Houston commercial real estate brokerage offering industrial logistics, office, and retail listings linked to Harris County (HCAD) public appraisal records.",
     seo_keywords:
-      "Houston commercial real estate, Houston industrial warehouse for lease, Harris County CRE brokerage, Port of Houston logistics, Energy Corridor office",
+      "Houston commercial real estate, Houston industrial warehouse for lease, Harris County CRE brokerage, Port of Houston logistics, West Loop office",
     concierge_enabled: true,
-    ai_crawlers_allowed: true,
+    ai_crawlers_allowed: false,
   };
 
   const agents: BrokerAgent[] = [
     {
       id: "ag_1",
       name: "Jordan Vance",
-      title: "Managing Principal",
+      title: "Designated Managing Broker",
       role: "managing_broker",
       specialty: "Industrial & Port Logistics",
-      license_number: "TX #9001234",
+      license_number: "TREC Demo #900000-DEMO",
       email: "jvance@bayoucommercial.example",
       phone: "(713) 555-0140",
       split_pct: 80,
       annual_cap_dollars: 25000,
       ytd_house_dollars: 22000,
-      bio: "Specializes in Port of Houston cross-dock developments, rail-served distribution, and institutional sale-leasebacks.",
+      bio: "Designated Managing Broker focused on Port of Houston cross-dock logistics, rail-served distribution, and institutional investment sales.",
       show_on_website: true,
       active: true,
       created_at: "2026-01-10T10:00:00Z",
@@ -363,16 +369,16 @@ function createInitialBrokerWorkspace() {
     {
       id: "ag_2",
       name: "Elena Castellanos",
-      title: "Executive Director",
-      role: "senior_director",
+      title: "Senior Office Leasing Advisor, Sales Agent",
+      role: "sales_agent",
       specialty: "Office & Corporate Advisory",
-      license_number: "TX #741920",
+      license_number: "TREC Demo #700002-DEMO",
       email: "ecastellanos@bayoucommercial.example",
       phone: "(713) 555-0142",
       split_pct: 75,
       annual_cap_dollars: 25000,
       ytd_house_dollars: 20000,
-      bio: "Advises Fortune 500 headquarters and institutional landlords across Energy Corridor, Uptown, and The Woodlands.",
+      bio: "Licensed sales agent advising corporate occupiers and institutional office landlords across Uptown, West Loop, and Energy Corridor.",
       show_on_website: true,
       active: true,
       created_at: "2026-01-12T10:00:00Z",
@@ -380,16 +386,16 @@ function createInitialBrokerWorkspace() {
     {
       id: "ag_3",
       name: "Marcus Holloway",
-      title: "Senior Vice President",
+      title: "Retail & Investment Advisor, Sales Agent",
       role: "sales_agent",
       specialty: "Retail & Investment Sales",
-      license_number: "TX #812445",
+      license_number: "TREC Demo #800003-DEMO",
       email: "mholloway@bayoucommercial.example",
       phone: "(713) 555-0148",
       split_pct: 70,
       annual_cap_dollars: 25000,
       ytd_house_dollars: 15500,
-      bio: "Leads urban infill retail leasing, pad-site dispositions, and NNN investment sales across Harris and Fort Bend counties.",
+      bio: "Licensed sales agent handling infill retail leasing, pad-site dispositions, and NNN investment sales across Harris and Fort Bend counties.",
       show_on_website: true,
       active: true,
       created_at: "2026-01-15T10:00:00Z",
@@ -400,28 +406,28 @@ function createInitialBrokerWorkspace() {
     {
       id: "lst_1",
       slug: "portway-logistics-center",
-      name: "Portway Logistics Center — Bldg A",
-      submarket: "Port / Ship Channel",
-      address: "1000 Portway Blvd · Houston, TX 77015",
+      name: "Portway Logistics Center — Suite 200 (Bldg A)",
+      submarket: "North Beltway 8 / Port Feeder",
+      address: "500 N Sam Houston Pkwy W · Houston, TX 77067",
       asset_class: "industrial",
       listing_type: "for_lease",
       badge: "For Lease · Class-A Industrial",
-      price_main: "$10.50 / SF / yr NNN",
-      price_sub: "Est. NNN $2.85 / SF / yr · Available Immediately (Reported)",
+      price_main: "$10.75 / SF / yr NNN",
+      price_sub: "Est. NNN $2.85 / SF / yr · Suite 200 of 162,288 SF Bldg (Reported)",
       rent_basis: "$/SF/yr NNN",
-      sf: "100,000 Rentable SF",
+      sf: "93,888 Rentable SF",
       area_basis: "rentable",
       spec2_val: "32' Clear",
       spec2_lbl: "Clear Height",
-      spec3_val: "24 Dock High",
-      spec3_lbl: "Loading",
-      record_id: "par_GKAQ9YCGEMN95",
+      spec3_val: "2023 Built",
+      spec3_lbl: "HCAD Vintage",
+      record_id: "par_BDHND3J3CFSFE",
       image: "/images/prop-industrial.jpg",
       description:
-        "Institutional-grade rear-load cross-dock logistics facility 4.2 miles from Barbours Cut Container Terminal with 185' concrete truck court, ESFR fire suppression, 3,000 amps heavy power, and immediate Beltway 8 / I-10 access.",
+        "Suite 200 (93,888 Rentable SF) within a 162,288 SF 2023 tilt-wall logistics facility (Suite 100, 68,400 SF, leased to Sabine River Industrial Supply). Features 32' clear height, ESFR fire protection, 185' truck court, and immediate Beltway 8 / I-45 access.",
       agent_id: "ag_1",
       agent_name: "Jordan Vance",
-      agent_license: "TX #9001234",
+      agent_license: "TREC Demo #900000-DEMO",
       listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-28T15:00:00Z",
@@ -429,29 +435,29 @@ function createInitialBrokerWorkspace() {
     },
     {
       id: "lst_2",
-      slug: "energy-plaza-west",
-      name: "Energy Plaza West — Tower II",
-      submarket: "Energy Corridor",
-      address: "14200 Katy Freeway · Houston, TX 77079",
+      slug: "west-loop-corporate-plaza",
+      name: "West Loop Corporate Plaza — Suites 600–800",
+      submarket: "West Loop / Uptown",
+      address: "1510 W Loop S · Houston, TX 77027",
       asset_class: "office",
       listing_type: "for_lease",
-      badge: "For Lease · Class-A Office",
+      badge: "For Lease · Institutional Office",
       price_main: "$34.00 / SF / yr FSG",
-      price_sub: "Full Service Gross · Divisible to 8,500 Rentable SF (Reported)",
+      price_sub: "Full Service Gross · Contiguous 48,500 SF of 113,299 SF Bldg (Reported)",
       rent_basis: "$/SF/yr FSG",
-      sf: "64,500 Rentable SF",
+      sf: "48,500 Rentable SF",
       area_basis: "rentable",
-      spec2_val: "LEED Gold",
-      spec2_lbl: "Certification",
+      spec2_val: "2000 Built",
+      spec2_lbl: "HCAD Vintage",
       spec3_val: "4.0 / 1,000",
-      spec3_lbl: "Structured Parking",
-      record_id: "par_Q106ZGVANQN68",
+      spec3_lbl: "Structured Garage",
+      record_id: "par_FJ8GKHHG6WZ2G",
       image: "/images/prop-office.jpg",
       description:
-        "Flagship glass-and-limestone corporate campus with double-height travertine lobby, executive conference center, tenant fitness club, and direct I-10 visibility in the heart of Houston's Energy Corridor.",
+        "Three contiguous upper floors (48,500 Rentable SF within a 113,299 SF West Loop office building) featuring renovated stone lobby, conference center, covered garage access, and direct I-610 visibility.",
       agent_id: "ag_2",
       agent_name: "Elena Castellanos",
-      agent_license: "TX #741920",
+      agent_license: "TREC Demo #700002-DEMO",
       listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-29T15:00:00Z",
@@ -459,29 +465,29 @@ function createInitialBrokerWorkspace() {
     },
     {
       id: "lst_3",
-      slug: "river-oaks-pavilion",
-      name: "River Oaks Pavilion — Corner Anchor",
-      submarket: "River Oaks / Uptown",
-      address: "3815 Westheimer Rd · Houston, TX 77027",
+      slug: "town-country-retail-pavilion",
+      name: "Town & Country Retail Pavilion — End-Cap",
+      submarket: "Memorial / West Belt",
+      address: "701 Town and Country Way · Houston, TX 77024",
       asset_class: "retail",
       listing_type: "for_lease",
-      badge: "For Lease · Urban Retail",
-      price_main: "$58.00 / SF / yr NNN",
-      price_sub: "Est. NNN $14.20 / SF / yr · Patio & Valet Ready (Reported)",
+      badge: "For Lease · Infill Retail",
+      price_main: "$56.00 / SF / yr NNN",
+      price_sub: "Est. NNN $13.80 / SF / yr · 12,400 SF of 35,108 SF Center (Reported)",
       rent_basis: "$/SF/yr NNN",
-      sf: "28,400 Rentable SF",
+      sf: "12,400 Rentable SF",
       area_basis: "rentable",
-      spec2_val: "52,400 VPD",
-      spec2_lbl: "Traffic Count",
-      spec3_val: "$198K AHHI",
-      spec3_lbl: "1-Mile Income",
-      record_id: "par_GKAQ9YCGEMN95",
+      spec2_val: "1998 Built",
+      spec2_lbl: "HCAD Vintage",
+      spec3_val: "Patio Ready",
+      spec3_lbl: "End-Cap Configuration",
+      record_id: "par_PBREYYN9ER3SX",
       image: "/images/prop-retail.jpg",
       description:
-        "Architectural travertine-and-bronze open-air retail & culinary destination fronting Westheimer Road. Exceptional visibility, shaded pedestrian promenade, dedicated valet court, and institutional co-tenancy.",
+        "High-visibility 12,400 Rentable SF corner end-cap within a 35,108 SF West Houston retail center near Beltway 8 and I-10, offering dedicated patio seating, grease-trap infrastructure, and generous surface parking.",
       agent_id: "ag_3",
       agent_name: "Marcus Holloway",
-      agent_license: "TX #812445",
+      agent_license: "TREC Demo #800003-DEMO",
       listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-30T15:00:00Z",
@@ -490,28 +496,28 @@ function createInitialBrokerWorkspace() {
     {
       id: "lst_4",
       slug: "bayport-distribution-investment",
-      name: "Bayport Distribution Park — NNN Sale",
-      submarket: "Port / Ship Channel",
-      address: "11850 Bay Area Blvd · Pasadena, TX 77507",
+      name: "Bayport Rail Distribution Hub — NNN Sale",
+      submarket: "Port / Bayport Corridor",
+      address: "10060 Porter Rd · La Porte, TX 77571",
       asset_class: "industrial",
       listing_type: "for_sale",
       badge: "Investment Sale · Single-Tenant NNN",
-      price_main: "$29,400,000",
-      price_sub: "6.25% Stated Cap · 7.4-Year WALT · Reported Asking Price",
+      price_main: "$25,850,000",
+      price_sub: "6.40% Reported Cap · 165,738 SF · Reported Asking Price",
       rent_basis: "Sale Price (USD)",
-      sf: "215,000 Gross SF",
+      sf: "165,738 Gross SF",
       area_basis: "gross",
-      spec2_val: "36' Clear",
+      spec2_val: "32' Clear",
       spec2_lbl: "Clear Height",
-      spec3_val: "2023 Built",
-      spec3_lbl: "Vintage",
-      record_id: "par_GKAQ9YCGEMN95",
+      spec3_val: "2007 Built",
+      spec3_lbl: "HCAD Vintage",
+      record_id: "par_JHSGX8E61WVTS",
       image: "/images/prop-bayport.jpg",
       description:
-        "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and tenant-confirmed Estoppel Packet ready for lender reliance.",
+        "Stabilized 165,738 Gross SF Port-corridor industrial distribution asset in La Porte near Bayport Container Terminal, 100% NNN leased with 3.0% annual escalations and sealed tenant estoppel documentation.",
       agent_id: "ag_1",
       agent_name: "Jordan Vance",
-      agent_license: "TX #9001234",
+      agent_license: "TREC Demo #900000-DEMO",
       listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 2.0, cooperating_pct: 1.0, protection_days: 180 },
       status: "published",
       published_at: "2026-12-01T15:00:00Z",
@@ -527,7 +533,7 @@ function createInitialBrokerWorkspace() {
       email: "msterling@gulfcold.example",
       phone: "(713) 555-0188",
       interest: "Leasing Inquiry",
-      message: "Seeking 80,000–120,000 SF cross-dock near Barbours Cut with 32'+ clear height for Q2 move-in.",
+      message: "Interested in touring Portway Logistics Center Suite 200 (93,888 SF) for Q2 occupancy.",
       listing_slug: "portway-logistics-center",
       created_at: "2026-12-04T18:20:00Z",
     },
@@ -536,94 +542,86 @@ function createInitialBrokerWorkspace() {
   const deals: BrokerDealItem[] = [
     {
       id: "d1",
-      title: "Portway Logistics Center — 100k SF",
-      submarket: "Port / Ship Channel",
+      title: "Portway Logistics Center — Full-Asset Sale ($23.04M BPO)",
+      submarket: "North Beltway 8 / Port Feeder",
       asset_class: "Industrial",
-      volume: 10500000,
-      fee: 420000,
-      stage: "touring",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Landlord Agency",
-      created_at: "2026-12-01T14:00:00Z",
+      deal_side: "sale_seller",
+      volume: 23040000,
+      fee: 460800,
+      stage: "pitch_sent",
+      record_id: "par_BDHND3J3CFSFE",
+      trec: "Seller Pitch · 22 TAC §535.17 BPO Sealed",
+      created_at: "2026-11-25T14:00:00Z",
     },
     {
       id: "d2",
-      title: "Energy Plaza West — Tower II Lease",
-      submarket: "Energy Corridor",
-      asset_class: "Office",
-      volume: 14200000,
-      fee: 385000,
-      stage: "contract",
-      record_id: "par_Q106ZGVANQN68",
-      trec: "Tenant Rep",
-      created_at: "2026-12-02T14:00:00Z",
+      title: "Portway Logistics Center — Suite 200 Lease (93,888 SF)",
+      submarket: "North Beltway 8 / Port Feeder",
+      asset_class: "Industrial",
+      deal_side: "lease_landlord",
+      volume: 5046480,
+      fee: 201859,
+      stage: "touring",
+      record_id: "par_BDHND3J3CFSFE",
+      trec: "Landlord Exclusive Listing Agreement",
+      created_at: "2026-11-29T14:00:00Z",
     },
     {
       id: "d3",
-      title: "Bayport Distribution — NNN Sale",
-      submarket: "Pasadena / Port",
-      asset_class: "Investment",
-      volume: 29400000,
-      fee: 588000,
+      title: "West Loop Corporate Plaza — Suites 600–800 (48,500 SF)",
+      submarket: "West Loop / Uptown",
+      asset_class: "Office",
+      deal_side: "lease_landlord",
+      volume: 11543000,
+      fee: 461720,
       stage: "contract",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Seller Exclusive",
-      created_at: "2026-12-02T16:00:00Z",
+      record_id: "par_FJ8GKHHG6WZ2G",
+      trec: "Landlord Agency · Lease Draft Out",
+      created_at: "2026-12-01T14:00:00Z",
     },
     {
       id: "d4",
-      title: "River Oaks Pavilion — Corner Anchor",
-      submarket: "River Oaks / Uptown",
-      asset_class: "Retail",
-      volume: 8200000,
-      fee: 328000,
-      stage: "prospecting",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Intermediary Ack",
-      created_at: "2026-12-03T11:00:00Z",
-    },
-    {
-      id: "d5",
-      title: "Westpark Industrial BTS — 78k SF",
-      submarket: "Southwest Houston",
+      title: "Bayport Rail Distribution Hub — NNN Investment Sale",
+      submarket: "Port / Bayport Corridor",
       asset_class: "Industrial",
-      volume: 6100000,
-      fee: 220000,
-      stage: "closed",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Closed · Certified",
-      created_at: "2026-11-28T11:00:00Z",
+      deal_side: "sale_seller",
+      volume: 25850000,
+      fee: 517000,
+      stage: "feasibility",
+      record_id: "par_JHSGX8E61WVTS",
+      trec: "Seller Exclusive · TXR-1801 Feasibility",
+      created_at: "2026-12-02T16:00:00Z",
     },
   ];
 
   const drafts: BrokerAiDraft[] = [
     {
       id: "dr1",
-      title: "Publish Offering Kit: Portway Logistics 100k SF",
+      title: "Publish Offering Kit: Portway Logistics Suite 200 (93,888 SF)",
       kind: "listing_publish",
-      record_id: "par_GKAQ9YCGEMN95",
+      record_id: "par_BDHND3J3CFSFE",
       summary:
-        "All square footage, 2026 HCAD assessed values, and taxing districts matched verified public records. Zero unverified claims or valuation language detected.",
+        "Reconciled Suite 200 (93,888 SF available) + Suite 100 (68,400 SF leased to Sabine River Industrial Supply) = 162,288 SF exact match against 2026 HCAD parcel par_BDHND3J3CFSFE ($20,222,072 roll value).",
       flags: [],
       status: "pending",
     },
     {
       id: "dr2",
-      title: "Off-Market Outreach: Energy Corridor Owner Brief",
+      title: "Owner Briefing: West Loop Office 2027 Assessment Calendar",
       kind: "client_email",
-      record_id: "par_Q106ZGVANQN68",
+      record_id: "par_FJ8GKHHG6WZ2G",
       summary:
-        "Drafted bilingual intro comparing Harris County Class-A office median $/SF ($164.89/SF) with statutory Texas Tax Code §41.44 protest timing.",
-      flags: ["1 external link requires explicit broker acknowledgment"],
+        "Prepared owner check-in comparing 1510 W Loop S ($176.48/SF 2026 HCAD roll) with Harris County Office (all classes) assessed median ($164.89/SF) and routing paid protest work to TDLR-registered tax partner.",
+      flags: ["External domain link (tdlr.texas.gov) — requires Managing Broker review & resolution note before approval"],
       status: "pending",
     },
     {
       id: "dr3",
-      title: "Create Lender Debt-Sizing Memo: Bayport Distribution",
+      title: "Lender Debt-Sizing Exhibit: Bayport Rail Distribution ($25.85M)",
       kind: "underwriting_memo",
-      record_id: "par_GKAQ9YCGEMN95",
+      record_id: "par_JHSGX8E61WVTS",
       summary:
-        "Prepared deterministic calc_debt_sizing@3 package (65% LTV / 1.25x DSCR) ready to attach to the Bayport NNN data room.",
+        "Prepared deterministic debt-sizing summary (65% max LTV / 1.25x min DSCR) for Bayport Rail Distribution Hub (165,738 SF, par_JHSGX8E61WVTS).",
       flags: [],
       status: "pending",
     },
@@ -632,16 +630,16 @@ function createInitialBrokerWorkspace() {
   const activity: BrokerActivityEntry[] = [
     {
       id: "act_1",
-      time: "Published",
-      action_text: "Published Portway Logistics Center to bayoucommercial.com",
-      badge: "Sealed on FactLot",
+      time: "Nov 28",
+      action_text: "Published Portway Logistics Center Suite 200 (93,888 SF of 162,288 SF) matched to par_BDHND3J3CFSFE",
+      badge: "Parcel Matched",
       badge_class: "green",
     },
     {
       id: "act_2",
-      time: "Synced",
-      action_text: "Synced 5-yr HCAD roll for par_GKAQ9YCGEMN95",
-      badge: "Public Record",
+      time: "Nov 25",
+      action_text: "Sealed Portway Listing Pitch & BPO Packet ($23.04M · 22 TAC §535.17) for Gulf Coast Industrial Holdings",
+      badge: "Packet Sealed",
       badge_class: "gold",
     },
   ];
@@ -650,57 +648,57 @@ function createInitialBrokerWorkspace() {
     {
       id: "cmp_sale_1",
       comp_kind: "sale",
-      parcel_record_id: "par_GKAQ9YCGEMN95",
-      property_name: "Barbours Cut Cross-Dock II",
-      address: "1910 Sens Rd, La Porte, TX 77571",
-      submarket: "Port / Ship Channel",
+      parcel_record_id: null,
+      property_name: "Beltway North Cross-Dock I",
+      address: "780 N Sam Houston Pkwy W, Houston, TX 77067",
+      submarket: "North Beltway 8 / Port Feeder",
       county: "Harris",
       asset_class: "industrial",
-      area_sf: 112000,
+      area_sf: 155000,
       area_basis: "gross",
       transaction_date: "2026-09-18",
-      sale_price_dollars: 15904000,
-      price_psf_dollars: 142.0,
+      sale_price_dollars: 22320000,
+      price_psf_dollars: 144.0,
       cap_rate_pct: 6.15,
       annual_rent_psf_dollars: null,
       rent_basis: null,
       ti_allowance_psf_dollars: null,
       free_rent_months: null,
       term_months: null,
-      buyer_or_tenant: "Gulf Industrial REIT",
-      seller_or_landlord: "Ship Channel Development Partners",
+      buyer_or_tenant: "Sunbelt Industrial Income REIT",
+      seller_or_landlord: "North Beltway Logistics Partners LP",
       provenance_label: "reported",
       source_citation: "Reported closing abstract per seller's broker (Texas non-disclosure)",
       checked_by_name: null,
-      notes: "32' clear rear-load tilt-wall, 100% NNN leased at closing.",
+      notes: "32' clear rear-load tilt-wall, 95% leased at closing.",
       created_at: "2026-10-01T12:00:00Z",
     },
     {
       id: "cmp_sale_2",
       comp_kind: "sale",
       parcel_record_id: null,
-      property_name: "Pasadena Beltway Distribution",
-      address: "5400 E Sam Houston Pkwy S, Pasadena, TX 77505",
-      submarket: "Port / Ship Channel",
+      property_name: "Greenspoint Intermodal Distribution II",
+      address: "16150 Aldine Westfield Rd, Houston, TX 77032",
+      submarket: "North Beltway 8 / Port Feeder",
       county: "Harris",
       asset_class: "industrial",
-      area_sf: 95000,
+      area_sf: 168000,
       area_basis: "gross",
       transaction_date: "2026-08-05",
-      sale_price_dollars: 13110000,
-      price_psf_dollars: 138.0,
+      sale_price_dollars: 23436000,
+      price_psf_dollars: 139.5,
       cap_rate_pct: 6.35,
       annual_rent_psf_dollars: null,
       rent_basis: null,
       ti_allowance_psf_dollars: null,
       free_rent_months: null,
       term_months: null,
-      buyer_or_tenant: "Sunbelt Logistics Fund IV",
-      seller_or_landlord: "Beltway Industrial LP",
-      provenance_label: "reported",
-      source_citation: "Reported trade sheet per buyer's broker (Texas non-disclosure)",
-      checked_by_name: null,
-      notes: "30' clear height, heavy power, immediate Beltway 8 access.",
+      buyer_or_tenant: "Gulf Coast Logistics Fund IV",
+      seller_or_landlord: "Aldine Industrial Holdings LLC",
+      provenance_label: "checked_by_person",
+      source_citation: "Commercial Closing Settlement Statement (ALTA) reviewed by Jordan Vance",
+      checked_by_name: "Jordan Vance",
+      notes: "32' clear height, ESFR, multi-tenant two-suite tilt-wall.",
       created_at: "2026-09-02T12:00:00Z",
     },
     {
@@ -709,7 +707,7 @@ function createInitialBrokerWorkspace() {
       parcel_record_id: null,
       property_name: "Bayport Intermodal Bldg C",
       address: "11400 Bay Area Blvd, Pasadena, TX 77507",
-      submarket: "Port / Ship Channel",
+      submarket: "Port / Bayport Corridor",
       county: "Harris",
       asset_class: "industrial",
       area_sf: 88000,
@@ -718,12 +716,12 @@ function createInitialBrokerWorkspace() {
       sale_price_dollars: null,
       price_psf_dollars: null,
       cap_rate_pct: null,
-      annual_rent_psf_dollars: 10.25,
+      annual_rent_psf_dollars: 10.5,
       rent_basis: "$/SF/yr NNN",
       ti_allowance_psf_dollars: 6.5,
       free_rent_months: 3,
       term_months: 60,
-      buyer_or_tenant: "Coastal Container Drayaage LLC",
+      buyer_or_tenant: "Coastal Container Drayage LLC",
       seller_or_landlord: "Bayport Industrial Owner LP",
       provenance_label: "checked_by_person",
       source_citation: "Executed lease abstract checked by Jordan Vance",
@@ -734,10 +732,10 @@ function createInitialBrokerWorkspace() {
     {
       id: "cmp_lease_2",
       comp_kind: "lease",
-      parcel_record_id: "par_Q106ZGVANQN68",
-      property_name: "Memorial Katy Corporate Center",
-      address: "14800 Katy Freeway, Houston, TX 77079",
-      submarket: "Energy Corridor",
+      parcel_record_id: null,
+      property_name: "Galleria West Corporate Tower",
+      address: "1700 W Loop S, Houston, TX 77027",
+      submarket: "West Loop / Uptown",
       county: "Harris",
       asset_class: "office",
       area_sf: 42000,
@@ -751,8 +749,8 @@ function createInitialBrokerWorkspace() {
       ti_allowance_psf_dollars: 65.0,
       free_rent_months: 8,
       term_months: 84,
-      buyer_or_tenant: "Upstream Energy Engineering Inc.",
-      seller_or_landlord: "Katy Corridor Office REIT",
+      buyer_or_tenant: "Midstream Energy Engineering Inc.",
+      seller_or_landlord: "Uptown Office Holdings LP",
       provenance_label: "reported",
       source_citation: "Reported tenant-rep comp survey Q4 2026",
       checked_by_name: null,
@@ -796,7 +794,7 @@ function createInitialBrokerWorkspaceForOrg(ctx: WorkspaceRequestContext) {
     domain,
     theme,
     trec_broker_license: org.trec_broker_license || "TX #Pending",
-    trec_iabs_url: "https://www.trec.texas.gov/forms/information-about-brokerage-services",
+    trec_iabs_url: `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(org.slug || "firm")}`,
     trec_cpn_url: "https://www.trec.texas.gov/forms/consumer-protection-notice",
     office_address: "Houston, TX",
     phone: "(713) 555-0100",
@@ -828,7 +826,7 @@ function createInitialBrokerWorkspaceForOrg(ctx: WorkspaceRequestContext) {
     {
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `Initialized ${org.name} brokerage workspace on FactLot PostgreSQL 17 RLS`,
+      action_text: `Initialized ${org.name} isolated brokerage workspace`,
       badge: "Workspace Ready",
       badge_class: "green",
     },
@@ -850,6 +848,34 @@ function fourYearsFromNowIso(): string {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() + 4);
   return d.toISOString();
+}
+
+function resolvePublicBaseUrl(c: { req: { header: (k: string) => string | undefined; url: string } }): string {
+  const envOrigin = process.env.PUBLIC_SITE_ORIGIN?.trim();
+  if (envOrigin && /^https?:\/\//i.test(envOrigin)) {
+    return envOrigin.replace(/\/+$/, "");
+  }
+  const parsed = new URL(c.req.url);
+  const fwdHost = (c.req.header("x-forwarded-host") ?? "").split(",")[0]!.trim();
+  const host = fwdHost || (c.req.header("host") ?? "").split(",")[0]!.trim() || parsed.host;
+  const fwdProto = (c.req.header("x-forwarded-proto") ?? "").split(",")[0]!.trim().toLowerCase();
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+  const proto = fwdProto || (isLocal ? parsed.protocol.replace(/:$/, "") : "https");
+  return `${proto}://${host}`;
+}
+
+function validateSalesAgentTitle(role: BrokerAgent["role"], titleRaw: string): string | null {
+  if (role === "managing_broker") return null;
+  const title = titleRaw.trim();
+  const impliesFirmControl =
+    /\b(managing\s+broker|managing\s+principal|managing\s+director|managing\s+partner|designated\s+broker|broker\s+of\s+record|chief\s+executive|ceo|executive\s+director)\b/i.test(
+      title,
+    ) || /^(president|owner|principal)\b/i.test(title);
+  const qualifiedAsAgent = /\b(sales\s+agent|broker\s+associate)\b/i.test(title);
+  if (impliesFirmControl && !qualifiedAsAgent) {
+    return `TREC 22 TAC §535.155(d) advertising guard: a non-managing license holder cannot use the title "${title}" without qualifying their status (e.g., append ", Sales Agent") because it implies control of the brokerage.`;
+  }
+  return null;
 }
 
 export function createBrokerRoutes(opts: {
@@ -913,7 +939,7 @@ export function createBrokerRoutes(opts: {
       .split(",")[0]!
       .trim()
       .toLowerCase();
-    const baseUrl = new URL(c.req.url).origin;
+    const baseUrl = resolvePublicBaseUrl(c);
     const pool = opts.sitePool ?? opts.appPool;
     if (pool) {
       const res = await pool.query<{ site: Record<string, unknown> | null }>(
@@ -939,7 +965,7 @@ export function createBrokerRoutes(opts: {
                       ? String(site.site_theme)
                       : "portfolio") as BrokerFirmProfile["theme"],
                     trec_broker_license: String(site.trec_broker_license ?? "TX #Pending"),
-                    trec_iabs_url: "https://www.trec.texas.gov/forms/information-about-brokerage-services",
+                    trec_iabs_url: `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(slug)}`,
                     trec_cpn_url: "https://www.trec.texas.gov/forms/consumer-protection-notice",
                     office_address: "Houston, TX",
                     phone: "(713) 555-0100",
@@ -1036,42 +1062,57 @@ export function createBrokerRoutes(opts: {
     });
   }
 
-  /** W-4 isolated public projection consumed by ANY brokerage's custom-domain visitor website. */
+  /** Public projection consumed by any brokerage's custom-domain visitor website. */
   r.get("/public-site", async (c) => {
     const { orgId, slug, domainStatus, ws, baseUrl } = await resolvePublicSiteState(c);
-    const jsonLd = buildBrokerJsonLd(ws.firm, slug, ws.listings || [], ws.agents || [], baseUrl);
+    const isDemo = isDemoOrgId(orgId);
+    const completedIabsUrl = resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug);
+    const firmWithIabs: BrokerFirmProfile = { ...ws.firm, trec_iabs_url: completedIabsUrl };
+    const publishedListings = (ws.listings || []).filter((l) => l.status === "published" && !l.archived_at);
+    const verifiedListings = await Promise.all(
+      publishedListings.map(async ({ listing_agreement: _la, entered_fields: _ef, archived_at: _aa, retention_until: _ru, ...publicListing }) => {
+        const v = await verifyListingAgainstParcel(publicListing, { allowOfflineFixture: !opts.appPool });
+        return {
+          ...publicListing,
+          parcel_verified: v.parcel_verified,
+          parcel_apn: v.parcel_apn,
+        };
+      }),
+    );
+    const jsonLd = buildBrokerJsonLd(firmWithIabs, slug, verifiedListings as BrokerWebsiteListing[], ws.agents || [], baseUrl);
+    if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
     return c.json({
       ok: true,
       org_id: orgId,
       slug,
+      is_demo: isDemo,
       domain_status: domainStatus,
       firm: {
-        name: ws.firm.name,
-        domain: ws.firm.domain,
-        theme: ws.firm.theme,
-        trec_broker_license: ws.firm.trec_broker_license,
-        trec_iabs_url: ws.firm.trec_iabs_url,
-        trec_cpn_url: ws.firm.trec_cpn_url,
-        office_address: ws.firm.office_address,
-        phone: ws.firm.phone,
-        seo_title: ws.firm.seo_title || `${ws.firm.name} — Greater Houston Commercial Real Estate`,
+        name: firmWithIabs.name,
+        domain: firmWithIabs.domain,
+        theme: firmWithIabs.theme,
+        trec_broker_license: firmWithIabs.trec_broker_license,
+        trec_iabs_url: completedIabsUrl,
+        trec_cpn_url: firmWithIabs.trec_cpn_url,
+        office_address: firmWithIabs.office_address,
+        phone: firmWithIabs.phone,
+        seo_title: firmWithIabs.seo_title || `${firmWithIabs.name} — Greater Houston Commercial Real Estate`,
         seo_description:
-          ws.firm.seo_description ||
-          `${ws.firm.name} institutional commercial listings backed by verified HCAD public records.`,
-        seo_keywords: ws.firm.seo_keywords || "",
-        concierge_enabled: ws.firm.concierge_enabled !== false,
-        ai_crawlers_allowed: ws.firm.ai_crawlers_allowed !== false,
+          firmWithIabs.seo_description ||
+          `${firmWithIabs.name} commercial listings linked to Harris County (HCAD) public records.`,
+        seo_keywords: firmWithIabs.seo_keywords || "",
+        concierge_enabled: firmWithIabs.concierge_enabled !== false,
+        ai_crawlers_allowed: isDemo ? false : firmWithIabs.ai_crawlers_allowed !== false,
       },
       seo: {
         json_ld: jsonLd,
+        iabs_url: completedIabsUrl,
         llms_txt_url: `/api/v1/broker/public-site/llms.txt?slug=${encodeURIComponent(slug)}`,
         facts_json_url: `/api/v1/broker/public-site/facts.json?slug=${encodeURIComponent(slug)}`,
         agent_card_url: `/api/v1/broker/public-site/agent.json?slug=${encodeURIComponent(slug)}`,
         sitemap_url: `/api/v1/broker/public-site/sitemap.xml?slug=${encodeURIComponent(slug)}`,
       },
-      listings: (ws.listings || [])
-        .filter((l) => l.status === "published" && !l.archived_at)
-        .map(({ listing_agreement: _la, entered_fields: _ef, archived_at: _aa, retention_until: _ru, ...publicListing }) => publicListing),
+      listings: verifiedListings,
       agents: (ws.agents || [])
         .filter((a) => a.active && a.show_on_website)
         .map((a) => ({
@@ -1086,6 +1127,25 @@ export function createBrokerRoutes(opts: {
           bio: a.bio,
         })),
     });
+  });
+
+  /** Completed, print-ready 2026 TREC Form IABS 1-2 (SB 1968 & 22 TAC §531.20(b)). */
+  r.get("/public-site/iabs", async (c) => {
+    const { orgId, slug, ws } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
+    const html = renderCompletedTrecIabs2026Html({
+      firm: ws.firm,
+      slug,
+      agents: ws.agents || [],
+      isDemo,
+      selectedAgentId: c.req.query("agent_id") || null,
+    });
+    const headers: Record<string, string> = {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=300",
+    };
+    if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
+    return new Response(html, { status: 200, headers });
   });
 
   /** Privacy-safe visitor & AI-agent event beacon (pageviews, listing opens, OM downloads). */
@@ -1110,59 +1170,71 @@ export function createBrokerRoutes(opts: {
   /** Per-brokerage AI-Agent-Native llms.txt manifest (auto-tracks AI agent reads). */
   r.get("/public-site/llms.txt", async (c) => {
     const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_llms_txt", path: "/llms.txt", hintKind: "ai_agent" });
-    const txt = buildBrokerLlmsTxt(ws.firm, slug, ws.listings || [], ws.agents || [], baseUrl);
-    return new Response(txt, {
-      status: 200,
-      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=120" },
-    });
+    const firmWithIabs = { ...ws.firm, trec_iabs_url: resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug, baseUrl) };
+    const txt = buildBrokerLlmsTxt(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl);
+    const headers: Record<string, string> = { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=120" };
+    if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
+    return new Response(txt, { status: 200, headers });
   });
 
   /** Per-brokerage canonical FactLot facts.json feed (auto-tracks AI agent reads). */
   r.get("/public-site/facts.json", async (c) => {
     const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_facts_json", path: "/facts.json", hintKind: "ai_agent" });
-    return c.json(buildBrokerFactsJson(ws.firm, slug, ws.listings || [], ws.agents || [], baseUrl));
+    const firmWithIabs = { ...ws.firm, trec_iabs_url: resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug, baseUrl) };
+    if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
+    return c.json(buildBrokerFactsJson(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl));
   });
 
   /** Per-brokerage Google A2A Agent Card (agent.json). */
   r.get("/public-site/agent.json", async (c) => {
     const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_agent_card", path: "/.well-known/agent.json", hintKind: "ai_agent" });
+    if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
     return c.json(buildBrokerAgentCard(ws.firm, slug, ws.listings || [], baseUrl));
   });
 
   /** Per-brokerage dynamic XML Sitemap. */
   r.get("/public-site/sitemap.xml", async (c) => {
     const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "seo_sitemap", path: "/sitemap.xml" });
-    const xml = buildBrokerSitemapXml(ws.firm, slug, ws.listings || [], baseUrl);
-    return new Response(xml, {
-      status: 200,
-      headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" },
-    });
+    const xml = buildBrokerSitemapXml(ws.firm, slug, isDemo ? [] : ws.listings || [], baseUrl);
+    const headers: Record<string, string> = { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=300" };
+    if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
+    return new Response(xml, { status: 200, headers });
   });
 
   /** Per-brokerage AI-friendly robots.txt. */
   r.get("/public-site/robots.txt", async (c) => {
-    const { slug, ws, baseUrl } = await resolvePublicSiteState(c);
-    const txt = buildBrokerRobotsTxt(ws.firm, slug, baseUrl);
-    return new Response(txt, {
-      status: 200,
-      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" },
-    });
+    const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
+    const txt = buildBrokerRobotsTxt(ws.firm, slug, baseUrl, isDemo);
+    const headers: Record<string, string> = {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=300",
+    };
+    if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
+    return new Response(txt, { status: 200, headers });
   });
 
-  /** Live Vertex AI Gemini 3 Flash Deal Concierge embedded on the brokerage's public website. */
+  /** Approved-facts-only Deal Concierge embedded on the brokerage's public website. */
   r.post("/public-site/concierge", async (c) => {
     const b = (await c.req.json().catch(() => ({}))) as { question?: string; slug?: string; domain?: string };
     const question = String(b.question ?? "").trim();
     if (question.length < 3) return c.json({ ok: false, error: "Please enter a question (min 3 characters)." }, 400);
-    const { orgId, ws } = await resolvePublicSiteState(c);
+    const { orgId, slug, ws, baseUrl } = await resolvePublicSiteState(c);
     await recordAnalyticsEvent(c, { orgId, eventType: "concierge_ask", path: "/concierge" });
     const result = await runBrokerConcierge({
       question,
       firm: ws.firm,
+      slug,
+      baseUrl,
+      isDemo: isDemoOrgId(orgId),
       listings: ws.listings || [],
       agents: ws.agents || [],
     });
@@ -1272,7 +1344,7 @@ export function createBrokerRoutes(opts: {
     const days = Math.min(90, Math.max(7, Number(c.req.query("days") ?? 30)));
     const slug = ctx.org?.slug ?? "bayou-commercial";
     const domainStatus = ctx.org?.domain_status ?? "active";
-    const baseUrl = new URL(c.req.url).origin;
+    const baseUrl = resolvePublicBaseUrl(c);
 
     type EvRow = {
       event_type: string;
@@ -1468,7 +1540,13 @@ export function createBrokerRoutes(opts: {
         dbComparables = cRes.rows.map(mapDbCompRow);
       }).catch(() => {});
     }
-    const activeListings = (ws.listings || []).filter((l) => !l.archived_at && l.status !== "archived");
+    const rawActiveListings = (ws.listings || []).filter((l) => !l.archived_at && l.status !== "archived");
+    const activeListings = await Promise.all(
+      rawActiveListings.map(async (l) => {
+        const v = await verifyListingAgainstParcel(l, { allowOfflineFixture: !opts.appPool });
+        return { ...l, parcel_verified: v.parcel_verified, parcel_apn: v.parcel_apn };
+      }),
+    );
     const activeInquiries = (ws.inquiries || []).filter((x) => !x.archived_at);
     const activeDeals = (ws.deals || []).filter((d) => !d.archived_at);
     const seenCompIds = new Set(dbComparables.map((x) => x.id));
@@ -1971,12 +2049,38 @@ export function createBrokerRoutes(opts: {
     const id = c.req.param("id");
     const draft = ws.drafts.find((d) => d.id === id);
     if (!draft) return c.json({ ok: false, error: "Draft not found" }, 404);
-    const b = (await c.req.json().catch(() => ({}))) as { action?: "approve" | "reject" | "reset" };
+    const b = (await c.req.json().catch(() => ({}))) as {
+      action?: "approve" | "reject" | "reset";
+      acknowledge_flags?: boolean;
+      flag_resolution_note?: string;
+    };
     let executedEffect: string | null = null;
     if (b.action === "reset") {
       draft.status = "pending";
-    } else {
-      draft.status = b.action === "reject" ? "rejected" : "approved";
+      draft.flag_resolution_note = null;
+    } else if (b.action !== "reject" && Array.isArray(draft.flags) && draft.flags.length > 0) {
+      const note = String(b.flag_resolution_note ?? "").trim();
+      if (!b.acknowledge_flags || note.length < 8) {
+        return c.json(
+          {
+            ok: false,
+            code: "DRAFT_FLAGS_UNRESOLVED",
+            error:
+              "Flagged AI drafts cannot be approved until each flag is reviewed and logged (`acknowledge_flags: true` and `flag_resolution_note` of at least 8 characters).",
+            flags: draft.flags,
+          },
+          422,
+        );
+      }
+      draft.flag_resolution_note = note;
+      draft.status = "approved";
+    }
+    if (b.action !== "reset") {
+      if (b.action === "reject") {
+        draft.status = "rejected";
+      } else {
+        draft.status = "approved";
+      }
       if (draft.status === "approved" && draft.kind === "new_deal") {
         const createdDeal: BrokerDealItem = {
           id: `d_ai_${Date.now().toString(36)}`,
@@ -1996,7 +2100,7 @@ export function createBrokerRoutes(opts: {
       ws.activity.unshift({
         id: `act_${Date.now().toString(36)}`,
         time: new Date().toISOString().slice(11, 16) + " UTC",
-        action_text: `${draft.status === "approved" ? "Approved & executed" : "Dismissed"} AI draft: ${draft.title}`,
+        action_text: `${draft.status === "approved" ? "Approved & executed" : "Dismissed"} AI draft: ${draft.title}${draft.flag_resolution_note ? ` (Flag resolved: ${draft.flag_resolution_note})` : ""}`,
         badge: draft.status === "approved" ? "AI Executed" : "Dismissed",
         badge_class: draft.status === "approved" ? "green" : "warn",
       });
@@ -2041,7 +2145,12 @@ export function createBrokerRoutes(opts: {
     }
     if (b.theme && ["portfolio", "principal", "gallery", "index"].includes(b.theme)) ws.firm.theme = b.theme;
     if (typeof b.trec_broker_license === "string") ws.firm.trec_broker_license = b.trec_broker_license.trim();
-    if (typeof b.trec_iabs_url === "string" && /^https:\/\//i.test(b.trec_iabs_url.trim())) ws.firm.trec_iabs_url = b.trec_iabs_url.trim();
+    if (
+      typeof b.trec_iabs_url === "string" &&
+      (/^https:\/\//i.test(b.trec_iabs_url.trim()) || /^\/api\/v1\/broker\/public-site\/iabs\b/.test(b.trec_iabs_url.trim()))
+    ) {
+      ws.firm.trec_iabs_url = b.trec_iabs_url.trim();
+    }
     if (typeof b.trec_cpn_url === "string" && /^https:\/\//i.test(b.trec_cpn_url.trim())) ws.firm.trec_cpn_url = b.trec_cpn_url.trim();
     if (typeof b.office_address === "string") ws.firm.office_address = b.office_address.trim();
     if (typeof b.phone === "string") ws.firm.phone = b.phone.trim();
@@ -2571,6 +2680,11 @@ export function createBrokerRoutes(opts: {
     const role = (["managing_broker", "senior_director", "sales_agent", "analyst", "coordinator"].includes(String(b.role))
       ? String(b.role)
       : "sales_agent") as BrokerAgent["role"];
+    const agentTitle = String(b.title ?? "Sales Agent").trim() || "Sales Agent";
+    const titleErr = validateSalesAgentTitle(role, agentTitle);
+    if (titleErr) {
+      return c.json({ ok: false, code: "MISLEADING_SALES_AGENT_TITLE", error: titleErr }, 422);
+    }
     const rawPhoto = String(b.photo_url ?? "").trim();
     const safePhoto =
       rawPhoto.startsWith("/api/v1/media/") || rawPhoto.startsWith("/images/") || rawPhoto.startsWith("https://")
@@ -2617,11 +2731,18 @@ export function createBrokerRoutes(opts: {
     const ag = ws.agents.find((a) => a.id === id);
     if (!ag) return c.json({ ok: false, error: "Sales agent not found" }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Partial<BrokerAgent>;
-    if (typeof b.name === "string" && b.name.trim()) ag.name = b.name.trim();
-    if (typeof b.title === "string" && b.title.trim()) ag.title = b.title.trim();
-    if (b.role && ["managing_broker", "senior_director", "sales_agent", "analyst", "coordinator"].includes(b.role)) {
-      ag.role = b.role;
+    const nextRole =
+      b.role && ["managing_broker", "senior_director", "sales_agent", "analyst", "coordinator"].includes(b.role)
+        ? b.role
+        : ag.role;
+    const nextTitle = typeof b.title === "string" && b.title.trim() ? b.title.trim() : ag.title;
+    const patchTitleErr = validateSalesAgentTitle(nextRole, nextTitle);
+    if (patchTitleErr) {
+      return c.json({ ok: false, code: "MISLEADING_SALES_AGENT_TITLE", error: patchTitleErr }, 422);
     }
+    if (typeof b.name === "string" && b.name.trim()) ag.name = b.name.trim();
+    ag.title = nextTitle;
+    ag.role = nextRole;
     if (typeof b.specialty === "string" && b.specialty.trim()) ag.specialty = b.specialty.trim();
     if (typeof b.license_number === "string" && b.license_number.trim()) ag.license_number = b.license_number.trim();
     if (typeof b.license_expires_on === "string") ag.license_expires_on = b.license_expires_on.trim() || null;

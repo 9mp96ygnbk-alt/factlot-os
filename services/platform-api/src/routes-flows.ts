@@ -340,18 +340,18 @@ export function createFlowRoutes(opts: {
       },
       {
         id: "tax_season",
-        title: "2026 Harris County Property Tax Equity Protest",
+        title: "2026 Harris County §42.26 Judicial Tax Appeal & 2027 Roll Review",
         headline: activeTax
-          ? `Est. $${(Number(activeTax.estimated_savings_cents || 0) / 100).toLocaleString()}/yr tax savings modeled under TX §42.26`
-          : "All parcels monitored against HCAD 2026 notices",
+          ? `Est. $${(Number(activeTax.estimated_savings_cents || 0) / 100).toLocaleString()}/yr property tax savings modeled under Tex. Tax Code §42.26(a)(3)`
+          : "All parcels monitored against HCAD 2026 certified roll & 2027 protest window",
         pct: taxPct,
         badge: taxStatus === "settled" ? "Savings Locked" : "Evidence Ready",
         badge_class: taxStatus === "settled" ? "green" : "gold",
-        busywork_shielded: "Tax Consultant pulled 6 Harris County peers from live FactLot HCAD database and computed statutory §41.44 deadline.",
+        busywork_shielded: "Property Tax Consultant pulled 5 Harris County office peers from live FactLot HCAD roll and computed §42.26(a)(3) median unequal-appraisal benchmark.",
         steps: [
-          { stakeholder: "Tax Consultant", label: "Pulled live HCAD peers & §42.26 median equity grid", done: true, proof: activeTax ? `${activeTax.property_name} · Deadline ${activeTax.protest_deadline}` : "Ready" },
-          { stakeholder: "Owner", label: "Signed Form 50-162 appointment", done: ownerData.approvals.find((a) => a.kind === "tax_appointment")?.status === "approved" || taxStatus !== "evidence_ready", proof: "Authorized Owner signer control enforced." },
-          { stakeholder: "Tax Consultant", label: "ARB hearing & settled value synced to Owner NOI", done: taxStatus === "settled", proof: activeTax?.settled_value_cents ? `Settled at $${(Number(activeTax.settled_value_cents) / 100).toLocaleString()}` : "Scheduled for ARB hearing." },
+          { stakeholder: "Tax Consultant", label: "Pulled live HCAD peers & §42.26(a)(3) median grid", done: true, proof: activeTax ? `${activeTax.property_name} · Review ${activeTax.protest_deadline}` : "Ready" },
+          { stakeholder: "Owner", label: "Signed Form 50-162 appointment & settlement authority", done: ownerData.approvals.find((a) => a.kind === "tax_appointment")?.status === "approved" || taxStatus !== "evidence_ready", proof: "Authorized Owner signer control enforced." },
+          { stakeholder: "Tax Consultant", label: "Ch. 42 pretrial settlement & 2027 ARB prep synced to NOI", done: taxStatus === "settled", proof: activeTax?.settled_value_cents ? `Settled at $${(Number(activeTax.settled_value_cents) / 100).toLocaleString()}` : "Ch. 42 pretrial settlement review active." },
         ],
       },
     ];

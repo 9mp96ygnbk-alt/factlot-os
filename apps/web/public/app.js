@@ -81,7 +81,15 @@ function switchView(viewName) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
   if (viewName === "houston") {
     if (!window._houMap) initHoustonMap();
+    if (!window._houSearched) {
+      window._houSearched = true;
+      searchHouston();
+    }
     setTimeout(() => window._houMap?.resize(), 60);
+  }
+  if (viewName === "stakeholders" && window.FactLotStakeholders && !window._stakeholdersLoaded) {
+    window._stakeholdersLoaded = true;
+    window.FactLotStakeholders.refreshAll();
   }
 }
 
@@ -181,7 +189,11 @@ function renderKanban() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ stage: nextStage.id }),
         });
-        if (!r.ok) return;
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          showToast(j.error || "Live demo is read-only — sign in to advance pipeline deals.");
+          return;
+        }
         deal.stage = nextStage.id;
         renderKanban();
         await loadBrokerAdmin();
@@ -195,11 +207,16 @@ function renderKanban() {
       const id = btn.dataset.deleteDealId;
       const deal = DEALS.find((x) => x.id === id);
       if (!deal) return;
+      const r = await fetch(`/api/v1/broker/workspace/deals/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        showToast(j.error || "Live demo is read-only — sign in to archive mandates.");
+        return;
+      }
       DEALS = DEALS.filter((x) => x.id !== id);
       renderKanban();
-      await fetch(`/api/v1/broker/workspace/deals/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
       await loadBrokerAdmin();
-      showToast(`Removed mandate "${deal.title}"`);
+      showToast(`Archived mandate "${deal.title}" (4-yr TREC record retention)`);
     });
   });
 
@@ -284,24 +301,47 @@ function renderDrafts() {
   wrap.querySelectorAll("[data-approve]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.approve;
-      await fetch(`/api/v1/broker/workspace/drafts/${encodeURIComponent(id)}/decide`, {
+      const draft = DRAFTS.find((x) => x.id === id);
+      const body = { action: "approve" };
+      if (draft && Array.isArray(draft.flags) && draft.flags.length > 0) {
+        const note = window.prompt(
+          `Compliance flag requires written broker resolution before approval:\n• ${draft.flags.join("\n• ")}\n\nEnter how this flag was resolved or verified (min 8 chars):`,
+        );
+        if (!note || note.trim().length < 8) {
+          showToast("Approval cancelled — flagged drafts require a written resolution note.");
+          return;
+        }
+        body.acknowledge_flags = true;
+        body.flag_resolution_note = note.trim();
+      }
+      const r = await fetch(`/api/v1/broker/workspace/drafts/${encodeURIComponent(id)}/decide`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "approve" }),
-      }).catch(() => {});
+        body: JSON.stringify(body),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        showToast(j.error || "Live demo is read-only — sign in to approve AI drafts.");
+        return;
+      }
       await loadBrokerAdmin();
-      showToast("✓ AI draft approved and logged to Immutable Activity Ledger");
+      showToast("✓ AI draft approved and recorded in Brokerage Activity Log");
     });
   });
 
   wrap.querySelectorAll("[data-reject]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const id = btn.dataset.reject;
-      await fetch(`/api/v1/broker/workspace/drafts/${encodeURIComponent(id)}/decide`, {
+      const r = await fetch(`/api/v1/broker/workspace/drafts/${encodeURIComponent(id)}/decide`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "reject" }),
-      }).catch(() => {});
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        showToast(j.error || "Live demo is read-only — sign in to dismiss AI drafts.");
+        return;
+      }
       await loadBrokerAdmin();
       showToast("Dismissed AI draft");
     });
@@ -311,7 +351,7 @@ function renderDrafts() {
 // Live Custom-Domain Studio Branding Sync
 function syncStudioBranding() {
   const firm = ($("dom-firm")?.value || "Bayou Commercial Partners").trim();
-  const domain = ($("dom-host")?.value || "bayoucommercial.com").trim();
+  const domain = ($("dom-host")?.value || "bayoucommercial.example").trim();
   const theme = $("dom-theme")?.value || "portfolio";
   const initials = firm.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "FL";
 
@@ -322,7 +362,10 @@ function syncStudioBranding() {
   $("preview-url").textContent = `https://${domain}`;
   $("preview-firm-title").textContent = firm;
 
-  const href = `/broker-site.html?firm=${encodeURIComponent(firm)}&domain=${encodeURIComponent(domain)}&theme=${encodeURIComponent(theme)}`;
+  const isSignedIn = Boolean(window.FactLotAuth?.isSignedIn?.());
+  const href = isSignedIn
+    ? `/broker-site.html?firm=${encodeURIComponent(firm)}&domain=${encodeURIComponent(domain)}&theme=${encodeURIComponent(theme)}`
+    : `/broker-site.html?theme=${encodeURIComponent(theme)}`;
   ["top-public-site-btn", "hero-public-site-btn", "btn-launch-broker-site"].forEach((id) => {
     const el = $(id);
     if (el) el.href = href;
@@ -399,7 +442,10 @@ function renderBrokerAdmin(data) {
   if ($("adm-kpi-agents")) $("adm-kpi-agents").textContent = String(st.active_agents ?? 0);
   if ($("adm-kpi-pub-agents")) $("adm-kpi-pub-agents").textContent = `${st.public_agents ?? 0} shown on public website`;
   if ($("adm-kpi-leads")) $("adm-kpi-leads").textContent = String(st.inbound_leads ?? 0);
-  if ($("adm-kpi-trec")) $("adm-kpi-trec").textContent = `TX #${f.trec_broker_license || "9001234"}`;
+  if ($("adm-kpi-trec")) {
+    const rawLic = f.trec_broker_license || "TREC Demo #900000-DEMO";
+    $("adm-kpi-trec").textContent = /^(?:TX|TREC)\b/i.test(rawLic) ? rawLic : `TX #${rawLic}`;
+  }
   if ($("adm-kpi-dom")) $("adm-kpi-dom").textContent = `${f.domain} · SSL Active`;
 
   // Populate Firm Profile form
@@ -447,7 +493,7 @@ syncStudioBranding();
                   <img class="listing-thumb" src="${esc(l.image)}" alt="${esc(l.name)}" />
                   <div>
                     <strong>${esc(l.name)}</strong><br />
-                    <span class="muted" style="font-size:0.75rem">${esc(l.submarket)} &middot; <code>${esc(l.record_id)}</code></span>
+                    <span class="muted" style="font-size:0.75rem">${esc(l.submarket)} &middot; <code>${esc(l.record_id)}</code>${l.parcel_verified !== false ? ' <span style="color:#34d399" title="Matched to County Appraisal Roll">&#10003;</span>' : ""}</span>
                   </div>
                 </div>
               </td>
@@ -483,7 +529,7 @@ syncStudioBranding();
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ status: nextStatus }),
         });
-        const j = await r.json();
+        const j = await r.json().catch(() => ({}));
         if (j.ok) {
           await loadBrokerAdmin();
           addActivity(
@@ -496,6 +542,8 @@ syncStudioBranding();
               ? `✓ "${j.listing.name}" is now LIVE on your custom-domain website`
               : `Moved "${j.listing.name}" back to internal Draft`,
           );
+        } else {
+          showToast(j.error || "Live demo is read-only — sign in to edit website listings.");
         }
       });
     });
@@ -504,10 +552,12 @@ syncStudioBranding();
       btn.addEventListener("click", async () => {
         const id = btn.dataset.delListing;
         const r = await fetch(`/api/v1/broker/workspace/listings/${encodeURIComponent(id)}`, { method: "DELETE" });
-        const j = await r.json();
+        const j = await r.json().catch(() => ({}));
         if (j.ok) {
           await loadBrokerAdmin();
-          showToast(`Removed "${j.removed?.name || "listing"}" from brokerage CMS`);
+          showToast(`Archived "${j.removed?.name || "listing"}" from brokerage CMS`);
+        } else {
+          showToast(j.error || "Live demo is read-only — sign in to archive website listings.");
         }
       });
     });
@@ -1552,10 +1602,12 @@ function renderOwnerWorkspace(ws) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ lease_id: btn.dataset.payLease, amount_cents: Number(btn.dataset.payCents) }),
         });
-        const j = await r.json();
+        const j = await r.json().catch(() => ({}));
         if (j.ok && j.workspace) {
           renderOwnerWorkspace(j.workspace);
-          showToast("✓ Tenant payment recorded in integer-cent ledger (0052)");
+          showToast("✓ Tenant rent payment recorded in Rent Roll Ledger");
+        } else {
+          showToast(j.error || "Live demo is read-only — sign in to record rent payments.");
         }
       });
     });
@@ -1823,8 +1875,11 @@ $("btn-ex-stats")?.addEventListener("click", loadStats);
 // BOOT & URL PARAMETER HYDRATION
 // =============================================================
 const urlParams = new URLSearchParams(window.location.search);
-if (urlParams.get("firm")) $("dom-firm").value = urlParams.get("firm");
-if (urlParams.get("domain")) $("dom-host").value = urlParams.get("domain");
+// Only honor URL rebranding parameters for signed-in users (prevents unauthenticated arbitrary firm rebranding)
+if (window.FactLotAuth?.isSignedIn?.()) {
+  if (urlParams.get("firm")) $("dom-firm").value = urlParams.get("firm");
+  if (urlParams.get("domain")) $("dom-host").value = urlParams.get("domain");
+}
 if (urlParams.get("theme")) $("dom-theme").value = urlParams.get("theme");
 
 const initialHash = window.location.hash.replace("#", "");
@@ -1848,4 +1903,7 @@ runDebtCalc(false);
 loadOwnerWorkspace();
 runCamReconciliation();
 loadStats();
-searchHouston();
+if (initialHash === "houston") {
+  window._houSearched = true;
+  searchHouston();
+}

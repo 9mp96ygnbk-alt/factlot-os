@@ -159,7 +159,7 @@
         authBtn.classList.add("btn-emerald");
       }
       if (modePill) {
-        modePill.innerHTML = `<span class="live-dot"></span>Postgres RLS · ${esc(org?.role || "member")}`;
+        modePill.innerHTML = `<span class="live-dot"></span>Firm Workspace · ${esc(org?.role || "member")}`;
       }
       if (switcher) {
         switcher.style.display = state.orgs.length > 1 ? "inline-block" : "none";
@@ -185,7 +185,7 @@
         authBtn.classList.remove("btn-emerald");
         authBtn.classList.add("btn-secondary");
       }
-      if (modePill) modePill.innerHTML = `<span class="live-dot"></span>Postgres Live`;
+      if (modePill) modePill.innerHTML = `<span class="live-dot"></span>Demo Sandbox (Read-Only)`;
       if (switcher) switcher.style.display = "none";
       pubBtns.forEach((b) => {
         if (b && b.getAttribute("href")?.includes("?slug=")) b.href = "/broker-site.html";
@@ -272,7 +272,7 @@
               <div class="muted" style="font-size:0.78rem">${esc(state.session.email)}</div>
             </div>
             <div class="mini-stat">
-              <div class="mini-stat-lbl">Active RLS-Isolated Workspace</div>
+              <div class="mini-stat-lbl">Active Firm Workspace</div>
               <div style="font-weight:600;font-size:1rem;color:var(--gold-bright);margin-top:0.2rem">${esc(org?.name || "—")}</div>
               <div class="muted" style="font-size:0.78rem;margin-top:0.15rem">
                 Role: <strong>${esc(org?.role)}</strong> &middot; Slug: <code>${esc(org?.slug)}</code>
@@ -419,7 +419,7 @@
         saveStoredSession();
         await refreshAccountState(true);
         closeAuthModal();
-        toast(`✓ Launched ${j.workspace?.name} on FactLot PostgreSQL 17 RLS!`);
+        toast(`✓ Launched ${j.workspace?.name} workspace!`);
         if (payload.org_kind === "owner_operator") {
           window.location.hash = "owner";
         } else {
@@ -547,6 +547,7 @@
     openModal: openAuthModal,
     signOut,
     getState: () => state,
+    isSignedIn: () => Boolean(state.session && state.orgs.length > 0),
     refreshAccountState,
   };
 

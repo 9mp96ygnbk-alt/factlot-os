@@ -33,6 +33,7 @@
       --radius: 12px;
     }
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     body {
       margin: 0;
       background: var(--bg);
@@ -41,8 +42,8 @@
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 88px; }
-    @media (max-width: 680px) { .wrap { padding: 18px 14px 64px; } }
+    .wrap { max-width: 1120px; width: 100%; overflow-x: hidden; margin: 0 auto; padding: 28px 24px 88px; }
+    @media (max-width: 680px) { .wrap { padding: 18px 14px 64px; } .card { padding: 15px 13px; } h1 { font-size: 24px; } }
 
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -72,6 +73,7 @@
     .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
 
     .card {
+      min-width: 0; max-width: 100%; overflow-x: auto;
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 22px; margin-top: 18px;
     }
@@ -139,12 +141,36 @@
     .seal-kv .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .seal-kv .val { font-family: "JetBrains Mono", monospace; font-size: 11.5px; word-break: break-all; margin-top: 4px; color: var(--text-soft); }
 
+    .exhibit-box {
+      min-width: 0; max-width: 100%; overflow-x: auto;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    #calc-list, #timeline-list, #tenant-confirm-list { grid-template-columns: minmax(0, 1fr); }
+    .exhibit-kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0;
+    }
+    .exhibit-kpi {
+      background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    }
+    .exhibit-kpi .lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .exhibit-kpi .val { font-family: "JetBrains Mono", monospace; font-size: 13.5px; font-weight: 600; margin-top: 3px; color: var(--text); }
+
+    .print-seal-footer {
+      display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+      border-color: rgba(200, 169, 110, 0.38);
+    }
+
     @media print {
-      body { background: #fff; color: #111; }
-      .card, .seal-kv { background: #fff; border-color: #ccc; color: #111; }
+      body { background: #fff; color: #111; font-size: 11.5px; }
+      .wrap { max-width: 100%; padding: 8px 12px; }
+      .card, .seal-kv, .exhibit-box, .exhibit-kpi { background: #fff !important; border-color: #cbd5e1 !important; color: #111 !important; break-inside: avoid; }
       .no-print { display: none !important; }
-      .muted, th, .seal-kv .lbl { color: #444; }
-      .trec-bpo-box { background: #f8f5ee; border-color: #8a6d3b; color: #111; }
+      .muted, th, .seal-kv .lbl, .exhibit-kpi .lbl { color: #334155 !important; }
+      .seal-kv .val, .exhibit-kpi .val, td { color: #0f172a !important; }
+      .kicker { color: #7c5e24 !important; }
+      .pill { border-color: #94a3b8 !important; color: #0f172a !important; background: #f8fafc !important; }
+      .trec-bpo-box { background: #f8f5ee !important; border-color: #8a6d3b !important; color: #111 !important; }
+      .print-seal-footer { border: 1.5px solid #64748b !important; margin-top: 16px; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -159,8 +185,8 @@
         </div>
       </a>
       <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-sm" id="btn-verify-browser">Verify Seal in Browser</button>
-        <button class="btn btn-sm" id="btn-simulate-tamper">Simulate 1-Char Tamper</button>
+        <button class="btn btn-sm" id="btn-verify-browser">Re-Verify Seal in Browser</button>
+        <button class="btn btn-sm" id="btn-simulate-tamper" title="Local client-side test only — never modifies the server packet">Simulate In-Browser Tamper Test</button>
         <button class="btn btn-sm" id="btn-download-json">Download .factlot-packet.json</button>
         <button class="btn btn-sm" id="btn-print-pkt">Print / Save PDF</button>
       </div>
@@ -228,6 +254,8 @@
           <div class="seal-kv"><div class="lbl">Fact Package Digest (SHA-256)</div><div class="val" id="seal-pkg-digest">—</div></div>
           <div class="seal-kv"><div class="lbl">Envelope Digest (SHA-256)</div><div class="val" id="seal-env-digest">—</div></div>
           <div class="seal-kv"><div class="lbl">Signer Ed25519 Public Key</div><div class="val" id="seal-pubkey">—</div></div>
+          <div class="seal-kv"><div class="lbl">Displayed === Signed Table Check</div><div class="val" id="seal-display-match">—</div></div>
+          <div class="seal-kv"><div class="lbl">Audit Event Hash Chain (SHA-256)</div><div class="val" id="seal-audit-chain">—</div></div>
         </div>
       </section>
 
@@ -278,11 +306,11 @@
         </div>
       </section>
 
-      <!-- DETERMINISTIC CALCULATOR RECEIPTS -->
+      <!-- DETERMINISTIC CALCULATOR & COMPARABLE EXHIBITS -->
       <section class="card" id="calc-card" style="display:none">
-        <div class="kicker">Deterministic Arithmetic Trace (@factlot/calc)</div>
-        <h2 style="margin-top:4px">Reproducible Calculation Receipts</h2>
-        <div id="calc-list" style="margin-top:10px;display:grid;gap:10px"></div>
+        <div class="kicker">Underwriting Schedules &amp; Deterministic Arithmetic (@factlot/calc)</div>
+        <h2 style="margin-top:4px">Comparable Exhibits &amp; Reproducible Calculation Receipts</h2>
+        <div id="calc-list" style="margin-top:12px;display:grid;gap:14px"></div>
       </section>
 
       <!-- TENANT ESTOPPEL CONFIRMATION RECEIPT (FOR LENDERS / BUYERS) -->
@@ -314,9 +342,25 @@
 
       <!-- SCOPED THREAD & AUDIT TIMELINE -->
       <section class="card" id="timeline-card">
-        <div class="kicker">Append-Only Packet Audit Log</div>
+        <div class="kicker">Append-Only Packet Audit Log (SHA-256 Hash-Chained)</div>
         <h2 style="margin-top:4px">Version &amp; Thread Timeline</h2>
         <div id="timeline-list" style="margin-top:12px;display:grid;gap:8px"></div>
+      </section>
+
+      <!-- PERSISTENT PRINT & PDF CRYPTOGRAPHIC VERIFICATION CERTIFICATE -->
+      <section class="card print-seal-footer" id="print-seal-footer">
+        <div style="flex:1;min-width:260px">
+          <div class="kicker">Cryptographic Seal Certificate &middot; Verify Live or From PDF</div>
+          <div style="font-size:13.5px;font-weight:600;margin-top:4px" id="footer-seal-title">Sealed on FactLot</div>
+          <div class="muted" style="font-size:12px;margin-top:3px">
+            <strong>What the seal proves:</strong> Exact byte-for-byte integrity since the UTC timestamp below (RFC 6962 Merkle root + Ed25519 signature). Inspect each row's provenance badge to see whether a figure comes from County Roll, Checked by a Person, Calculated, Reported, or Inferred.
+          </div>
+          <div class="mono" style="font-size:11px;margin-top:8px;color:var(--text-soft);word-break:break-all" id="footer-seal-meta"></div>
+        </div>
+        <div style="text-align:center;flex-shrink:0">
+          <div id="footer-seal-matrix" style="width:84px;height:84px;padding:6px;background:#fff;border-radius:8px;border:1px solid #cbd5e1;margin:0 auto"></div>
+          <div class="mono muted" style="font-size:10px;margin-top:4px">SEAL FINGERPRINT</div>
+        </div>
       </section>
     </main>
   </div>
@@ -437,20 +481,137 @@
       }
     }
 
-    async function runBrowserSealVerification(verObj, serverPubKey, simulateTamper = false) {
+    const HONEST_TO_SCHEMA_METHOD = {
+      public_record: "public_record",
+      checked_by_person: "human_verified",
+      calculated: "computed",
+      extracted: "extracted",
+      reported: "reported",
+      inferred: "inferred",
+    };
+
+    function fmtUsd(n, digits = 0) {
+      if (typeof n !== "number" || !Number.isFinite(n)) return "—";
+      return "$" + n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    function fmtDiffVal(val, label, factLabels) {
+      const matched = Array.isArray(factLabels)
+        ? factLabels.find((f) => String(f.label || "").toLowerCase() === String(label || "").toLowerCase())
+        : null;
+      if (matched && matched.unit) return fmtVal(val, matched.unit);
+      if (typeof val === "number" && /\b(?:deposit|rent|price|value|noi|reserve|balance|allowance|fee|cost|amount|usd)\b|\$/i.test(String(label || ""))) {
+        return fmtUsd(val, Number.isInteger(val) ? 0 : 2);
+      }
+      if (typeof val === "number") return val.toLocaleString("en-US");
+      if (typeof val === "string") return val;
+      return JSON.stringify(val);
+    }
+
+    function buildSealFingerprintSvg(merkleHex) {
+      const clean = String(merkleHex || "").replace(/[^a-f0-9]/gi, "").padEnd(64, "0");
+      const cells = [];
+      // 7x7 deterministic verification matrix with 3 corner finder anchors
+      for (let r = 0; r < 7; r++) {
+        for (let c = 0; c < 7; c++) {
+          const isCorner = (r < 2 && c < 2) || (r < 2 && c > 4) || (r > 4 && c < 2);
+          const idx = (r * 7 + c) % 64;
+          const nibble = parseInt(clean[idx], 16);
+          const on = isCorner || (nibble & 1) === 1;
+          if (on) {
+            const fill = isCorner ? "#0f172a" : "#1e293b";
+            cells.push(`<rect x="${c * 10}" y="${r * 10}" width="8.6" height="8.6" rx="1.4" fill="${fill}" />`);
+          }
+        }
+      }
+      return `<svg viewBox="0 0 70 70" width="70" height="70" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Merkle root fingerprint">${cells.join("")}</svg>`;
+    }
+
+    async function verifyAuditEventChain(packetId, events, auditChainMeta) {
+      if (!packetId || !Array.isArray(events) || events.length === 0) {
+        return { ok: true, count: 0, head: "GENESIS", monotonic: true };
+      }
+      let prevHash = "GENESIS";
+      let prevMs = -Infinity;
+      let monotonic = true;
+      for (let idx = 0; idx < events.length; idx++) {
+        const ev = events[idx];
+        const ts = String(ev.created_at || "");
+        const ms = Date.parse(ts);
+        if (Number.isFinite(ms)) {
+          if (ms < prevMs) monotonic = false;
+          prevMs = ms;
+        }
+        const idStr = String(ev.id ?? `evt_${idx + 1}`);
+        const verStr = ev.version !== null && ev.version !== undefined ? String(ev.version) : "";
+        const kindStr = String(ev.event_kind ?? "");
+        const actorStr = String(ev.actor_name ?? "");
+        const preimage = `${prevHash}|${packetId}|${idStr}|${verStr}|${kindStr}|${actorStr}|${ts}`;
+        const computed = toHex(await sha256Bytes(new TextEncoder().encode(preimage)));
+        if (ev.event_hash && ev.event_hash !== computed) {
+          return { ok: false, count: events.length, head: computed, monotonic, reason: `Event #${idx + 1} hash mismatch` };
+        }
+        prevHash = computed;
+      }
+      const headOk = !auditChainMeta?.head || auditChainMeta.head === prevHash;
+      return { ok: headOk && monotonic, count: events.length, head: prevHash, monotonic };
+    }
+
+    function verifyDisplayedEqualsSigned(verObj, signedPkg, signedEnv) {
+      const rows = Array.isArray(verObj.fact_labels) ? verObj.fact_labels : [];
+      const facts = Array.isArray(signedPkg?.facts) ? signedPkg.facts : [];
+      if (rows.length !== facts.length) {
+        return { ok: false, count: rows.length, reason: `Row count ${rows.length} != signed leaf count ${facts.length}` };
+      }
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const leaf = facts[i];
+        if (!leaf) return { ok: false, count: rows.length, reason: `Missing leaf #${i + 1}` };
+        if (canonicalJson(row.value) !== canonicalJson(leaf.value)) {
+          return { ok: false, count: rows.length, reason: `Fact #${i + 1} displayed value != signed leaf value` };
+        }
+        const rowUnit = row.unit || undefined;
+        const leafUnit = leaf.unit || undefined;
+        if (rowUnit !== leafUnit) {
+          return { ok: false, count: rows.length, reason: `Fact #${i + 1} unit mismatch` };
+        }
+        const expectedMethod = HONEST_TO_SCHEMA_METHOD[row.honest_label];
+        if (!expectedMethod || leaf.provenance?.method !== expectedMethod) {
+          return { ok: false, count: rows.length, reason: `Fact #${i + 1} provenance badge mismatch` };
+        }
+      }
+      if (signedEnv?.fact_labels && canonicalJson(rows) !== canonicalJson(signedEnv.fact_labels)) {
+        return { ok: false, count: rows.length, reason: "Displayed fact_labels differ from signed envelope" };
+      }
+      return { ok: true, count: rows.length };
+    }
+
+    async function runBrowserSealVerification(verObj, serverPubKey, simulateTamper = false, fullPayload = null) {
       const headline = document.getElementById("verify-headline");
       const badge = document.getElementById("verify-badge");
       const detail = document.getElementById("verify-detail");
+      const displayMatchEl = document.getElementById("seal-display-match");
+      const auditChainEl = document.getElementById("seal-audit-chain");
 
       document.getElementById("seal-merkle").textContent = verObj.merkle_root || "—";
       document.getElementById("seal-pkg-digest").textContent = verObj.package_digest || "—";
       document.getElementById("seal-env-digest").textContent = verObj.envelope_digest || "—";
       document.getElementById("seal-pubkey").textContent = serverPubKey || verObj.signature?.public_key || "—";
 
+      const auditCheck = fullPayload
+        ? await verifyAuditEventChain(fullPayload.packet?.id, fullPayload.events, fullPayload.audit_chain)
+        : { ok: true, count: 0, head: "—", monotonic: true };
+      if (auditChainEl) {
+        auditChainEl.textContent = auditCheck.ok
+          ? `Verified (${auditCheck.count} events · monotonic · head ${String(auditCheck.head).slice(0, 16)}…)`
+          : `Mismatch (${auditCheck.reason || "non-monotonic timeline"})`;
+      }
+
       if (!verObj.fact_package || !verObj.envelope) {
         headline.textContent = "Seal metadata loaded — unlock NDA to verify individual fact leaves in browser";
         badge.className = "pill pill-reported";
         badge.textContent = "NDA Locked";
+        if (displayMatchEl) displayMatchEl.textContent = "Locked behind NDA";
         detail.textContent = "Merkle root and SHA-256 digests are pinned above. Accept confidentiality terms below to download and verify every leaf hash in your browser.";
         return;
       }
@@ -459,6 +620,13 @@
       const env = JSON.parse(JSON.stringify(verObj.envelope));
       if (simulateTamper && Array.isArray(pkg.facts) && pkg.facts[0]) {
         pkg.facts[0].value = typeof pkg.facts[0].value === "number" ? pkg.facts[0].value + 1 : String(pkg.facts[0].value) + " [TAMPERED]";
+      }
+
+      const displayCheck = verifyDisplayedEqualsSigned(verObj, pkg, env);
+      if (displayMatchEl) {
+        displayMatchEl.textContent = displayCheck.ok
+          ? `Verified (${displayCheck.count}/${displayCheck.count} displayed rows === signed leaves)`
+          : `Failed (${displayCheck.reason})`;
       }
 
       const leaves = [];
@@ -490,23 +658,25 @@
       const rootMatches = recomputedRoot === verObj.merkle_root;
       const pkgMatches = recomputedPkgDigest === verObj.package_digest;
       const envMatches = recomputedEnvDigest === verObj.envelope_digest && env.fact_package_merkle_root === recomputedRoot;
-      const allValid = rootMatches && pkgMatches && envMatches && pkgSigOk && envSigOk;
+      const allValid = rootMatches && pkgMatches && envMatches && pkgSigOk && envSigOk && displayCheck.ok && auditCheck.ok;
 
       if (allValid) {
-        headline.textContent = `Cryptographic Seal Verified in Browser (${leaves.length} SHA-256 Fact Leaves + Ed25519 Signature)`;
+        headline.textContent = `Cryptographic Seal Verified in Browser (${leaves.length} Fact Leaves + Displayed===Signed + Audit Chain)`;
         badge.className = "pill pill-public_record";
-        badge.textContent = "Seal Intact ✓";
+        badge.style.background = "";
+        badge.style.color = "";
+        badge.textContent = "Seal Intact ✓ — Unchanged Since Sealed";
         detail.textContent =
-          "Your browser independently recomputed RFC 8785 canonical JSON, every RFC 6962 leaf hash, the Merkle tree root, the envelope digest, and both WebCrypto Ed25519 signatures. Not a single character has changed since sealing.";
+          "Seal Intact means not a single character has changed since sealing (WebCrypto recomputed RFC 8785 canonical JSON, all RFC 6962 leaf hashes, Ed25519 signatures, Displayed === Signed row equality, and the SHA-256 audit event chain). Provenance badges below show who stands behind each figure.";
       } else {
         headline.textContent = simulateTamper
-          ? "Tamper Detected! Simulated 1-Character Edit Broke Merkle Root & Ed25519 Signature"
-          : "Seal Mismatch — Packet Content Differs From Sealed Digest";
+          ? "Local Tamper Test Triggered — Simulated 1-Character Edit Broke Merkle Root & Displayed===Signed Check"
+          : "Verification Mismatch — Packet Content or Audit Chain Differs From Sealed Digest";
         badge.className = "pill";
         badge.style.background = "var(--rose-soft)";
         badge.style.color = "#fda4af";
-        badge.textContent = "Tamper Detected ✕";
-        detail.textContent = `Recomputed Merkle root (${recomputedRoot.slice(0, 18)}...) != sealed root (${String(verObj.merkle_root).slice(0, 18)}...), and Ed25519 signature check returned FALSE.${simulateTamper ? " Click 'Verify Seal in Browser' to re-verify the untouched packet." : ""}`;
+        badge.textContent = simulateTamper ? "Local Tamper Test ✕" : "Seal Mismatch ✕";
+        detail.textContent = `Recomputed Merkle root (${recomputedRoot.slice(0, 18)}...) != sealed root (${String(verObj.merkle_root).slice(0, 18)}...), or Displayed===Signed check (${displayCheck.ok ? "OK" : displayCheck.reason}) failed.${simulateTamper ? " Server data was untouched — click 'Re-Verify Seal in Browser' to restore." : ""}`;
       }
     }
 
@@ -832,13 +1002,13 @@
         (cs.changed || []).forEach((c) => {
           rows.push(`<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px">
             <strong>${esc(c.label)}:</strong>
-            <span style="color:#fda4af;text-decoration:line-through">${esc(JSON.stringify(c.previous_value))}</span>
-            &rarr; <strong style="color:#6ee7b7">${esc(JSON.stringify(c.current_value))}</strong>
+            <span style="color:#fda4af;text-decoration:line-through">${esc(fmtDiffVal(c.previous_value, c.label, ver.fact_labels))}</span>
+            &rarr; <strong style="color:#6ee7b7">${esc(fmtDiffVal(c.current_value, c.label, ver.fact_labels))}</strong>
             <span class="muted">(${esc(LABEL_NAMES[c.previous_honest_label] || c.previous_honest_label)} &rarr; ${esc(LABEL_NAMES[c.current_honest_label] || c.current_honest_label)})</span>
           </div>`);
         });
         (cs.added || []).forEach((a) => {
-          rows.push(`<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px"><strong>+ Added ${esc(a.label)}:</strong> ${esc(JSON.stringify(a.current_value))}</div>`);
+          rows.push(`<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px"><strong>+ Added ${esc(a.label)}:</strong> ${esc(fmtDiffVal(a.current_value, a.label, ver.fact_labels))}</div>`);
         });
         document.getElementById("diff-body").innerHTML = rows.join("") || `<div class="muted">${esc(cs.summary_text)}</div>`;
       } else {
@@ -846,7 +1016,7 @@
       }
 
       // Run live WebCrypto check!
-      await runBrowserSealVerification(ver, data.server_public_key, false);
+      await runBrowserSealVerification(ver, data.server_public_key, false, data);
 
       // NDA Gate vs Facts Table
       const ndaCard = document.getElementById("nda-card");
@@ -902,21 +1072,197 @@
         });
       }
 
-      // Calc receipts
+      // Printable Calculation & Comparable Sales Exhibits
+      function badgeClassFromText(txt) {
+        const s = String(txt || "").toLowerCase();
+        if (s.includes("public")) return "pill-public_record";
+        if (s.includes("checked")) return "pill-checked_by_person";
+        if (s.includes("calc")) return "pill-calculated";
+        if (s.includes("extract")) return "pill-extracted";
+        if (s.includes("infer")) return "pill-inferred";
+        return "pill-reported";
+      }
+
+      function renderCalcExhibit(cr) {
+        const calcName = String(cr.calculator || "");
+        const warnList = Array.isArray(cr.warnings) && cr.warnings.length
+          ? `<div class="banner banner-warn" style="margin-top:10px"><strong>Calculator Warnings:</strong> ${cr.warnings.map((w) => esc(typeof w === "string" ? w : JSON.stringify(w))).join(" · ")}</div>`
+          : "";
+        const rawJsonToggle = `<details class="no-print" style="margin-top:10px"><summary style="cursor:pointer;font-size:11.5px;color:var(--muted)">Inspect Raw Deterministic JSON Receipt (${esc(calcName)})</summary><pre class="mono" style="margin:8px 0 0;font-size:11px;overflow-x:auto;color:var(--text-soft)">${esc(JSON.stringify({ input: cr.input, result: cr.result, warnings: cr.warnings }, null, 2))}</pre></details>`;
+
+        if (calcName === "exhibit.comp_grid@1" && cr.result && typeof cr.result === "object") {
+          const g = cr.result;
+          const ss = g.subject_summary || {};
+          const rr = Array.isArray(g.rent_roll_rows) ? g.rent_roll_rows : [];
+          const comps = Array.isArray(g.comparable_sales) ? g.comparable_sales : [];
+          return `
+            <div class="exhibit-box">
+              <div class="kicker">Comparable Sales &amp; Tenancy Exhibit</div>
+              <h3 style="margin:4px 0 8px;font-size:15px">${esc(g.title || "Comparable Market Analysis & Rent Roll Summary")}</h3>
+              ${ss.property_name ? `
+                <div class="exhibit-kpis">
+                  <div class="exhibit-kpi"><div class="lbl">Subject Asset</div><div class="val" style="font-family:inherit;font-size:12.5px">${esc(ss.property_name)}</div></div>
+                  <div class="exhibit-kpi"><div class="lbl">Building Area</div><div class="val">${Number(ss.building_sf || 0).toLocaleString("en-US")} SF (${esc(ss.year_built || "—")})</div></div>
+                  <div class="exhibit-kpi"><div class="lbl">2026 HCAD Roll</div><div class="val">${fmtUsd(ss.hcad_2026_roll_usd)}</div></div>
+                  <div class="exhibit-kpi"><div class="lbl">Indicated BPO</div><div class="val">${fmtUsd(ss.bpo_indicated_price_usd)} (${fmtUsd(ss.bpo_psf_usd, 2)}/SF)</div></div>
+                  <div class="exhibit-kpi"><div class="lbl">Occupancy (In-Place / Stab.)</div><div class="val">${esc(ss.in_place_occupancy_pct)}% / ${esc(ss.stabilized_occupancy_pct)}%</div></div>
+                </div>` : ""}
+              ${rr.length ? `
+                <div style="font-size:12px;font-weight:600;color:var(--gold-bright);margin:12px 0 6px;text-transform:uppercase;letter-spacing:0.05em">Suite-Level Rent Roll &amp; Lease-Up Schedule</div>
+                <div style="overflow-x:auto">
+                  <table>
+                    <thead><tr><th>Suite</th><th>Tenant / Marketing Status</th><th>Area (SF)</th><th>Share</th><th>Rate</th><th>Annual Rent</th><th>Term / Expiry</th><th>Provenance</th></tr></thead>
+                    <tbody>
+                      ${rr.map((r) => `<tr>
+                        <td class="mono" style="font-weight:600">${esc(r.suite)}</td>
+                        <td><div><strong>${esc(r.tenant)}</strong></div><div class="muted" style="font-size:11.5px">${esc(r.status || "")}</div></td>
+                        <td class="mono">${Number(r.area_sf || 0).toLocaleString("en-US")}</td>
+                        <td class="mono">${esc(r.share_pct)}%</td>
+                        <td class="mono">${esc(r.rate_psf_yr)}</td>
+                        <td class="mono">${fmtUsd(r.annual_rent_usd)}</td>
+                        <td class="mono">${esc(r.lease_expiration)}</td>
+                        <td><span class="pill ${badgeClassFromText(r.badge)}">${esc(r.badge || "Reported")}</span></td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>` : ""}
+              ${comps.length ? `
+                <div style="font-size:12px;font-weight:600;color:var(--gold-bright);margin:16px 0 6px;text-transform:uppercase;letter-spacing:0.05em">Comparable Sales Grid</div>
+                <div style="overflow-x:auto">
+                  <table>
+                    <thead><tr><th>Comp</th><th>Property &amp; Address</th><th>Close Date</th><th>Area (SF)</th><th>Sale Price</th><th>$/SF</th><th>Cap Rate</th><th>Tenancy &amp; Parties</th><th>Provenance &amp; Source</th></tr></thead>
+                    <tbody>
+                      ${comps.map((c) => `<tr>
+                        <td class="mono" style="font-weight:600">${esc(c.comp_no)}</td>
+                        <td><div style="font-weight:600">${esc(c.property_name)}</div><div class="muted" style="font-size:11.5px">${esc(c.address)}</div></td>
+                        <td class="mono">${esc(c.close_date)}</td>
+                        <td class="mono">${Number(c.area_sf || 0).toLocaleString("en-US")}</td>
+                        <td class="mono">${fmtUsd(c.sale_price_usd)}</td>
+                        <td class="mono">${fmtUsd(c.price_psf_usd, 2)}</td>
+                        <td class="mono">${esc(c.cap_rate_pct)}%</td>
+                        <td><div style="font-size:12px">${esc(c.tenancy)}</div><div class="muted" style="font-size:11px">${esc(c.parties || "")}</div></td>
+                        <td><span class="pill ${badgeClassFromText(c.badge)}">${esc(c.badge || "Reported")}</span><div class="muted" style="font-size:11px;margin-top:3px">${esc(c.source || "")}</div></td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>` : ""}
+              ${g.reconciliation_note ? `<div style="margin-top:12px;padding:10px 13px;border-radius:8px;background:rgba(200,169,110,0.09);border:1px solid rgba(200,169,110,0.32);font-size:12.5px"><strong>Reconciliation Note:</strong> ${esc(g.reconciliation_note)}</div>` : ""}
+              ${rawJsonToggle}
+            </div>`;
+        }
+
+        if (calcName === "calc.direct_cap@1" && cr.result && typeof cr.result === "object") {
+          const inp = cr.input || {};
+          const res = cr.result || {};
+          const val = res.as_is_value ?? res.stabilized_value;
+          const netCf = res.adjusted_noi ?? (typeof inp.noi === "number" ? inp.noi - (inp.capex_reserve_annual || 0) : null);
+          return `
+            <div class="exhibit-box">
+              <div class="kicker">Deterministic Direct Capitalization Schedule (${esc(calcName)})</div>
+              <div class="exhibit-kpis">
+                <div class="exhibit-kpi"><div class="lbl">NOI (${esc(inp.noi_basis || "stabilized")})</div><div class="val">${fmtUsd(inp.noi)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Annual CapEx Reserve</div><div class="val">${fmtUsd(inp.capex_reserve_annual || 0)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Capitalized Cash Flow</div><div class="val">${fmtUsd(netCf)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Cap Rate (Broker Opinion)</div><div class="val">${typeof inp.cap_rate === "number" ? (inp.cap_rate * 100).toFixed(2) + "%" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Indicated Value</div><div class="val">${fmtUsd(val)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Indicated $/SF</div><div class="val">${res.value_psf ? fmtUsd(res.value_psf, 2) + "/SF" : "—"}</div></div>
+              </div>
+              ${warnList}
+              ${rawJsonToggle}
+            </div>`;
+        }
+
+        if (calcName === "calc.walt@1" && cr.result && typeof cr.result === "object") {
+          const inp = cr.input || {};
+          const res = cr.result || {};
+          const leases = Array.isArray(inp.leases) ? inp.leases : [];
+          return `
+            <div class="exhibit-box">
+              <div class="kicker">Weighted Average Lease Term Schedule (${esc(calcName)})</div>
+              <div class="exhibit-kpis">
+                <div class="exhibit-kpi"><div class="lbl">In-Place WALT (By Rent)</div><div class="val">${typeof res.walt_years === "number" ? res.walt_years.toFixed(2) + " yrs" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">As-Of Date</div><div class="val">${esc(inp.as_of || "—")}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">In-Place Leased SF</div><div class="val">${Number(res.total_area_sf || leases.reduce((a, l) => a + (l.area_sf || 0), 0)).toLocaleString("en-US")} SF</div></div>
+                <div class="exhibit-kpi"><div class="lbl">In-Place Annual Base Rent</div><div class="val">${fmtUsd(res.total_annual_rent || leases.reduce((a, l) => a + (l.annual_rent || 0), 0))}</div></div>
+              </div>
+              ${leases.length ? `
+                <div style="overflow-x:auto">
+                  <table>
+                    <thead><tr><th>Suite / Lease ID</th><th>Tenant</th><th>Leased Area (SF)</th><th>Annual Base Rent</th><th>Expiration Date</th></tr></thead>
+                    <tbody>
+                      ${leases.map((l) => `<tr>
+                        <td class="mono">${esc(l.id)}</td>
+                        <td><strong>${esc(l.tenant || l.id)}</strong></td>
+                        <td class="mono">${Number(l.area_sf || 0).toLocaleString("en-US")}</td>
+                        <td class="mono">${fmtUsd(l.annual_rent)}</td>
+                        <td class="mono">${esc(l.expiration_date)}</td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>` : ""}
+              ${warnList}
+              ${rawJsonToggle}
+            </div>`;
+        }
+
+        if (calcName === "calc.tx_unequal_appraisal@1" && cr.result && typeof cr.result === "object") {
+          const inp = cr.input || {};
+          const res = cr.result || {};
+          const compsIn = Array.isArray(inp.comparables) ? inp.comparables : [];
+          const compsOut = Array.isArray(res.comparables) ? res.comparables : [];
+          return `
+            <div class="exhibit-box">
+              <div class="kicker">Tex. Tax Code §§ 41.43(b)(3) &amp; 42.26(a)(3) Unequal Appraisal Schedule (${esc(calcName)})</div>
+              <div class="exhibit-kpis">
+                <div class="exhibit-kpi"><div class="lbl">Subject 2026 Appraised Roll</div><div class="val">${fmtUsd(inp.subject?.appraised_value)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Subject Roll $/SF</div><div class="val">${res.subject_value_psf ? fmtUsd(res.subject_value_psf, 2) + "/SF" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Comparable Median Value</div><div class="val">${fmtUsd(res.median_adjusted_value)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Comparable Median $/SF</div><div class="val">${res.median_adjusted_psf ? fmtUsd(res.median_adjusted_psf, 2) + "/SF" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Indicated Roll Reduction</div><div class="val" style="color:#6ee7b7">${fmtUsd(res.subject_minus_median)}</div></div>
+              </div>
+              <div style="overflow-x:auto">
+                <table>
+                  <thead><tr><th>Comparable Parcel &amp; Roll Citation</th><th>Area (SF)</th><th>2026 Roll Value</th><th>Consultant Adjustments (Inferred)</th><th>Adjusted $/SF</th><th>Normalized to Subject SF</th></tr></thead>
+                  <tbody>
+                    ${compsIn.map((ci, idx) => {
+                      const co = compsOut[idx] || {};
+                      const adjs = Array.isArray(ci.adjustments) && ci.adjustments.length
+                        ? ci.adjustments.map((a) => `${a.pct > 0 ? "+" : ""}${(a.pct * 100).toFixed(1)}% (${a.reason})`).join("; ")
+                        : "None (0.0%)";
+                      const flags = Array.isArray(co.flags) && co.flags.length ? `<div class="input-warning">Flags: ${esc(co.flags.join(", "))}</div>` : "";
+                      return `<tr>
+                        <td><div class="mono" style="font-weight:600">${esc(ci.id)}</div><div class="muted" style="font-size:11px">${esc(ci.citation?.locator || ci.citation?.document_id || "")}</div>${flags}</td>
+                        <td class="mono">${Number(ci.area_sf || 0).toLocaleString("en-US")}</td>
+                        <td class="mono">${fmtUsd(ci.appraised_value)}</td>
+                        <td style="font-size:12px">${esc(adjs)}</td>
+                        <td class="mono">${co.adjusted_value_psf ? fmtUsd(co.adjusted_value_psf, 2) : "—"}</td>
+                        <td class="mono" style="font-weight:600">${co.adjusted_value_for_subject_area ? fmtUsd(Math.round(co.adjusted_value_for_subject_area)) : "—"}</td>
+                      </tr>`;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+              ${warnList}
+              ${rawJsonToggle}
+            </div>`;
+        }
+
+        const kvEntries = Object.entries(cr.result || {}).filter(([, v]) => typeof v !== "object" || v === null);
+        return `
+          <div class="exhibit-box">
+            <div class="kicker">Deterministic Calculation Schedule (${esc(calcName)})</div>
+            <div class="exhibit-kpis">
+              ${kvEntries.map(([k, v]) => `<div class="exhibit-kpi"><div class="lbl">${esc(k.replace(/_/g, " "))}</div><div class="val">${esc(typeof v === "number" ? v.toLocaleString("en-US") : String(v ?? "—"))}</div></div>`).join("")}
+            </div>
+            ${warnList}
+            ${rawJsonToggle}
+          </div>`;
+      }
+
       const calcCard = document.getElementById("calc-card");
       if (!data.nda_locked && Array.isArray(ver.calc_receipts) && ver.calc_receipts.length > 0) {
         calcCard.style.display = "block";
-        document.getElementById("calc-list").innerHTML = ver.calc_receipts
-          .map(
-            (cr) => `
-          <details style="background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:11px 14px">
-            <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--gold-bright)">
-              ${esc(cr.calculator)} &middot; Deterministic Execution Receipt
-            </summary>
-            <pre class="mono" style="margin:10px 0 0;font-size:11.5px;overflow-x:auto;color:var(--text-soft)">${esc(JSON.stringify({ input: cr.input, result: cr.result, warnings: cr.warnings }, null, 2))}</pre>
-          </details>`,
-          )
-          .join("");
+        document.getElementById("calc-list").innerHTML = ver.calc_receipts.map(renderCalcExhibit).join("");
       } else {
         calcCard.style.display = "none";
       }
@@ -952,6 +1298,7 @@
             ${ev.version ? `<span class="muted mono"> (v${esc(ev.version)})</span>` : ""}
             ${ev.fact_index !== null && ev.fact_index !== undefined ? `<span class="pill btn-sm">Fact #${Number(ev.fact_index) + 1}</span>` : ""}
             &middot; <strong>${esc(ev.actor_name)}</strong>
+            ${ev.event_hash ? `<span class="muted mono" style="margin-left:6px;font-size:11px" title="SHA-256 Event Chain Hash (prev: ${esc(ev.prev_event_hash || "GENESIS")})">[chain #${esc(String(ev.event_hash).slice(0, 12))}]</span>` : ""}
             ${ev.detail?.question ? `<div class="muted" style="margin-top:4px">Question: "${esc(ev.detail.question)}"</div>` : ""}
             ${ev.detail?.answer ? `<div style="margin-top:4px;color:#6ee7b7">Sender Answer: "${esc(ev.detail.answer)}"</div>` : ""}
             ${ev.detail?.reason ? `<div style="margin-top:4px;color:#fda4af">Reason: "${esc(ev.detail.reason)}"</div>` : ""}
@@ -961,6 +1308,21 @@
         </div>`,
         )
         .join("");
+
+      // Persistent Print / PDF Seal Certificate Footer
+      const footerTitle = document.getElementById("footer-seal-title");
+      const footerMeta = document.getElementById("footer-seal-meta");
+      const footerMatrix = document.getElementById("footer-seal-matrix");
+      if (footerTitle && footerMeta && footerMatrix) {
+        footerTitle.textContent = `${pkt.title} — Version v${ver.version} (Sealed ${ver.sealed_at || ver.as_of_date})`;
+        footerMeta.innerHTML =
+          `Packet ID: <strong>${esc(pkt.id)}</strong> &middot; Key ID: <strong>${esc(ver.signature?.key_id || "factlot-ed25519")}</strong><br/>` +
+          `RFC 6962 Merkle Root: ${esc(ver.merkle_root || "—")}<br/>` +
+          `Envelope SHA-256: ${esc(ver.envelope_digest || "—")}` +
+          (data.audit_chain?.head ? `<br/>Audit Event Chain Head (SHA-256): ${esc(data.audit_chain.head)}` : "") +
+          `<br/>Verify URL: ${esc(window.location.href)}`;
+        footerMatrix.innerHTML = buildSealFingerprintSvg(ver.merkle_root || ver.envelope_digest || pkt.id);
+      }
     }
 
     window._askFact = async (factIdx, label) => {
@@ -1021,11 +1383,11 @@
     document.getElementById("btn-print-pkt")?.addEventListener("click", () => window.print());
 
     document.getElementById("btn-verify-browser").addEventListener("click", async () => {
-      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, false);
+      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, false, currentState);
     });
 
     document.getElementById("btn-simulate-tamper").addEventListener("click", async () => {
-      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, true);
+      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, true, currentState);
     });
 
     document.getElementById("btn-download-json").addEventListener("click", () => {
@@ -1086,9 +1448,9 @@
           <h2>Select a Live Sealed FactLot Packet to Inspect</h2>
           <p class="muted">No token was provided in the URL. Open one of the 3 live cryptographically sealed Houston CRE packets below:</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-            <a class="btn btn-gold" href="/packet.html?t=demo_pitch_portway_v1">1. Houston Industrial Listing Pitch &amp; BPO</a>
-            <a class="btn" href="/packet.html?t=demo_estoppel_sabine_v1">2. Single-Tenant Estoppel (v1 &rarr; v2 Diff)</a>
-            <a class="btn" href="/packet.html?t=demo_tax_energy_v1">3. Harris County Tax Unequal Appraisal</a>
+            <a class="btn btn-gold" href="/packet.html?t=demo_pitch_portway_v1">1. Portway Logistics Center — Disposition Pitch &amp; $23.04M BPO</a>
+            <a class="btn" href="/packet.html?t=demo_estoppel_sabine_v1">2. Suite 100 Tenant Lease Estoppel (v1 &rarr; v2 Diff)</a>
+            <a class="btn" href="/packet.html?t=demo_tax_energy_v1">3. 2026 §42.26 Tax Appeal &amp; 2027 Roll Review</a>
           </div>
         `;
         return;

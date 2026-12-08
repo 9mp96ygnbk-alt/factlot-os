@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Bayou Commercial Partners — Greater Houston Institutional Commercial Real Estate</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Bayou Commercial Partners — Greater Houston Commercial Real Estate (Demo Sandbox)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -66,7 +67,7 @@
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
     body {
       margin: 0;
       background: var(--canvas);
@@ -74,8 +75,27 @@
       font-family: var(--sans);
       -webkit-font-smoothing: antialiased;
       line-height: 1.55;
+      overflow-x: hidden;
     }
     a { color: inherit; text-decoration: none; }
+
+    .sandbox-banner {
+      background: #141c2c;
+      color: rgba(255, 255, 255, 0.88);
+      border-bottom: 1px solid rgba(231, 201, 134, 0.35);
+      font-size: 0.73rem;
+      line-height: 1.38;
+      padding: 0.42rem 1rem;
+      text-align: center;
+    }
+    .sandbox-banner strong { color: #e7c986; }
+    .sandbox-banner.mockup-warn {
+      background: #78350f;
+      color: #fef3c7;
+      border-bottom-color: #f59e0b;
+      font-weight: 600;
+    }
+    .sandbox-banner.mockup-warn strong { color: #ffffff; }
 
     /* ---- FLOATING EDITORIAL NAV ---- */
     .nav-wrap {
@@ -351,16 +371,42 @@
       .adv-grid, .team-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
     }
+    @media (max-width: 640px) {
+      .nav-inner { padding: 0.7rem 1rem; gap: 0.6rem; }
+      .wordmark { min-width: 0; gap: 0.55rem; }
+      .firm-title { font-size: 1.02rem; white-space: normal; line-height: 1.15; }
+      .firm-sub { font-size: 0.56rem; letter-spacing: 0.12em; white-space: normal; }
+      .nav-actions .btn-outline-light { display: none; }
+      .nav-actions .btn-gold { padding: 0.48rem 0.75rem; font-size: 0.68rem; }
+      .hero-content { padding: 8.5rem 1rem 2.25rem; }
+      .hero h1 { font-size: 2.15rem; }
+      .hero-lede { font-size: 0.96rem; margin-bottom: 1.5rem; }
+      .hero-search { grid-template-columns: 1fr; padding: 0.6rem; gap: 0.5rem; width: 100%; }
+      .hero-search select, .hero-search input, .hero-search button { width: 100%; min-width: 0; }
+      .hero-metrics { grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.75rem; }
+      .hm-val { font-size: 1.55rem; }
+      .section { padding: 3.25rem 1rem; }
+      .band-dark { padding: 3.5rem 1rem; }
+      .submarket-grid { grid-template-columns: 1fr; }
+      .prop-body { padding: 1.25rem; }
+      .prop-specs { grid-template-columns: 1fr; gap: 0.55rem; }
+      .cta-panel { padding: 1.5rem 1.1rem; gap: 1.5rem; }
+      .form-grid { grid-template-columns: 1fr; }
+      .modal-content { padding: 1.25rem; }
+    }
   </style>
 </head>
 <body>
   <header class="nav-wrap" id="navbar">
+    <div class="sandbox-banner" id="demo-disclosure-bar">
+      <strong>FACTLOT DEMO SANDBOX:</strong> Fictional sample brokerage (Bayou Commercial Partners &middot; TREC Demo #900000-DEMO) &amp; Harris County public-record illustrations. No third-party property owner representation is claimed.
+    </div>
     <div class="nav-inner">
       <a href="#top" class="wordmark">
         <div class="monogram" id="brand-monogram">BC</div>
         <div>
           <div class="firm-title" id="brand-name">Bayou Commercial Partners</div>
-          <div class="firm-sub" id="brand-domain">BAYOUCOMMERCIAL.COM &middot; HOUSTON, TX</div>
+          <div class="firm-sub" id="brand-domain">BAYOUCOMMERCIAL.EXAMPLE &middot; HOUSTON, TX (DEMO)</div>
         </div>
       </a>
       <nav class="nav-links">
@@ -396,14 +442,15 @@
         <select id="hs-class" aria-label="Asset Class">
           <option value="">All Asset Classes</option>
           <option value="industrial">Industrial &amp; Logistics</option>
-          <option value="office">Class-A Office</option>
+          <option value="office">Office (All Classes)</option>
           <option value="retail">Retail &amp; Mixed-Use</option>
         </select>
         <select id="hs-submarket" aria-label="Houston Submarket">
           <option value="">All Houston Submarkets</option>
-          <option value="Port">Port / Ship Channel</option>
-          <option value="Energy">Energy Corridor</option>
-          <option value="River Oaks">River Oaks / Uptown</option>
+          <option value="Beltway">North Beltway 8 / Port</option>
+          <option value="West Loop">West Loop / Uptown</option>
+          <option value="Memorial">Memorial / West Belt</option>
+          <option value="Bayport">Port / Bayport Corridor</option>
         </select>
         <input id="hs-q" type="text" placeholder="Keyword, address, or par_... ID" />
         <button class="btn-gold" type="submit">Search Offerings</button>
@@ -411,20 +458,20 @@
 
       <div class="hero-metrics">
         <div>
-          <div class="hm-val">$1.42B</div>
-          <div class="hm-lbl">Houston Transaction Volume</div>
-        </div>
-        <div>
-          <div class="hm-val">14.8M SF</div>
-          <div class="hm-lbl">Exclusive Portfolio Represented</div>
+          <div class="hm-val" id="hm-val-1">4</div>
+          <div class="hm-lbl" id="hm-lbl-1">HCAD-Matched Sample Offerings</div>
         </div>
         <div>
           <div class="hm-val" id="live-hou-parcels">123,690</div>
-          <div class="hm-lbl">Live Houston Parcels Indexed</div>
+          <div class="hm-lbl" id="hm-lbl-2">Houston CRE Parcels (2.11M TX)</div>
         </div>
         <div>
-          <div class="hm-val">100%</div>
-          <div class="hm-lbl">FactLot Provenance-Verified</div>
+          <div class="hm-val" id="hm-val-3">5-Year</div>
+          <div class="hm-lbl" id="hm-lbl-3">Harris County Roll History</div>
+        </div>
+        <div>
+          <div class="hm-val" id="hm-val-4">IABS 1-2</div>
+          <div class="hm-lbl" id="hm-lbl-4">Completed 2026 TREC Notice</div>
         </div>
       </div>
     </div>
@@ -444,7 +491,7 @@
     <div class="filter-pills" id="filter-pills">
       <button class="fpill active" data-class="" id="fpill-all">All Offerings (4)</button>
       <button class="fpill" data-class="industrial">Industrial &amp; Logistics</button>
-      <button class="fpill" data-class="office">Class-A Office</button>
+      <button class="fpill" data-class="office">Office (All Classes)</button>
       <button class="fpill" data-class="retail">Retail &amp; Mixed-Use</button>
     </div>
 
@@ -455,19 +502,19 @@
     <div class="band-inner">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">Live Public-Record Benchmarks &middot; Harris County</div>
-          <h2 class="sec-title">Greater Houston Market Pulse</h2>
+          <div class="sec-kicker">Harris County Appraisal Roll Medians &middot; Assessed Values</div>
+          <h2 class="sec-title">Greater Houston Assessed Roll Pulse</h2>
         </div>
         <p class="sec-note">
-          Live median assessed benchmarks computed directly from verified Harris County public appraisal rolls on the FactLot Google Cloud backbone.
+          Median HCAD assessed value per building SF across Harris County commercial parcels (county tax-roll assessments across all building classes, not market appraisals).
         </p>
       </div>
       <div class="submarket-grid" id="market-pulse-grid">
-        <div class="sm-card"><div class="sm-name">Industrial</div><div class="sm-val">$90.86 / SF</div><div class="sm-meta">7,474 parcels &middot; 667.7M SF</div></div>
-        <div class="sm-card"><div class="sm-name">Class-A Office</div><div class="sm-val">$164.89 / SF</div><div class="sm-meta">5,381 parcels &middot; 318.2M SF</div></div>
-        <div class="sm-card"><div class="sm-name">Retail</div><div class="sm-val">$162.65 / SF</div><div class="sm-meta">14,724 parcels &middot; 259.4M SF</div></div>
-        <div class="sm-card"><div class="sm-name">Medical Office</div><div class="sm-val">$190.43 / SF</div><div class="sm-meta">1,638 parcels &middot; 51.4M SF</div></div>
-        <div class="sm-card"><div class="sm-name">Multifamily</div><div class="sm-val">$90.58 / SF</div><div class="sm-meta">5,819 parcels &middot; 691.8M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Industrial (Assessed)</div><div class="sm-val">$90.86 / SF</div><div class="sm-meta">7,474 parcels &middot; 667.7M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Office, All Classes (Assessed)</div><div class="sm-val">$164.89 / SF</div><div class="sm-meta">5,381 parcels &middot; 318.2M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Retail (Assessed)</div><div class="sm-val">$162.65 / SF</div><div class="sm-meta">14,724 parcels &middot; 259.4M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Medical Office (Assessed)</div><div class="sm-val">$190.43 / SF</div><div class="sm-meta">1,638 parcels &middot; 51.4M SF</div></div>
+        <div class="sm-card"><div class="sm-name">Multifamily (Assessed)</div><div class="sm-val">$90.58 / SF</div><div class="sm-meta">5,819 parcels &middot; 691.8M SF</div></div>
       </div>
     </div>
   </section>
@@ -479,7 +526,7 @@
         <h2 class="sec-title">Full-Lifecycle Commercial Advisory</h2>
       </div>
       <p class="sec-note">
-        Combining senior Houston brokerage judgment with deterministic FactLot underwriting, zero-hallucination lease verification, and cryptographic closing custody.
+        Combining senior Houston brokerage judgment with deterministic FactLot underwriting, verbatim lease quote verification, and tamper-evident closing packets.
       </p>
     </div>
     <div class="adv-grid">
@@ -518,23 +565,23 @@
       <div class="team-card">
         <div class="team-initials">JV</div>
         <h3>Jordan Vance</h3>
-        <div class="team-role">Managing Principal &middot; Industrial &amp; Port Logistics</div>
-        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Specializes in Port of Houston cross-dock developments, rail-served distribution, and institutional sale-leasebacks.</p>
-        <div class="team-lic">TX #9001234 &middot; Houston, TX</div>
+        <div class="team-role">Designated Managing Broker &middot; Industrial &amp; Port Logistics</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Designated Managing Broker focused on Port of Houston cross-dock logistics, rail-served distribution, and institutional investment sales.</p>
+        <div class="team-lic">TREC Demo #900000-DEMO &middot; Houston, TX</div>
       </div>
       <div class="team-card">
         <div class="team-initials">EC</div>
         <h3>Elena Castellanos</h3>
-        <div class="team-role">Executive Director &middot; Office &amp; Corporate Advisory</div>
-        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Advises Fortune 500 headquarters and institutional landlords across Energy Corridor, Uptown, and The Woodlands.</p>
-        <div class="team-lic">TX #741920 &middot; Houston, TX</div>
+        <div class="team-role">Senior Office Leasing Advisor, Sales Agent &middot; Office Advisory</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Licensed sales agent advising corporate occupiers and institutional office landlords across Uptown, West Loop, and Energy Corridor.</p>
+        <div class="team-lic">TREC Demo #700002-DEMO &middot; Houston, TX</div>
       </div>
       <div class="team-card">
         <div class="team-initials">MH</div>
         <h3>Marcus Holloway</h3>
-        <div class="team-role">Senior Vice President &middot; Retail &amp; Investment Sales</div>
-        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Leads urban infill retail leasing, pad-site dispositions, and NNN investment sales across Harris and Fort Bend counties.</p>
-        <div class="team-lic">TX #812445 &middot; Houston, TX</div>
+        <div class="team-role">Retail &amp; Investment Advisor, Sales Agent &middot; Retail &amp; NNN Sales</div>
+        <p style="font-size:0.88rem;color:var(--ink-soft);margin:0">Licensed sales agent handling infill retail leasing, pad-site dispositions, and NNN investment sales across Harris and Fort Bend counties.</p>
+        <div class="team-lic">TREC Demo #800003-DEMO &middot; Houston, TX</div>
       </div>
     </div>
   </section>
@@ -545,7 +592,7 @@
         <div class="sec-kicker">Private Inquiry</div>
         <h2>Request a Verified Houston Market Briefing</h2>
         <p style="color:var(--ink-soft);font-size:0.94rem;margin:0 0 1.25rem">
-          Every inquiry flows directly into your brokerage's RLS-isolated CRM lead inbox via <code>public_site.submit_lead</code> — never commingled with another firm's data.
+          Every inquiry routes directly into your brokerage's isolated lead inbox — never shared or commingled with another firm's pipeline.
         </p>
         <div id="site-ai-links" style="font-family:var(--mono);font-size:0.78rem;color:var(--ink-muted)">
           AI Agents: <a id="ai-link-llms" href="/api/v1/broker/public-site/llms.txt" target="_blank" rel="noopener" style="text-decoration:underline">llms.txt</a> &middot;
@@ -594,7 +641,7 @@
       <div class="foot-trec">
         <div>
           <strong>Texas Real Estate Commission Notices:</strong>
-          <a id="foot-iabs-link" href="https://www.trec.texas.gov/forms/information-about-brokerage-services" target="_blank" rel="noopener" style="font-size:10.5pt;font-weight:600">Texas Real Estate Commission Information About Brokerage Services</a> &middot;
+          <a id="foot-iabs-link" href="/api/v1/broker/public-site/iabs?slug=bayou-commercial" target="_blank" rel="noopener" style="font-size:10.5pt;font-weight:600">Texas Real Estate Commission Information About Brokerage Services</a> &middot;
           <a id="foot-cpn-link" href="https://www.trec.texas.gov/forms/consumer-protection-notice" target="_blank" rel="noopener" style="font-size:10.5pt;font-weight:600">Texas Real Estate Commission Consumer Protection Notice</a>
         </div>
         <div>Figures shown are as stated in cited source documents or public records; verify independently. Not an appraisal or legal/tax advice.</div>
@@ -688,15 +735,16 @@
     </div>
   </aside>
 
-  <!-- FLOATING LIVE PITCH CUSTOMIZER DOCK (starts collapsed for pristine visitor first impression) -->
-  <aside class="demo-dock collapsed" id="demo-dock">
+  <!-- FLOATING MOCK-UP PREVIEW STUDIO (strictly hidden for unsigned public visitors!) -->
+  <aside class="demo-dock collapsed" id="demo-dock" style="display:none">
     <div class="demo-dock-head">
-      <strong style="letter-spacing:0.1em;text-transform:uppercase;font-size:0.68rem;color:#e7c986">&#10022; Live Pitch Studio</strong>
-      <button id="dock-toggle" style="background:none;border:0;color:#fff;cursor:pointer;font-size:0.74rem;font-weight:600">Customize</button>
+      <strong style="letter-spacing:0.1em;text-transform:uppercase;font-size:0.68rem;color:#e7c986">&#10022; Private Mock-Up Preview</strong>
+      <button id="dock-toggle" style="background:none;border:0;color:#fff;cursor:pointer;font-size:0.74rem;font-weight:600">Preview</button>
     </div>
     <div class="demo-dock-body">
-      <input id="dock-firm" value="Bayou Commercial Partners" placeholder="Type broker's firm name..." />
-      <input id="dock-domain" value="bayoucommercial.com" placeholder="Custom domain..." />
+      <div style="font-size:0.68rem;color:rgba(255,255,255,0.72);margin-bottom:0.45rem">Signed-in mock-ups apply a watermarked banner and placeholder inventory.</div>
+      <input id="dock-firm" value="Bayou Commercial Partners" placeholder="Sample or mock-up firm..." />
+      <input id="dock-domain" value="bayoucommercial.example" placeholder="Sample domain..." />
       <select id="dock-theme">
         <option value="portfolio">Theme: Portfolio (Warm Ivory &amp; Brass)</option>
         <option value="principal">Theme: Principal (Navy &amp; Gold)</option>
@@ -711,87 +759,91 @@
     let OFFERINGS = [
       {
         slug: "portway-logistics-center",
-        name: "Portway Logistics Center — Bldg A",
-        submarket: "Port / Ship Channel",
-        address: "1000 Portway Blvd · Houston, TX 77015",
+        name: "Portway Logistics Center — Suite 200 (Bldg A)",
+        submarket: "North Beltway 8 / Port Feeder",
+        address: "500 N Sam Houston Pkwy W · Houston, TX 77067",
         assetClass: "industrial",
         listingType: "for_lease",
         badge: "For Lease · Class-A Industrial",
-        priceMain: "$10.50 / SF NNN",
-        priceSub: "Est. NNN $2.85 / SF · Available Immediately",
-        sf: "100,000 SF",
+        priceMain: "$10.75 / SF / yr NNN",
+        priceSub: "Est. NNN $2.85 / SF · Suite 200 of 162,288 SF Bldg (Reported)",
+        sf: "93,888 Rentable SF",
         spec2Val: "32' Clear",
         spec2Lbl: "Clear Height",
-        spec3Val: "24 Dock High",
-        spec3Lbl: "Loading",
-        recordId: "par_GKAQ9YCGEMN95",
+        spec3Val: "2023 Built",
+        spec3Lbl: "HCAD Vintage",
+        recordId: "par_BDHND3J3CFSFE",
+        parcelVerified: true,
         image: "/images/prop-industrial.jpg",
         agentName: "Jordan Vance",
-        agentLicense: "TX #9001234",
-        description: "Institutional-grade rear-load cross-dock logistics facility 4.2 miles from Barbours Cut Container Terminal with 185' concrete truck court, ESFR fire suppression, 3,000 amps heavy power, and immediate Beltway 8 / I-10 access."
+        agentLicense: "TREC Demo #900000-DEMO",
+        description: "Suite 200 (93,888 Rentable SF) within a 162,288 SF 2023 tilt-wall logistics facility (Suite 100, 68,400 SF, leased to Sabine River Industrial Supply). Features 32' clear height, ESFR fire protection, 185' truck court, and immediate Beltway 8 / I-45 access."
       },
       {
-        slug: "energy-plaza-west",
-        name: "Energy Plaza West — Tower II",
-        submarket: "Energy Corridor",
-        address: "14200 Katy Freeway · Houston, TX 77079",
+        slug: "west-loop-corporate-plaza",
+        name: "West Loop Corporate Plaza — Suites 600–800",
+        submarket: "West Loop / Uptown",
+        address: "1510 W Loop S · Houston, TX 77027",
         assetClass: "office",
         listingType: "for_lease",
-        badge: "For Lease · Class-A Office",
-        priceMain: "$34.00 / SF FSG",
-        priceSub: "Full Service Gross · Divisible to 8,500 SF",
-        sf: "64,500 SF",
-        spec2Val: "LEED Gold",
-        spec2Lbl: "Certification",
+        badge: "For Lease · Institutional Office",
+        priceMain: "$34.00 / SF / yr FSG",
+        priceSub: "Full Service Gross · Contiguous 48,500 SF of 113,299 SF Bldg (Reported)",
+        sf: "48,500 Rentable SF",
+        spec2Val: "2000 Built",
+        spec2Lbl: "HCAD Vintage",
         spec3Val: "4.0 / 1,000",
-        spec3Lbl: "Structured Parking",
-        recordId: "par_Q106ZGVANQN68",
+        spec3Lbl: "Structured Garage",
+        recordId: "par_FJ8GKHHG6WZ2G",
+        parcelVerified: true,
         image: "/images/prop-office.jpg",
         agentName: "Elena Castellanos",
-        agentLicense: "TX #741920",
-        description: "Flagship glass-and-limestone corporate campus with double-height travertine lobby, executive conference center, tenant fitness club, and direct I-10 visibility in the heart of Houston's Energy Corridor."
+        agentLicense: "TREC Demo #700002-DEMO",
+        description: "Three contiguous upper floors (48,500 Rentable SF within a 113,299 SF West Loop office building) featuring renovated stone lobby, conference center, covered garage access, and direct I-610 visibility."
       },
       {
-        slug: "river-oaks-pavilion",
-        name: "River Oaks Pavilion — Corner Anchor",
-        submarket: "River Oaks / Uptown",
-        address: "3815 Westheimer Rd · Houston, TX 77027",
+        slug: "town-country-retail-pavilion",
+        name: "Town & Country Retail Pavilion — End-Cap",
+        submarket: "Memorial / West Belt",
+        address: "701 Town and Country Way · Houston, TX 77024",
         assetClass: "retail",
         listingType: "for_lease",
-        badge: "For Lease · Luxury Retail",
-        priceMain: "$58.00 / SF NNN",
-        priceSub: "Est. NNN $14.20 / SF · Patio & Valet Ready",
-        sf: "28,400 SF",
-        spec2Val: "52,400 VPD",
-        spec2Lbl: "Traffic Count",
-        spec3Val: "$198K AHHI",
-        spec3Lbl: "1-Mile Income",
-        recordId: "par_GKAQ9YCGEMN95",
+        badge: "For Lease · Infill Retail",
+        priceMain: "$56.00 / SF / yr NNN",
+        priceSub: "Est. NNN $13.80 / SF · 12,400 SF of 35,108 SF Center (Reported)",
+        sf: "12,400 Rentable SF",
+        spec2Val: "1998 Built",
+        spec2Lbl: "HCAD Vintage",
+        spec3Val: "Patio Ready",
+        spec3Lbl: "End-Cap Configuration",
+        recordId: "par_PBREYYN9ER3SX",
+        parcelVerified: true,
         image: "/images/prop-retail.jpg",
         agentName: "Marcus Holloway",
-        agentLicense: "TX #812445",
-        description: "Architectural travertine-and-bronze open-air retail & culinary destination fronting Westheimer Road. Exceptional visibility, shaded pedestrian promenade, dedicated valet court, and institutional co-tenancy."
+        agentLicense: "TREC Demo #800003-DEMO",
+        description: "High-visibility 12,400 Rentable SF corner end-cap within a 35,108 SF West Houston retail center near Beltway 8 and I-10, offering dedicated patio seating, grease-trap infrastructure, and generous surface parking."
       },
       {
         slug: "bayport-distribution-investment",
-        name: "Bayport Distribution Park — NNN Sale",
-        submarket: "Port / Ship Channel",
-        address: "11850 Bay Area Blvd · Pasadena, TX 77507",
+        name: "Bayport Rail Distribution Hub — NNN Sale",
+        submarket: "Port / Bayport Corridor",
+        address: "10060 Porter Rd · La Porte, TX 77571",
         assetClass: "industrial",
         listingType: "for_sale",
         badge: "Investment Sale · Single-Tenant NNN",
-        priceMain: "$29,400,000",
-        priceSub: "6.25% Stated Cap · 7.4-Year WALT",
-        sf: "215,000 SF",
-        spec2Val: "36' Clear",
+        priceMain: "$25,850,000",
+        priceSub: "6.40% Reported Cap · 165,738 SF · Reported Asking Price",
+        sf: "165,738 Gross SF",
+        spec2Val: "32' Clear",
         spec2Lbl: "Clear Height",
-        spec3Val: "2023 Built",
-        spec3Lbl: "Vintage",
-        recordId: "par_GKAQ9YCGEMN95",
+        spec3Val: "2007 Built",
+        spec3Lbl: "HCAD Vintage",
+        recordId: "par_JHSGX8E61WVTS",
+        parcelVerified: true,
         image: "/images/prop-bayport.jpg",
         agentName: "Jordan Vance",
-        agentLicense: "TX #9001234",
-        description: "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and tenant-confirmed FactLot Estoppel Packet ready for lender reliance."
+        agentLicense: "TREC Demo #900000-DEMO",
+        description: "Stabilized 165,738 Gross SF Port-corridor industrial distribution asset in La Porte near Bayport Container Terminal, 100% NNN leased with 3.0% annual escalations and sealed tenant estoppel documentation."
       }
     ];
 
@@ -904,7 +956,7 @@
             <img src="${escHtml(safeUrl(o.image, "/images/prop-industrial.jpg"))}" alt="${escHtml(o.name)}" loading="lazy" />
             <div class="prop-badges">
               <span class="pbadge">${escHtml(o.badge)}</span>
-              ${o.recordId ? `<span class="pbadge-verified">&#10003; ${escHtml(o.recordId)}</span>` : ""}
+              ${o.recordId && o.parcelVerified !== false ? `<span class="pbadge-verified" title="Parcel class and building SF matched to county roll">&#10003; ${escHtml(o.recordId)}</span>` : ""}
             </div>
           </div>
           <div class="prop-body">
@@ -977,9 +1029,9 @@
         const vals = (d.values || []).filter((v) => v.value_type === "market").slice(0, 5);
         const tuCount = (d.taxing_units?.items || []).length;
         provBody.innerHTML = `
-          <div>County: <strong>${escHtml(d.parcel.county_name || "Harris")} County, TX</strong> &middot; APN: <code>${escHtml(d.parcel.apn)}</code> &middot; Taxing Jurisdictions: <strong>${escHtml(tuCount)}</strong></div>
+          <div>County: <strong>${escHtml(d.parcel.county_name || "Harris")} County, TX</strong> &middot; APN: <code>${escHtml(d.parcel.apn)}</code> &middot; Roll Bldg SF: <strong>${Number(d.parcel.building_area_sf || 0).toLocaleString()} SF</strong> &middot; Taxing Jurisdictions: <strong>${escHtml(tuCount)}</strong></div>
           <table class="prov-table">
-            <thead><tr><th>Tax Year</th><th>Land Value</th><th>Improvement</th><th>Total Market Value</th><th>Source Roll</th></tr></thead>
+            <thead><tr><th>Tax Year</th><th>Land Value</th><th>Improvement</th><th>Total Assessed Value</th><th>Source Roll</th></tr></thead>
             <tbody>
               ${vals.map((v) => `<tr><td>${escHtml(v.tax_year)}</td><td>${escHtml(fmtUsd(v.land))}</td><td>${escHtml(fmtUsd(v.improvement))}</td><td><strong>${escHtml(fmtUsd(v.total))}</strong></td><td>${escHtml(v.source_slug)}</td></tr>`).join("")}
             </tbody>
@@ -1083,49 +1135,168 @@
         });
         const j = await r.json();
         document.getElementById("lead-status").textContent = j.ok
-          ? "✓ Inquiry delivered live to Brokerage Admin Lead Inbox"
-          : "✓ Inquiry logged directly to RLS-isolated Brokerage CRM";
+          ? "✓ Inquiry delivered to isolated Brokerage Lead Inbox"
+          : j.code === "DEMO_READ_ONLY"
+            ? "Read-only demo sandbox — sign in to test live lead capture"
+            : `Unable to submit: ${j.error || "check fields"}`;
       } catch {
-        document.getElementById("lead-status").textContent = "✓ Inquiry logged directly to RLS-isolated Brokerage CRM";
+        document.getElementById("lead-status").textContent = "Read-only demo sandbox — sign in to test live lead capture";
       }
       e.target.reset();
     });
 
-    // Live Pitch Customizer (instant rebrand for any Houston broker meeting!)
-    function applyBranding(firm, domain, theme) {
-      const cleanFirm = (firm || "Bayou Commercial Partners").trim();
-      const cleanDom = (domain || "bayoucommercial.com").trim();
+    // Signed-in-only Mock-Up Preview Studio (never rebrands real firms for unsigned visitors!)
+    const SAMPLE_PLACEHOLDER_OFFERINGS = [
+      {
+        slug: "sample-placeholder-1",
+        name: "[Sample Industrial Offering — Placeholder Only]",
+        submarket: "Houston Sample Submarket",
+        address: "Sample Address Placeholder · No Representation Claimed",
+        assetClass: "industrial",
+        listingType: "for_lease",
+        badge: "Mock-Up Placeholder",
+        priceMain: "[Placeholder Rate]",
+        priceSub: "Mock-up preview — replace with firm's signed listings",
+        sf: "[Sample SF]",
+        spec2Val: "32' Clear",
+        spec2Lbl: "Sample Spec",
+        spec3Val: "Sample",
+        spec3Lbl: "Placeholder",
+        recordId: "",
+        parcelVerified: false,
+        image: "/images/prop-industrial.jpg",
+        agentName: "[Firm Designated Broker]",
+        agentLicense: "TREC #[Firm License]",
+        description: "Placeholder listing card shown during private mock-up preview. No representation of any property or owner is claimed."
+      },
+      {
+        slug: "sample-placeholder-2",
+        name: "[Sample Office Offering — Placeholder Only]",
+        submarket: "Houston Sample Submarket",
+        address: "Sample Address Placeholder · No Representation Claimed",
+        assetClass: "office",
+        listingType: "for_lease",
+        badge: "Mock-Up Placeholder",
+        priceMain: "[Placeholder Rate]",
+        priceSub: "Mock-up preview — replace with firm's signed listings",
+        sf: "[Sample SF]",
+        spec2Val: "Sample",
+        spec2Lbl: "Sample Spec",
+        spec3Val: "Sample",
+        spec3Lbl: "Placeholder",
+        recordId: "",
+        parcelVerified: false,
+        image: "/images/prop-office.jpg",
+        agentName: "[Firm Advisor]",
+        agentLicense: "TREC #[Agent License]",
+        description: "Placeholder listing card shown during private mock-up preview. No representation of any property or owner is claimed."
+      }
+    ];
+
+    let __mockupVerifiedAuth = false;
+
+    function applyBranding(firm, domain, theme, opts = {}) {
+      const isMockup = Boolean(opts.isMockup && __mockupVerifiedAuth);
+      const cleanFirm = isMockup ? (firm || "Prospect Firm").trim() : "Bayou Commercial Partners";
+      const cleanDom = isMockup ? (domain || "prospect.example").trim() : "bayoucommercial.example";
       const initials = cleanFirm.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "FL";
       document.getElementById("brand-name").textContent = cleanFirm;
       document.getElementById("foot-firm-name").textContent = cleanFirm;
       document.getElementById("brand-monogram").textContent = initials;
-      document.getElementById("brand-domain").textContent = `${cleanDom.toUpperCase()} · HOUSTON, TX`;
-      document.title = `${cleanFirm} — Greater Houston Institutional Commercial Real Estate`;
-      if (theme) document.documentElement.setAttribute("data-theme", theme);
-      const osHref = `/?firm=${encodeURIComponent(cleanFirm)}&domain=${encodeURIComponent(cleanDom)}&theme=${encodeURIComponent(theme || "portfolio")}#broker`;
-      const navOs = document.getElementById("nav-os-link");
-      const dockOs = document.getElementById("dock-os-link");
-      if (navOs) navOs.href = osHref;
-      if (dockOs) dockOs.href = osHref;
+      document.getElementById("brand-domain").textContent = isMockup
+        ? `MOCK-UP PREVIEW (${cleanDom.toUpperCase()}) · NOT LIVE`
+        : `${cleanDom.toUpperCase()} · HOUSTON, TX (DEMO)`;
+      document.title = isMockup
+        ? `[MOCK-UP PREVIEW — NOT LIVE] ${cleanFirm}`
+        : `${cleanFirm} — Greater Houston Commercial Real Estate (Demo Sandbox)`;
+      const validTheme = ["portfolio", "principal", "gallery", "index"].includes(theme) ? theme : "portfolio";
+      document.documentElement.setAttribute("data-theme", validTheme);
+
+      const banner = document.getElementById("demo-disclosure-bar");
+      if (banner) {
+        if (isMockup) {
+          banner.classList.add("mockup-warn");
+          banner.innerHTML = `<strong>MOCK-UP PREVIEW FOR ${escHtml(cleanFirm.toUpperCase())} &mdash; NOT LIVE:</strong> Private design mock-up with placeholder stats &amp; inventory (${escHtml(opts.expLabel || "Expires in 72h")}). Not an active advertisement.`;
+          document.getElementById("hm-val-1").textContent = "[Sample]";
+          document.getElementById("hm-lbl-1").textContent = "Placeholder Portfolio";
+          OFFERINGS = SAMPLE_PLACEHOLDER_OFFERINGS;
+          renderOfferings();
+          renderTeam([
+            {
+              id: "ag_mock",
+              name: "[Designated Broker Placeholder]",
+              title: "Designated Managing Broker",
+              specialty: "Mock-Up Preview",
+              license_number: "TREC #[Placeholder]",
+              email: "preview@example.com",
+              phone: "(713) 555-0100",
+              bio: "Placeholder advisor card for private design preview. Actual roster populates from signed-in firm settings.",
+            },
+          ]);
+        } else {
+          banner.classList.remove("mockup-warn");
+          banner.innerHTML = `<strong>FACTLOT DEMO SANDBOX:</strong> Fictional sample brokerage (Bayou Commercial Partners &middot; TREC Demo #900000-DEMO) &amp; Harris County public-record illustrations. No third-party property owner representation is claimed.`;
+        }
+      }
     }
 
     const qs = new URLSearchParams(window.location.search);
-    if (qs.get("firm") || qs.get("domain") || qs.get("theme")) {
-      const f = qs.get("firm") || "Bayou Commercial Partners";
-      const d = qs.get("domain") || "bayoucommercial.com";
-      const t = qs.get("theme") || "portfolio";
-      document.getElementById("dock-firm").value = f;
-      document.getElementById("dock-domain").value = d;
-      document.getElementById("dock-theme").value = t;
-      applyBranding(f, d, t);
+    if (qs.get("theme")) {
+      const validTheme = ["portfolio", "principal", "gallery", "index"].includes(qs.get("theme")) ? qs.get("theme") : "portfolio";
+      document.documentElement.setAttribute("data-theme", validTheme);
     }
+
+    (async function checkSignedInForMockup() {
+      try {
+        const raw = localStorage.getItem("factlot_auth_v1");
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (!parsed?.idToken) return;
+        const r = await fetch("/api/v1/auth/me", {
+          headers: { Authorization: `Bearer ${parsed.idToken}` },
+        });
+        if (!r.ok) return;
+        const me = await r.json();
+        if (!me?.ok || !me?.authenticated) return;
+        __mockupVerifiedAuth = true;
+        const dock = document.getElementById("demo-dock");
+        if (dock) dock.style.display = "block";
+
+        if (qs.get("firm") || qs.get("mockup") === "1") {
+          const expRaw = qs.get("preview_exp");
+          const expMs = expRaw ? Date.parse(expRaw) : Date.now() + 72 * 3600 * 1000;
+          if (Number.isFinite(expMs) && expMs < Date.now()) {
+            const banner = document.getElementById("demo-disclosure-bar");
+            if (banner) {
+              banner.classList.add("mockup-warn");
+              banner.innerHTML = `<strong>MOCK-UP PREVIEW EXPIRED:</strong> Reverting to fictional Bayou Commercial Partners demo sandbox.`;
+            }
+            return;
+          }
+          const f = qs.get("firm") || "Sample Prospect Firm";
+          const d = qs.get("domain") || "sample.example";
+          const t = qs.get("theme") || "portfolio";
+          document.getElementById("dock-firm").value = f;
+          document.getElementById("dock-domain").value = d;
+          document.getElementById("dock-theme").value = t;
+          applyBranding(f, d, t, {
+            isMockup: f !== "Bayou Commercial Partners",
+            expLabel: `Expires ${new Date(expMs).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+          });
+        }
+      } catch {
+        // Unsigned visitors strictly stay on Bayou Commercial Partners demo sandbox
+      }
+    })();
 
     ["dock-firm", "dock-domain", "dock-theme"].forEach((id) => {
       document.getElementById(id).addEventListener("input", () => {
+        if (!__mockupVerifiedAuth) return;
+        const f = document.getElementById("dock-firm").value;
         applyBranding(
-          document.getElementById("dock-firm").value,
+          f,
           document.getElementById("dock-domain").value,
           document.getElementById("dock-theme").value,
+          { isMockup: f.trim() !== "Bayou Commercial Partners", expLabel: "Expires in 72h" },
         );
       });
     });
@@ -1133,7 +1304,7 @@
     document.getElementById("dock-toggle").addEventListener("click", () => {
       const dock = document.getElementById("demo-dock");
       const collapsed = dock.classList.toggle("collapsed");
-      document.getElementById("dock-toggle").textContent = collapsed ? "Customize" : "Hide";
+      document.getElementById("dock-toggle").textContent = collapsed ? "Preview" : "Hide";
     });
 
     window.addEventListener("scroll", () => {
@@ -1150,7 +1321,13 @@
       .then((j) => {
         const rows = j.result?.by_property_type || [];
         const wanted = ["industrial", "office", "retail", "medical_office", "multifamily"];
-        const labels = { industrial: "Industrial", office: "Class-A Office", retail: "Retail", medical_office: "Medical Office", multifamily: "Multifamily" };
+        const labels = {
+          industrial: "Industrial (Assessed)",
+          office: "Office, All Classes (Assessed)",
+          retail: "Retail (Assessed)",
+          medical_office: "Medical Office (Assessed)",
+          multifamily: "Multifamily (Assessed)",
+        };
         const cards = wanted
           .map((k) => rows.find((x) => x.property_type === k))
           .filter(Boolean)
@@ -1205,17 +1382,26 @@
           const cDock = document.getElementById("ai-concierge-dock");
           if (cDock && j.firm.concierge_enabled === false) cDock.style.display = "none";
           const iabsEl = document.getElementById("foot-iabs-link");
-          if (iabsEl && /^https:\/\//i.test(String(j.firm.trec_iabs_url || ""))) iabsEl.href = j.firm.trec_iabs_url;
+          const safeIabs = safeUrl(j.firm.trec_iabs_url, "");
+          if (iabsEl && safeIabs) iabsEl.href = safeIabs;
           const cpnEl = document.getElementById("foot-cpn-link");
-          if (cpnEl && /^https:\/\//i.test(String(j.firm.trec_cpn_url || ""))) cpnEl.href = j.firm.trec_cpn_url;
+          const safeCpn = safeUrl(j.firm.trec_cpn_url, "");
+          if (cpnEl && safeCpn) cpnEl.href = safeCpn;
         }
-        if (j.firm && !qs.get("firm") && !qs.get("domain") && !qs.get("theme")) {
-          document.getElementById("dock-firm").value = j.firm.name;
-          document.getElementById("dock-domain").value = j.firm.domain;
-          document.getElementById("dock-theme").value = j.firm.theme || "portfolio";
-          applyBranding(j.firm.name, j.firm.domain, j.firm.theme || "portfolio");
+        const inActiveMockup = Boolean(__mockupVerifiedAuth && qs.get("firm") && qs.get("firm") !== "Bayou Commercial Partners");
+        if (j.firm && !inActiveMockup) {
+          document.getElementById("brand-name").textContent = j.firm.name;
+          document.getElementById("foot-firm-name").textContent = j.firm.name;
+          document.getElementById("brand-domain").textContent = `${String(j.firm.domain || "bayoucommercial.example").toUpperCase()} · HOUSTON, TX${j.is_demo ? " (DEMO)" : ""}`;
+          if (!qs.get("theme") && j.firm.theme) {
+            document.documentElement.setAttribute("data-theme", j.firm.theme);
+          }
+          if (!j.is_demo) {
+            const banner = document.getElementById("demo-disclosure-bar");
+            if (banner) banner.style.display = "none";
+          }
         }
-        if (Array.isArray(j.listings)) {
+        if (Array.isArray(j.listings) && !inActiveMockup) {
           OFFERINGS = j.listings.map((l) => ({
             id: l.id || null,
             slug: l.slug,
@@ -1233,6 +1419,7 @@
             spec3Val: l.spec3_val,
             spec3Lbl: l.spec3_lbl,
             recordId: l.record_id,
+            parcelVerified: l.parcel_verified !== false,
             image: l.image,
             omPdfUrl: l.om_pdf_url || null,
             agentId: l.agent_id || null,
@@ -1244,7 +1431,7 @@
           if (allPill) allPill.textContent = `All Offerings (${OFFERINGS.length})`;
           renderOfferings();
         }
-        if (Array.isArray(j.agents) && j.agents.length) {
+        if (Array.isArray(j.agents) && j.agents.length && !inActiveMockup) {
           renderTeam(j.agents);
         }
         sendAnalyticsEvent("pageview");

@@ -188,7 +188,7 @@
     const desc =
       $("seo-firm-desc")?.value?.trim() ||
       "Institutional Greater Houston commercial real estate brokerage backed by 5-year HCAD public-record provenance.";
-    const dom = $("adm-firm-domain")?.value?.trim() || "bayoucommercial.com";
+    const dom = $("adm-firm-domain")?.value?.trim() || "bayoucommercial.example";
     if ($("serp-preview-url")) $("serp-preview-url").textContent = `https://${dom}`;
     if ($("serp-preview-title")) $("serp-preview-title").textContent = title;
     if ($("serp-preview-desc")) $("serp-preview-desc").textContent = desc;
@@ -224,7 +224,7 @@
   function bindControls() {
     $("btn-refresh-analytics")?.addEventListener("click", () => {
       loadBrokerAnalytics(currentDays);
-      toast("✓ Refreshed live visitor & AI-agent analytics from Postgres");
+      toast("✓ Refreshed live visitor & AI-agent analytics");
     });
 
     document.querySelectorAll("[data-an-days]").forEach((btn) => {
@@ -255,11 +255,13 @@
           ai_crawlers_allowed: Boolean($("seo-ai-crawlers-allowed")?.checked),
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (j.ok) {
         updateSerpPreview();
         await loadBrokerAnalytics(currentDays);
-        toast("✓ Saved SEO metadata & AI-Agent settings live to PostgreSQL!");
+        toast("✓ Saved SEO metadata & AI-Agent settings!");
+      } else {
+        toast(j.error || "Live demo is read-only — sign in to save SEO settings.");
       }
     });
 
