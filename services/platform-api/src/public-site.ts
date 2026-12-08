@@ -10,6 +10,7 @@ import { Hono } from "hono";
 import type { DbPool } from "@factlot-platform/db";
 import { withPublicSite } from "@factlot-platform/db";
 import { STATUTORY_NOTICES } from "@factlot-platform/guardrails";
+import { isDemoOrgId } from "./workspace-store.ts";
 
 export interface PublicOrg {
   org_id: string;
@@ -151,11 +152,11 @@ function renderPage(org: PublicOrg, title: string, body: string, jsonLd?: unknow
   const safeCpn = safeHttps(org.trec_cpn_url);
   const trecBlock =
     org.state_code === "TX"
-      ? `<div class="trec">
+      ? `<div class="trec" style="font-size:10.5pt">
           <strong>Texas Real Estate Commission Notices:</strong>
-          ${safeIabs ? `<a href="${esc(safeIabs)}" rel="noopener noreferrer">Information About Brokerage Services (IABS)</a>` : "<span>Information About Brokerage Services (IABS) available on request</span>"}
+          ${safeIabs ? `<a href="${esc(safeIabs)}" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Information About Brokerage Services</a>` : "<span>Texas Real Estate Commission Information About Brokerage Services (IABS 1-2) available on request</span>"}
           &middot;
-          ${safeCpn ? `<a href="${esc(safeCpn)}" rel="noopener noreferrer">TREC Consumer Protection Notice</a>` : `<a href="https://www.trec.texas.gov/forms/consumer-protection-notice" rel="noopener noreferrer">TREC Consumer Protection Notice</a>`}
+          ${safeCpn ? `<a href="${esc(safeCpn)}" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Consumer Protection Notice</a>` : `<a href="https://www.trec.texas.gov/forms/consumer-protection-notice" rel="noopener noreferrer" style="font-size:10.5pt">Texas Real Estate Commission Consumer Protection Notice</a>`}
           ${org.trec_broker_license ? `&middot; TX Broker License #${esc(org.trec_broker_license)}` : ""}
         </div>`
       : "";
@@ -252,6 +253,7 @@ export function createPublicSiteRoutes(opts: {
   sitePool: DbPool | null;
   mockOrg?: PublicOrg;
   mockListings?: PublicListing[];
+  allowDemoWrites?: boolean;
 }) {
   const site = new Hono();
 
@@ -307,7 +309,7 @@ export function createPublicSiteRoutes(opts: {
         <div class="hero-inner">
           <div class="eyebrow">Institutional Commercial Real Estate &middot; ${esc(org.primary_market)}</div>
           <h1>${esc(org.org_name)}</h1>
-          <p>Landlord representation, tenant advisory, and capital markets — with every square foot, tax assessment, and offering fact backed by verified FactLot public-record provenance.</p>
+          <p>Landlord representation, tenant advisory, and capital markets — pairing county appraisal public-record provenance with clearly labeled broker-reported offering terms.</p>
           <a class="btn" href="#offerings">Explore Exclusive Offerings</a>
         </div>
       </section>`;
@@ -454,7 +456,7 @@ export function createPublicSiteRoutes(opts: {
     const listings = await loadListings(org.org_id);
     const lines = [
       `# ${org.org_name}`,
-      `> Commercial real estate listings backed by FactLot verified public-record provenance.`,
+      `> Commercial real estate listings pairing county public-record parcel provenance with broker-reported offering terms.`,
       "",
       ...listings.map(
         (l) =>
@@ -467,6 +469,16 @@ export function createPublicSiteRoutes(opts: {
   site.post("/inquire", async (c) => {
     const org = await resolveOrg(c.req.header("host") ?? "", c.req.query("org"));
     if (!org) return c.json({ ok: false, error: "Domain not configured" }, 404);
+    if (isDemoOrgId(org.org_id) && !opts.allowDemoWrites) {
+      return c.json(
+        {
+          ok: false,
+          code: "DEMO_READ_ONLY",
+          error: "Live demo is read-only. Create your brokerage workspace to capture live custom-domain inquiries.",
+        },
+        403,
+      );
+    }
     const ct = c.req.header("content-type") ?? "";
     const rawData: Record<string, unknown> = ct.includes("application/json")
       ? ((await c.req.json().catch(() => ({}))) as Record<string, unknown>)

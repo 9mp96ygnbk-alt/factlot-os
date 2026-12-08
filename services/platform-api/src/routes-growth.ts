@@ -10,7 +10,10 @@
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
+import { hasPermission } from "@factlot-platform/contracts";
 import { withOrg, type DbPool } from "@factlot-platform/db";
+import type { AuthContext } from "./auth.ts";
+import { guardMutation } from "./rbac-policy.ts";
 import { DEMO_BROKER_ORG_ID, resolveWorkspaceContext } from "./workspace-store.ts";
 
 const CONSUMER_EMAIL_DOMAINS = new Set([
@@ -334,15 +337,21 @@ export async function recordCorporateDomainSignup(
 export function createGrowthRoutes(opts: {
   appPool: DbPool | null;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
 }) {
   const r = new Hono();
 
-  /** Publicly safe self-serve plans + founder Growth/PQL/Alerts/Stripe Billing summary. */
-  r.get("/summary", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
+  const resolveCtx = (c: { req: { raw: Request } }) =>
+    resolveWorkspaceContext(c.req.raw, opts.appPool, {
       kind: "broker",
       firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
     });
+
+  /** Publicly safe self-serve plans + founder Growth/PQL/Alerts/Stripe Billing summary. */
+  r.get("/summary", async (c) => {
+    const ctx = await resolveCtx(c);
 
     const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
     const webhookConfigured = Boolean(process.env.FOUNDER_ALERT_WEBHOOK_URL?.trim());
@@ -428,7 +437,11 @@ export function createGrowthRoutes(opts: {
       },
     ];
 
-    if (!opts.appPool) {
+    const canViewFirmAdmin =
+      (!ctx.isDemo || opts.allowDemoWrites) &&
+      (ctx.role === "broker" || ctx.role === "owner" || hasPermission(ctx.role, "crm.settings.manage"));
+
+    if (!opts.appPool || !canViewFirmAdmin) {
       return c.json({
         ok: true,
         plans: publicPlans,
@@ -497,10 +510,13 @@ export function createGrowthRoutes(opts: {
   // =========================================================================
 
   r.post("/api-keys", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "mint API keys",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       label?: string;
       owner_email?: string;
@@ -513,11 +529,8 @@ export function createGrowthRoutes(opts: {
     if (!ownerEmail || !ownerEmail.includes("@")) {
       return c.json({ ok: false, error: "A valid owner_email is required to mint an API key." }, 400);
     }
-    const requestedTier = Object.prototype.hasOwnProperty.call(TIER_LIMITS, String(b.tier)) ? String(b.tier) : "free_dev";
-    const tier =
-      ctx.isDemo && !["free_agent", "free_dev", "solo_pro", "api_starter", "api_pro"].includes(requestedTier)
-        ? "free_dev"
-        : requestedTier;
+    // Self-serve minting ONLY creates free-tier keys; paid tiers upgrade exclusively via verified Stripe webhooks!
+    const tier = b.tier === "free_agent" ? "free_agent" : "free_dev";
     const maxForTier = TIER_LIMITS[tier]!;
     const rawLimit = Number(b.monthly_call_limit);
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(maxForTier, Math.round(rawLimit)) : maxForTier;
@@ -565,10 +578,13 @@ export function createGrowthRoutes(opts: {
 
   r.delete("/api-keys/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "revoke API keys",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query("DELETE FROM app.api_keys WHERE id = $1 RETURNING id", [id]);
@@ -656,6 +672,12 @@ export function createGrowthRoutes(opts: {
     }
 
     // Path B: Org-scoped UI "Meter +1" button by api_key_id (atomic conditional UPDATE)
+    const meterGuard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "meter API key by workspace ID",
+    });
+    if (!meterGuard.ok) return c.json(meterGuard.body, meterGuard.status);
     if (!b.api_key_id) return c.json({ ok: false, error: "api_key or api_key_id is required" }, 400);
     const out = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const upd = await db.query<ApiKeyRow>(
@@ -703,10 +725,13 @@ export function createGrowthRoutes(opts: {
   // =========================================================================
 
   r.post("/billing/checkout", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "start billing checkout",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       plan_code?: string;
       api_key_id?: string;
@@ -838,13 +863,10 @@ export function createGrowthRoutes(opts: {
 
   /** Demo-only preview checkout completion (strictly disabled whenever STRIPE_SECRET_KEY is configured!). */
   r.post("/billing/complete-demo-checkout", async (c) => {
-    if (process.env.STRIPE_SECRET_KEY?.trim()) {
-      return c.json({ ok: false, error: "Disabled in live Stripe mode — upgrades occur exclusively via verified Stripe webhooks." }, 403);
+    if (process.env.STRIPE_SECRET_KEY?.trim() || !opts.allowDemoWrites) {
+      return c.json({ ok: false, code: "DEMO_READ_ONLY", error: "Disabled in read-only demo or live Stripe mode — upgrades occur via verified Stripe webhooks." }, 403);
     }
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
-    });
+    const ctx = await resolveCtx(c);
     if (!ctx.isDemo) {
       return c.json({ ok: false, error: "Preview checkout completion is restricted to demo workspaces." }, 403);
     }
@@ -909,14 +931,17 @@ export function createGrowthRoutes(opts: {
 
   /** Stripe Billing Portal session creator for active paid subscribers. */
   r.post("/billing/portal", async (c) => {
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "open Stripe billing portal",
+    });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
     if (!stripeKey) {
       return c.json({ ok: false, error: "Mount STRIPE_SECRET_KEY to open the live Stripe Customer Billing Portal." }, 503);
     }
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
-    });
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const sub = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query<BillingSubscriptionRow>(
@@ -947,10 +972,13 @@ export function createGrowthRoutes(opts: {
 
   r.delete("/billing/subscriptions/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "delete billing subscription record",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query("DELETE FROM app.billing_subscriptions WHERE id = $1 RETURNING id", [id]);
@@ -965,11 +993,10 @@ export function createGrowthRoutes(opts: {
   // =========================================================================
 
   r.get("/alerts", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
-    });
-    if (!opts.appPool) return c.json({ ok: true, alerts: [] });
+    const ctx = await resolveCtx(c);
+    if (!opts.appPool || (ctx.isDemo && !opts.allowDemoWrites) || (ctx.role !== "broker" && ctx.role !== "owner")) {
+      return c.json({ ok: true, unread_count: 0, alerts: [] });
+    }
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query<FounderAlertRow>(
         "SELECT * FROM app.founder_alerts ORDER BY CASE WHEN status = 'unread' THEN 0 ELSE 1 END, created_at DESC LIMIT 50",
@@ -985,10 +1012,13 @@ export function createGrowthRoutes(opts: {
 
   r.post("/alerts/:id/ack", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "acknowledge founder alerts",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     const b = (await c.req.json().catch(() => ({}))) as { status?: string };
     const status = b.status === "briefing_booked" ? "briefing_booked" : "acknowledged";
     if (!opts.appPool) return c.json({ ok: false }, 503);
@@ -1007,10 +1037,13 @@ export function createGrowthRoutes(opts: {
 
   r.delete("/alerts/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "delete founder alerts",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query("DELETE FROM app.founder_alerts WHERE id = $1 RETURNING id", [id]);
@@ -1026,10 +1059,13 @@ export function createGrowthRoutes(opts: {
 
   r.patch("/pqls/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "update PQL account stage",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     const b = (await c.req.json().catch(() => ({}))) as { stage?: string; notes?: string };
     const stage = ["detected", "hot_pql", "demo_built", "briefing_scheduled", "proposal_sent", "closed_flagship"].includes(String(b.stage))
       ? String(b.stage)
@@ -1052,10 +1088,13 @@ export function createGrowthRoutes(opts: {
 
   r.delete("/pqls/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "delete PQL account",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query("DELETE FROM app.brokerage_pql_signals WHERE id = $1 RETURNING id", [id]);
@@ -1070,6 +1109,17 @@ export function createGrowthRoutes(opts: {
   // =========================================================================
 
   r.post("/briefings", async (c) => {
+    const ctx = await resolveCtx(c);
+    if (ctx.isDemo && !opts.allowDemoWrites) {
+      return c.json(
+        {
+          ok: false,
+          code: "DEMO_READ_ONLY",
+          error: "Live demo is read-only. Sign in to submit a tracked Private Briefing request from your workspace.",
+        },
+        403,
+      );
+    }
     const b = (await c.req.json().catch(() => ({}))) as {
       contact_name?: string;
       contact_email?: string;
@@ -1103,7 +1153,7 @@ export function createGrowthRoutes(opts: {
     const res = await opts.appPool.query<PrivateBriefingRow>(
       "SELECT * FROM app.submit_private_briefing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
       [
-        DEMO_BROKER_ORG_ID,
+        ctx.orgId,
         id,
         contactName,
         contactEmail,
@@ -1131,10 +1181,13 @@ export function createGrowthRoutes(opts: {
 
   r.delete("/briefings/:id", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c);
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "delete briefing request",
     });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!opts.appPool) return c.json({ ok: false }, 503);
     const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query("DELETE FROM app.private_briefing_requests WHERE id = $1 RETURNING id", [id]);

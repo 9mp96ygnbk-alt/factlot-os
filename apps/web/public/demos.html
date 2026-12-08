@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>FactLot — Institutional CRE Operating System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070a10;
+      --bg-elevated: #0d121d;
+      --surface: rgba(16, 22, 34, 0.88);
+      --surface-solid: #101622;
+      --surface-hover: rgba(23, 31, 47, 0.96);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --gold: #c8a96e;
+      --gold-bright: #e4c990;
+      --gold-dim: rgba(200, 169, 110, 0.28);
+      --gold-soft: rgba(200, 169, 110, 0.10);
+      --text: #f4f5f7;
+      --text-soft: #b6bfcf;
+      --muted: #7e899f;
+      --emerald: #34d399;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    /* Subtle architectural twilight header atmosphere */
+    .atmosphere {
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: 540px;
+      background:
+        linear-gradient(180deg, rgba(7, 10, 16, 0.72) 0%, rgba(7, 10, 16, 0.88) 58%, #070a10 100%),
+        url("/images/hero-houston.jpg") center 28% / cover no-repeat;
+      opacity: 0.55;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .grid-texture {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse at 50% 18%, black 25%, transparent 80%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 26px 28px 88px;
+    }
+    @media (max-width: 680px) { .wrap { padding: 18px 16px 64px; } }
+
+    /* Top Navigation Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: linear-gradient(135deg, rgba(200, 169, 110, 0.22), rgba(200, 169, 110, 0.05));
+      border: 1px solid var(--gold-dim);
+      color: var(--gold-bright);
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 20px; font-weight: 500;
+      display: grid; place-items: center;
+    }
+    .brand-name {
+      font-size: 14px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+      color: var(--text);
+    }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+
+    .telemetry {
+      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text-soft);
+    }
+    .tele-item { display: inline-flex; align-items: center; gap: 7px; }
+    .tele-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+    }
+    .tele-sep { width: 1px; height: 14px; background: var(--border-strong); }
+
+    /* Editorial Page Intro */
+    .intro {
+      padding: 36px 0 26px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .eyebrow {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(32px, 3.6vw, 46px);
+      font-weight: 400;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+    h1 em { font-style: italic; color: var(--gold-bright); }
+    .intro-copy {
+      margin: 10px 0 0;
+      max-width: 62ch;
+      font-size: 14.5px;
+      color: var(--text-soft);
+    }
+    .intro-cta { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 16px; border-radius: 9px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border: 1px solid transparent;
+      transition: all 0.18s ease; font-family: inherit; white-space: nowrap;
+    }
+    .btn-gold {
+      background: linear-gradient(180deg, #d7b97d 0%, #b89552 100%);
+      color: #090d16; font-weight: 600;
+      box-shadow: 0 6px 20px rgba(200, 169, 110, 0.20);
+    }
+    .btn-gold:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.25); }
+    .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 8px; }
+
+    /* Institutional Interactive Stakeholder Architecture Frame */
+    .arch-frame {
+      background: linear-gradient(180deg, rgba(15, 21, 33, 0.90) 0%, rgba(10, 14, 23, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 18px;
+      padding: 28px 28px 22px;
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(18px);
+    }
+    @media (max-width: 720px) { .arch-frame { padding: 18px 14px; } }
+
+    .arch-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding-bottom: 18px; margin-bottom: 14px;
+      border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .arch-title {
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(20px, 2.2vw, 25px);
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+    .arch-hint {
+      font-size: 12.5px; color: var(--muted); margin: 3px 0 0;
+    }
+    .arch-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--gold-bright);
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-dim);
+      padding: 5px 11px; border-radius: 999px;
+    }
+
+    /* 3x3 Owner-Centered Diagram Stage */
+    .diagram-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1120 / 530;
+      min-height: 415px;
+      user-select: none;
+    }
+    .flow-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; overflow: visible;
+    }
+    .flow-line {
+      fill: none;
+      stroke: rgba(200, 169, 110, 0.24);
+      stroke-width: 1.5;
+      transition: stroke 0.24s ease, stroke-width 0.24s ease, opacity 0.24s ease;
+    }
+    .flow-line.active {
+      stroke: #e4c990;
+      stroke-width: 2.25;
+      opacity: 1 !important;
+    }
+    .flow-line.dim { opacity: 0.14; }
+    .flow-packet { transition: opacity 0.24s ease; }
+    .flow-packet.dim { opacity: 0.08; }
+
+    /* High-End Architectural Stakeholder Cards */
+    .node {
+      position: absolute;
+      width: 26.8%;
+      height: 23.5%;
+      border-radius: 13px;
+      background: linear-gradient(180deg, rgba(21, 29, 44, 0.94) 0%, rgba(13, 19, 30, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow:
+        0 10px 28px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 14px 18px;
+      cursor: pointer;
+      transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.22s ease,
+        box-shadow 0.22s ease,
+        background 0.22s ease,
+        opacity 0.22s ease;
+      z-index: 2;
+    }
+    .node:hover, .node:focus-visible {
+      transform: translateY(-3px);
+      background: linear-gradient(180deg, rgba(28, 38, 57, 0.98) 0%, rgba(16, 23, 36, 0.99) 100%);
+      border-color: rgba(200, 169, 110, 0.65);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(200, 169, 110, 0.22),
+        inset 0 1px 0 rgba(228, 201, 144, 0.18);
+      outline: none;
+      z-index: 4;
+    }
+    .node.dim { opacity: 0.38; }
+
+    .node-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 6px;
+    }
+    .node-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 9.5px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--muted);
+      transition: color 0.2s ease;
+    }
+    .node:hover .node-kicker { color: var(--gold); }
+    .node-arrow {
+      font-size: 13px; color: var(--muted);
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+    .node:hover .node-arrow { color: var(--gold-bright); transform: translate(2px, -2px); }
+
+    .node-name {
+      font-size: clamp(14.5px, 1.45vw, 18px);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+    .node-sub {
+      margin-top: 3px;
+      font-size: clamp(11.5px, 1.05vw, 13px);
+      color: var(--text-soft);
+      font-weight: 400;
+    }
+
+    /* Owner Centerpiece Node — Brushed Champagne Gold Institutional Focal Point */
+    .node-owner {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(200, 169, 110, 0.20), transparent 72%),
+        linear-gradient(180deg, #1b2538 0%, #101725 100%);
+      border: 1.5px solid rgba(200, 169, 110, 0.72);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.58),
+        0 0 0 6px rgba(200, 169, 110, 0.07),
+        inset 0 1px 0 rgba(228, 201, 144, 0.32);
+    }
+    .node-owner .node-kicker { color: var(--gold-bright); }
+    .node-owner .node-name {
+      font-family: "Newsreader", Georgia, serif;
+      font-size: clamp(19px, 1.9vw, 24px);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .node-owner .node-sub { color: #d8c6a1; }
+    .node-owner:hover {
+      border-color: var(--gold-bright);
+      box-shadow:
+        0 22px 54px rgba(0, 0, 0, 0.65),
+        0 0 0 8px rgba(200, 169, 110, 0.12),
+        inset 0 1px 0 rgba(228, 201, 144, 0.45);
+    }
+
+    /* Exact 3x3 Coordinates Matching the Layout */
+    .node-pm       { left: 1.2%;   top: 3.5%; }
+    .node-attorney { left: 36.6%;  top: 3.5%; }
+    .node-tax      { left: 72.0%;  top: 3.5%; }
+
+    .node-tenant   { left: 1.2%;   top: 38.5%; }
+    .node-owner    { left: 36.6%;  top: 38.5%; }
+    .node-lender   { left: 72.0%;  top: 38.5%; }
+
+    .node-broker   { left: 1.2%;   top: 73.5%; }
+    .node-investor { left: 72.0%;  top: 73.5%; }
+
+    @media (max-width: 760px) {
+      .diagram-stage { aspect-ratio: auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .flow-svg { display: none; }
+      .node { position: static; width: 100%; height: auto; min-height: 100px; }
+      .node-owner { grid-column: 1 / -1; order: -1; }
+    }
+
+    /* Live Flow Briefing Strip */
+    .briefing {
+      margin-top: 20px;
+      padding: 15px 18px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      min-height: 58px;
+    }
+    .briefing-copy { font-size: 13px; color: var(--text-soft); max-width: 78ch; }
+    .briefing-copy strong { color: var(--gold-bright); font-weight: 600; }
+    .briefing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Lower Two-Column Executive Deck */
+    .lower-grid {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: 1.04fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 920px) { .lower-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: linear-gradient(180deg, rgba(16, 22, 34, 0.90), rgba(11, 15, 24, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .panel h2 {
+      margin: 0;
+      font-family: "Newsreader", Georgia, serif;
+      font-size: 20px; font-weight: 400; color: #ffffff;
+    }
+    .panel-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .presets { display: flex; gap: 7px; flex-wrap: wrap; margin: 12px 0 14px; }
+    .preset-btn {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+    .preset-btn:hover {
+      color: var(--gold-bright);
+      border-color: var(--gold-dim);
+      background: var(--gold-soft);
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 11px; }
+    @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } }
+    .field label {
+      display: block; font-size: 11px; font-weight: 500; letter-spacing: 0.04em;
+      color: var(--muted); margin-bottom: 5px; text-transform: uppercase;
+    }
+    .field input, .field select {
+      width: 100%;
+      background: rgba(7, 10, 16, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .field input:focus, .field select:focus { border-color: var(--gold); }
+    .cta-row { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 15px; }
+
+    /* Companion Surfaces */
+    .surface-list { display: grid; gap: 8px; }
+    .surface-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 11px 14px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border);
+      transition: all 0.16s ease;
+    }
+    .surface-item:hover {
+      border-color: rgba(200, 169, 110, 0.45);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .surface-title { font-size: 13.5px; font-weight: 500; color: var(--text); }
+    .surface-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+    .surface-go {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--gold);
+      white-space: nowrap;
+    }
+
+    /* AI Endpoints Bar */
+    .endpoints-panel { margin-top: 20px; }
+    .endpoint-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 900px) { .endpoint-grid { grid-template-columns: 1fr; } }
+    .endpoint-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 13px; border-radius: 10px;
+      background: rgba(7, 10, 16, 0.70);
+      border: 1px solid var(--border);
+    }
+    .endpoint-meta { min-width: 0; }
+    .endpoint-label { font-size: 11px; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+    .endpoint-val {
+      font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    .toast {
+      position: fixed; bottom: 22px; right: 22px;
+      background: #141c2c; color: var(--text);
+      border: 1px solid var(--gold-dim);
+      padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: all 0.2s ease; z-index: 99;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+  <div class="grid-texture" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">F</div>
+        <div>
+          <div class="brand-name">FactLot</div>
+          <div class="brand-sub">Commercial Real Estate Operating System &middot; Live Demonstration Environment</div>
+        </div>
+      </div>
+      <div class="telemetry">
+        <span class="tele-item"><span class="tele-dot"></span><span id="pill-parcels">2,102,832 Parcels Live</span></span>
+        <span class="tele-sep"></span>
+        <span class="tele-item">70 MCP &amp; A2A Tools</span>
+        <span class="tele-sep"></span>
+        <span class="tele-item">RFC 6962 Custody</span>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <div class="eyebrow">Institutional CRE Information Architecture</div>
+        <h1>The owner at the center. <em>Every stakeholder connected.</em></h1>
+        <p class="intro-copy">
+          Select any verified stakeholder workspace below to test live workflows, verify cryptographic custody records,
+          or walk a brokerage managing partner through a white-labeled platform in real time.
+        </p>
+      </div>
+      <div class="intro-cta">
+        <a class="btn btn-gold" id="hero-broker-site" href="/broker-site.html" target="_blank" rel="noopener">Launch Brokerage Website ↗</a>
+        <a class="btn btn-ghost" href="/#owner" target="_blank" rel="noopener">Open Owner Hub ↗</a>
+      </div>
+    </section>
+
+    <!-- INSTITUTIONAL ANIMATED STAKEHOLDER HUB (ONLY 100% BUILT & LIVE STAKEHOLDERS) -->
+    <section class="arch-frame" aria-label="Interactive CRE Stakeholder Information Flow">
+      <div class="arch-header">
+        <div>
+          <h2 class="arch-title">Seven of the ten main hand-offs pass through the owner</h2>
+          <p class="arch-hint">Hover any stakeholder to trace live directional hand-offs &middot; click any card to open its live Postgres-backed workspace.</p>
+        </div>
+        <span class="arch-badge">8 / 8 Live &amp; Verified</span>
+      </div>
+
+      <div class="diagram-stage" id="diagram-stage">
+        <svg class="flow-svg" viewBox="0 0 1120 530" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <marker id="arrow-dim" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="rgba(200,169,110,0.48)" />
+            </marker>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#e4c990" />
+            </marker>
+            <filter id="gold-bloom" x="-80%" y="-80%" width="260%" height="260%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Directional Information Flow Paths (clean hairline vectors, zero numbers) -->
+          <path id="p-pm-owner"       class="flow-line" data-from="pm"       data-to="owner"    d="M 314 142 L 410 206" marker-end="url(#arrow-dim)" />
+          <path id="p-tax-owner"      class="flow-line" data-from="tax"      data-to="owner"    d="M 806 142 L 710 206" marker-end="url(#arrow-dim)" />
+          <path id="p-att-owner"      class="flow-line" data-from="attorney" data-to="owner"    d="M 560 144 L 560 201" marker-end="url(#arrow-dim)" />
+          <path id="p-owner-lender"   class="flow-line" data-from="owner"    data-to="lender"   d="M 712 266 L 802 266" marker-end="url(#arrow-dim)" />
+          <path id="p-owner-tenant"   class="flow-line" data-from="owner"    data-to="tenant"   d="M 408 266 L 318 266" marker-end="url(#arrow-dim)" />
+          <path id="p-owner-investor" class="flow-line" data-from="owner"    data-to="investor" d="M 710 326 L 806 390" marker-end="url(#arrow-dim)" />
+          <path id="p-owner-broker"   class="flow-line" data-from="owner"    data-to="broker"   d="M 410 326 L 314 390" marker-end="url(#arrow-dim)" />
+          <path id="p-tenant-pm"      class="flow-line" data-from="tenant"   data-to="pm"       d="M 164 203 L 164 147" marker-end="url(#arrow-dim)" />
+          <path id="p-tenant-broker"  class="flow-line" data-from="tenant"   data-to="broker"   d="M 164 330 L 164 386" marker-end="url(#arrow-dim)" />
+          <path id="p-broker-investor"class="flow-line" data-from="broker"   data-to="investor" d="M 315 452 L 802 452" marker-end="url(#arrow-dim)" />
+
+          <!-- Champagne-gold flowing light pulses showing live directional information flow -->
+          <circle class="flow-packet" data-from="pm" data-to="owner" r="3.4" fill="#e4c990" filter="url(#gold-bloom)">
+            <animateMotion dur="3.1s" repeatCount="indefinite" begin="0s"><mpath href="#p-pm-owner" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="tax" data-to="owner" r="3.4" fill="#e4c990" filter="url(#gold-bloom)">
+            <animateMotion dur="3.2s" repeatCount="indefinite" begin="0.7s"><mpath href="#p-tax-owner" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="attorney" data-to="owner" r="3.2" fill="#e4c990" filter="url(#gold-bloom)">
+            <animateMotion dur="2.7s" repeatCount="indefinite" begin="1.1s"><mpath href="#p-att-owner" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="owner" data-to="lender" r="3.4" fill="#f5e3b8" filter="url(#gold-bloom)">
+            <animateMotion dur="2.6s" repeatCount="indefinite" begin="0.4s"><mpath href="#p-owner-lender" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="owner" data-to="tenant" r="3.4" fill="#f5e3b8" filter="url(#gold-bloom)">
+            <animateMotion dur="2.6s" repeatCount="indefinite" begin="1.3s"><mpath href="#p-owner-tenant" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="owner" data-to="investor" r="3.4" fill="#f5e3b8" filter="url(#gold-bloom)">
+            <animateMotion dur="3.0s" repeatCount="indefinite" begin="0.8s"><mpath href="#p-owner-investor" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="owner" data-to="broker" r="3.4" fill="#f5e3b8" filter="url(#gold-bloom)">
+            <animateMotion dur="3.0s" repeatCount="indefinite" begin="1.6s"><mpath href="#p-owner-broker" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="tenant" data-to="pm" r="3.1" fill="#c8a96e" filter="url(#gold-bloom)">
+            <animateMotion dur="2.8s" repeatCount="indefinite" begin="0.5s"><mpath href="#p-tenant-pm" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="tenant" data-to="broker" r="3.1" fill="#c8a96e" filter="url(#gold-bloom)">
+            <animateMotion dur="2.8s" repeatCount="indefinite" begin="1.4s"><mpath href="#p-tenant-broker" /></animateMotion>
+          </circle>
+          <circle class="flow-packet" data-from="broker" data-to="investor" r="3.6" fill="#e4c990" filter="url(#gold-bloom)">
+            <animateMotion dur="4.2s" repeatCount="indefinite" begin="0.2s"><mpath href="#p-broker-investor" /></animateMotion>
+          </circle>
+        </svg>
+
+        <!-- Row 1 -->
+        <a class="node node-pm" data-role="pm" href="/?desk=tenant-pm&focus=pm#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Operations</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Property manager</div>
+          <div class="node-sub">Keeps the books &amp; vendor controls</div>
+        </a>
+
+        <a class="node node-attorney" data-role="attorney" href="/?desk=diligence&focus=attorney#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Legal Counsel</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Attorney</div>
+          <div class="node-sub">Verifies quotes &amp; finds what disagrees</div>
+        </a>
+
+        <a class="node node-tax" data-role="tax" href="/?desk=tax&focus=tax#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Tax Equity</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Tax consultant</div>
+          <div class="node-sub">Protests county values (§41.43 / §42.26)</div>
+        </a>
+
+        <!-- Row 2 -->
+        <a class="node node-tenant" data-role="tenant" href="/?desk=tenant-pm&focus=tenant#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Occupier</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Tenant</div>
+          <div class="node-sub">Tracks leases, estoppels &amp; CAM costs</div>
+        </a>
+
+        <a class="node node-owner" data-role="owner" href="/#owner" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Asset Command</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Owner</div>
+          <div class="node-sub">Certifies what goes out</div>
+        </a>
+
+        <a class="node node-lender" data-role="lender" href="/?desk=diligence&focus=lender#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Credit &amp; Debt</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Lender</div>
+          <div class="node-sub">Tests Merkle proofs, then relies</div>
+        </a>
+
+        <!-- Row 3 -->
+        <a class="node node-broker" data-role="broker" id="node-broker-link" href="/#broker" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Advisory</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Broker</div>
+          <div class="node-sub">Lists, markets &amp; closes mandates</div>
+        </a>
+
+        <a class="node node-investor" data-role="investor" href="/?desk=diligence&focus=investor#stakeholders" target="_blank" rel="noopener">
+          <div class="node-top">
+            <span class="node-kicker">Capital Markets</span>
+            <span class="node-arrow">↗</span>
+          </div>
+          <div class="node-name">Investor</div>
+          <div class="node-sub">Underwrites, relies &amp; bids LOIs</div>
+        </a>
+      </div>
+
+      <div class="briefing" id="flow-inspector">
+        <div class="briefing-copy" id="inspector-text">
+          <strong>Live Information Flow:</strong> Hover any stakeholder node to trace its verified hand-offs, or click to enter its live workspace directly.
+        </div>
+        <div class="briefing-actions">
+          <a class="btn btn-gold btn-sm" id="btn-inspect-broker-site" href="/broker-site.html" target="_blank" rel="noopener">Live Brokerage Website ↗</a>
+          <a class="btn btn-ghost btn-sm" href="/#owner" target="_blank" rel="noopener">Owner Hub ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROSPECT CALL REBRANDER + COMPANION LIVE SURFACES -->
+    <div class="lower-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Prospect Brokerage Call Rebrander</h2>
+          <span class="panel-kicker">White-Label Prep</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--text-soft);">
+          Pre-brand the live public brokerage website and Broker Deal OS for any commercial brokerage prior to a partner call—complete with HCAD parcel intelligence and the embedded Gemini 3 Flash Deal Concierge.
+        </p>
+        <div class="presets">
+          <button class="preset-btn" data-firm="Bayou Commercial Partners" data-domain="bayoucommercial.com" data-theme="portfolio">Bayou Commercial</button>
+          <button class="preset-btn" data-firm="Stream Realty Houston" data-domain="streamrealty.com" data-theme="slate">Stream Realty</button>
+          <button class="preset-btn" data-firm="NewQuest Commercial" data-domain="newquest.com" data-theme="emerald">NewQuest</button>
+          <button class="preset-btn" data-firm="Partners Real Estate" data-domain="partnersrealestate.com" data-theme="portfolio">Partners RE</button>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="c-firm">Prospect Brokerage</label>
+            <input id="c-firm" type="text" value="Bayou Commercial Partners" />
+          </div>
+          <div class="field">
+            <label for="c-domain">Domain</label>
+            <input id="c-domain" type="text" value="bayoucommercial.com" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="c-theme">Editorial Theme</label>
+          <select id="c-theme">
+            <option value="portfolio">Portfolio Navy &amp; Champagne Gold</option>
+            <option value="slate">Architectural Slate</option>
+            <option value="emerald">Institutional Emerald</option>
+          </select>
+        </div>
+        <div class="cta-row">
+          <a id="btn-launch-site" class="btn btn-gold" href="/broker-site.html" target="_blank" rel="noopener">Open Branded Website ↗</a>
+          <a id="btn-launch-os" class="btn btn-ghost" href="/#broker" target="_blank" rel="noopener">Open Deal OS ↗</a>
+          <button id="btn-copy-custom" class="btn btn-ghost" type="button">Copy Prospect URL</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Platform Intelligence &amp; Data Surfaces</h2>
+          <span class="panel-kicker">Production Live</span>
+        </div>
+        <div class="surface-list">
+          <a class="surface-item" href="/#admin" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Brokerage CMS, Team Admin &amp; AI-Bot Analytics</div>
+              <div class="surface-sub">Compliance copy-guard &middot; live GPTBot / ClaudeBot / PerplexityBot crawl metrics</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="/#houston" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Greater Houston Parcel Map &amp; HCAD Comps</div>
+              <div class="surface-sub">5-year appraisal roll history, taxing jurisdictions &amp; $/SF equity medians</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="/#ai" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Vertex AI Gemini 3 Flash CRE Analyst</div>
+              <div class="surface-sub">Deterministic tool execution trace with Texas statutory guardrails</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="/#exchange" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">RFC 6962 Cryptographic Closing Custody</div>
+              <div class="surface-sub">Tamper-evident Merkle rent rolls, estoppels &amp; reliance receipts</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="/#exchange" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">FactLot Packets Composer, Inbox &amp; Thread Timeline</div>
+              <div class="surface-sub">Compose, seal, send zero-account links &amp; inspect immutable v1 &rarr; v2 diffs</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="/packet.html?t=demo_pitch_portway_v1" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Live Sealed Packet #1: Houston Industrial Listing Pitch &amp; BPO</div>
+              <div class="surface-sub">Zero-account WebCrypto Ed25519 + RFC 6962 verifier &amp; TREC 22 TAC §535.17 notice</div>
+            </div>
+            <span class="surface-go">VERIFY ↗</span>
+          </a>
+          <a class="surface-item" href="/packet.html?t=demo_estoppel_sabine_v1" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Live Sealed Packet #2: Single-Tenant Estoppel (v1 &rarr; v2 Diff)</div>
+              <div class="surface-sub">Suite 100 isolated estoppel showing Fact #4 dispute, v2 diff &amp; Tenant confirmation</div>
+            </div>
+            <span class="surface-go">VERIFY ↗</span>
+          </a>
+          <a class="surface-item" href="/packet.html?t=demo_tax_energy_v1" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Live Sealed Packet #3: Harris County Tax §42.26 Review</div>
+              <div class="surface-sub">Deterministic @factlot/calc unequal-appraisal median across 3 Harris County peers</div>
+            </div>
+            <span class="surface-go">VERIFY ↗</span>
+          </a>
+          <a class="surface-item" href="/#growth" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">Developer API Keys, Metering &amp; PQL Console</div>
+              <div class="surface-sub">Self-serve keys, runaway-agent circuit breakers &amp; brokerage domain signals</div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+          <a class="surface-item" href="https://factlot.com/" target="_blank" rel="noopener">
+            <div>
+              <div class="surface-title">FactLot.com Flagship &amp; AI Connectors Hub</div>
+              <div class="surface-sub">Public CRE fact layer, interactive calculators &amp; <code>/connect/</code></div>
+            </div>
+            <span class="surface-go">OPEN ↗</span>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <!-- COPY-PASTE AI AGENT ENDPOINTS -->
+    <section class="panel endpoints-panel">
+      <div class="panel-head">
+        <h2>AI Agent &amp; MCP Endpoints</h2>
+        <span class="panel-kicker">54 / 54 Multi-Vendor Conformance Verified</span>
+      </div>
+      <div class="endpoint-grid">
+        <div class="endpoint-row">
+          <div class="endpoint-meta">
+            <div class="endpoint-label">Hosted Remote MCP (Keyless)</div>
+            <div class="endpoint-val">https://api.factlot.com/mcp</div>
+          </div>
+          <button class="btn btn-ghost btn-sm copy-btn" data-copy="https://api.factlot.com/mcp">Copy</button>
+        </div>
+        <div class="endpoint-row">
+          <div class="endpoint-meta">
+            <div class="endpoint-label">OAuth 2.1 MCP (Claude / ChatGPT / Gemini)</div>
+            <div class="endpoint-val">https://api.factlot.com/mcp/signin</div>
+          </div>
+          <button class="btn btn-ghost btn-sm copy-btn" data-copy="https://api.factlot.com/mcp/signin">Copy</button>
+        </div>
+        <div class="endpoint-row">
+          <div class="endpoint-meta">
+            <div class="endpoint-label">Google A2A Agent Discovery Card</div>
+            <div class="endpoint-val">https://factlot.com/.well-known/agent.json</div>
+          </div>
+          <button class="btn btn-ghost btn-sm copy-btn" data-copy="https://factlot.com/.well-known/agent.json">Copy</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">Copied to clipboard</div>
+
+  <script>
+    const ROLE_INFO = {
+      owner: {
+        title: "Owner — Asset Command",
+        detail: "Seals outbound FactLot Packets: receives books from PM, legal checks from Attorney, and tax reviews from Tax Consultant; dispatches Sealed Rent Roll and Single-Tenant Estoppel Packets to Lender, Tenant, Investor, and Broker."
+      },
+      pm: {
+        title: "Property manager — Operations",
+        detail: "Drafts Rent Roll & Estoppel Packets for Owner sealing, sends Rent Statement & CAM Reconciliation Packets directly to Tenants, enforces expired Vendor COI hard-gates (HTTP 422), and resolves Tenant CAM disputes."
+      },
+      attorney: {
+        title: "Attorney — Legal Counsel",
+        detail: "Executes zero-LLM verbatim lease quote verification and exclusive-use conflict screening, and verifies WebCrypto Ed25519 + RFC 6962 Packet seals before recording counsel reliance."
+      },
+      tax: {
+        title: "Tax consultant — Tax Equity",
+        detail: "Seals Tex. Tax Code §41.43 / §42.26 unequal-appraisal Tax Review & ARB Evidence Packets from live HCAD rolls, tracks statutory §41.44 protest deadlines, and syncs settlements to the Owner Hub."
+      },
+      tenant: {
+        title: "Tenant — Occupier Portal",
+        detail: "Strictly isolated single-tenant workspace: receives Single-Tenant Estoppel & CAM Reconciliation Packets (with open-dispute waiver safeguards), confirms or disputes line-item facts, and receives Tenant Space Comparison Packets from Broker."
+      },
+      lender: {
+        title: "Lender — Credit & Debt",
+        detail: "Independently recomputes SHA-256 RFC 6962 Merkle roots and Ed25519 signatures in the browser across Sealed Rent Roll and Tenant-Confirmed Estoppel Packets, recording version-pinned reliance receipts."
+      },
+      broker: {
+        title: "Broker — Advisory & Deal OS",
+        detail: "Seals Listing Pitch BPO/CMA Packets (22 TAC §535.17 compliant), Tenant Comparison Packets, and NDA-gated Offering Packets; manages 8-stage Houston pipeline, TXR-1801 Feasibility, TREC Intermediary, Reported Houston Comps Vault, and 0058 commission caps."
+      },
+      investor: {
+        title: "Investor — Capital Markets",
+        detail: "Unlocks NDA-gated Offering Packets with zero account required, verifies honest provenance badges in browser WebCrypto, and submits version-pinned acquisition or lease LOIs straight into Broker Deal OS."
+      }
+    };
+
+    const nodes = [...document.querySelectorAll(".node[data-role]")];
+    const lines = [...document.querySelectorAll(".flow-line")];
+    const packets = [...document.querySelectorAll(".flow-packet")];
+    const inspectorText = document.getElementById("inspector-text");
+    const defaultInspector = inspectorText.innerHTML;
+
+    function highlightRole(role) {
+      if (!role) {
+        nodes.forEach((n) => n.classList.remove("dim"));
+        lines.forEach((l) => {
+          l.classList.remove("active", "dim");
+          l.setAttribute("marker-end", "url(#arrow-dim)");
+        });
+        packets.forEach((p) => p.classList.remove("dim"));
+        inspectorText.innerHTML = defaultInspector;
+        return;
+      }
+      const connected = new Set([role]);
+      lines.forEach((l) => {
+        const match = l.dataset.from === role || l.dataset.to === role;
+        l.classList.toggle("active", match);
+        l.classList.toggle("dim", !match);
+        l.setAttribute("marker-end", match ? "url(#arrow-gold)" : "url(#arrow-dim)");
+        if (match) {
+          connected.add(l.dataset.from);
+          connected.add(l.dataset.to);
+        }
+      });
+      packets.forEach((p) => {
+        const match = p.dataset.from === role || p.dataset.to === role;
+        p.classList.toggle("dim", !match);
+      });
+      nodes.forEach((n) => n.classList.toggle("dim", !connected.has(n.dataset.role)));
+      const info = ROLE_INFO[role];
+      if (info) inspectorText.innerHTML = `<strong>${info.title}:</strong> ${info.detail}`;
+    }
+
+    nodes.forEach((n) => {
+      n.addEventListener("mouseenter", () => highlightRole(n.dataset.role));
+      n.addEventListener("focus", () => highlightRole(n.dataset.role));
+      n.addEventListener("mouseleave", () => highlightRole(null));
+      n.addEventListener("blur", () => highlightRole(null));
+    });
+
+    const firmEl = document.getElementById("c-firm");
+    const domainEl = document.getElementById("c-domain");
+    const themeEl = document.getElementById("c-theme");
+    const launchSite = document.getElementById("btn-launch-site");
+    const launchOs = document.getElementById("btn-launch-os");
+    const inspectSite = document.getElementById("btn-inspect-broker-site");
+    const heroSite = document.getElementById("hero-broker-site");
+    const brokerNode = document.getElementById("node-broker-link");
+    const toast = document.getElementById("toast");
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window._t);
+      window._t = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function buildQuery() {
+      const qs = new URLSearchParams();
+      if (firmEl.value.trim()) qs.set("firm", firmEl.value.trim());
+      if (domainEl.value.trim()) qs.set("domain", domainEl.value.trim());
+      if (themeEl.value) qs.set("theme", themeEl.value);
+      return qs.toString();
+    }
+
+    function syncLinks() {
+      const q = buildQuery();
+      const siteHref = `/broker-site.html${q ? "?" + q : ""}`;
+      const osHref = `/${q ? "?" + q : ""}#broker`;
+      launchSite.href = siteHref;
+      inspectSite.href = siteHref;
+      heroSite.href = siteHref;
+      launchOs.href = osHref;
+      brokerNode.href = osHref;
+    }
+
+    [firmEl, domainEl, themeEl].forEach((el) => el.addEventListener("input", syncLinks));
+    document.querySelectorAll(".preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        firmEl.value = btn.dataset.firm || "";
+        domainEl.value = btn.dataset.domain || "";
+        themeEl.value = btn.dataset.theme || "portfolio";
+        syncLinks();
+        showToast(`Rebranded demos for ${firmEl.value}`);
+      });
+    });
+
+    document.getElementById("btn-copy-custom").addEventListener("click", async () => {
+      const fullUrl = `${window.location.origin}${launchSite.getAttribute("href")}`;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+        showToast(`Copied prospect URL for ${firmEl.value}`);
+      } catch {
+        showToast(fullUrl);
+      }
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy || "");
+          showToast("Copied to clipboard");
+        } catch {
+          showToast(btn.dataset.copy || "");
+        }
+      });
+    });
+
+    syncLinks();
+
+    fetch("/app?op=stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const count = d?.parcels ?? d?.total_parcels ?? d?.stats?.parcels;
+        if (count) {
+          document.getElementById("pill-parcels").textContent = `${Number(count).toLocaleString()} Parcels Live`;
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

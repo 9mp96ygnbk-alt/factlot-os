@@ -15,6 +15,7 @@ export interface AuthContext {
   firebaseUid: string;
   userId: string;
   email: string;
+  emailVerified?: boolean;
   orgId: string;
   role: StakeholderRole;
 }
@@ -22,7 +23,7 @@ export interface AuthContext {
 export async function verifyFirebaseToken(
   token: string,
   firebaseProjectId: string,
-): Promise<{ uid: string; email: string; orgId?: string; role?: StakeholderRole }> {
+): Promise<{ uid: string; email: string; emailVerified: boolean; orgId?: string; role?: StakeholderRole }> {
   const { payload } = await jwtVerify(token, FIREBASE_JWKS, {
     issuer: `https://securetoken.google.com/${firebaseProjectId}`,
     audience: firebaseProjectId,
@@ -31,12 +32,13 @@ export async function verifyFirebaseToken(
   const uid = typeof payload.sub === "string" ? payload.sub : "";
   const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
   if (!uid || !email) throw new Error("Firebase token missing sub or email");
+  const emailVerified = payload.email_verified === true;
   const rawRole = typeof payload.role === "string" ? payload.role : undefined;
   const role = rawRole && (STAKEHOLDER_ROLES as readonly string[]).includes(rawRole)
     ? (rawRole as StakeholderRole)
     : undefined;
   const orgId = typeof payload.org_id === "string" ? payload.org_id : undefined;
-  return { uid, email, orgId, role };
+  return { uid, email, emailVerified, orgId, role };
 }
 
 /**
@@ -63,6 +65,7 @@ export async function resolveAuthFromRequest(
       firebaseUid: claims.uid,
       userId: claims.uid,
       email: claims.email,
+      emailVerified: claims.emailVerified,
       orgId: requestedOrg,
       role: claims.role,
     };
@@ -88,7 +91,7 @@ export async function resolveAuthFromRequest(
     await client.query("COMMIT");
     const role = mRes.rows[0]?.role;
     if (!role) return null;
-    return { firebaseUid: claims.uid, userId, email: claims.email, orgId: requestedOrg, role };
+    return { firebaseUid: claims.uid, userId, email: claims.email, emailVerified: claims.emailVerified, orgId: requestedOrg, role };
   } catch {
     await client.query("ROLLBACK").catch(() => undefined);
     return null;

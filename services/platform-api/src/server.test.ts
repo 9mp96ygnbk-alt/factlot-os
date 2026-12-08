@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createPlatformApp } from "./server.ts";
 import { computeCommissionSplit } from "./routes-broker.ts";
+import { DEMO_BROKER_ORG_ID, DEMO_OWNER_ORG_ID } from "./workspace-store.ts";
 
 describe("Commission Split Arithmetic (0058)", () => {
   it("respects annual house cap accurately when crossing cap mid-deal", () => {
@@ -103,10 +104,21 @@ describe("Custom-Domain Multi-Tenant Public Website SSR", () => {
 });
 
 describe("Owner Asset OS Live CRE Backend Bridge", () => {
-  const app = createPlatformApp({ appPool: null, sitePool: null });
+  const demoApp = createPlatformApp({ appPool: null, sitePool: null });
+  const ownerApp = createPlatformApp({
+    appPool: null,
+    sitePool: null,
+    testBypassAuth: {
+      firebaseUid: "uid_owner_1",
+      userId: "00000000-0000-4000-8000-000000000101",
+      email: "elena@gulfcoastindustrial.example",
+      orgId: DEMO_OWNER_ORG_ID,
+      role: "owner",
+    },
+  });
 
   it("returns portfolio workspace with deterministic WALT, integer-cent rent roll, and rollover ladder", async () => {
-    const res = await app.request("http://localhost/api/v1/owner/workspace");
+    const res = await demoApp.request("http://localhost/api/v1/owner/workspace");
     assert.equal(res.status, 200);
     const body = (await res.json()) as {
       ok: boolean;
@@ -123,7 +135,7 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
   });
 
   it("runs deterministic CAM reconciliation via @factlot/calc", async () => {
-    const res = await app.request("http://localhost/api/v1/owner/cam/reconcile", {
+    const res = await demoApp.request("http://localhost/api/v1/owner/cam/reconcile", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ year: 2026, pro_rata_share: 0.34, actual_occupancy: 0.88, cap_rate: 0.05, estimates_paid: 92000 }),
@@ -135,8 +147,15 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
     assert.ok(typeof body.result.tenant_charge === "number");
   });
 
-  it("certifies an RFC 6962 Merkle custody package and publishes a verified mandate to Broker OS", async () => {
-    const cRes = await app.request("http://localhost/api/v1/owner/exchanges/certify", {
+  it("blocks unauthenticated demo writes and allows authenticated Owner to certify rent roll & publish mandate", async () => {
+    const demoBlocked = await demoApp.request("http://localhost/api/v1/owner/exchanges/certify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ property_id: "prop_portway", kind: "rent_roll", counterparty: "Senior Lender" }),
+    });
+    assert.equal(demoBlocked.status, 403);
+
+    const cRes = await ownerApp.request("http://localhost/api/v1/owner/exchanges/certify", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ property_id: "prop_portway", kind: "rent_roll", counterparty: "Senior Lender" }),
@@ -146,7 +165,7 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
     assert.equal(cBody.ok, true);
     assert.ok(cBody.custody_package.merkle_root.length > 20);
 
-    const mRes = await app.request("http://localhost/api/v1/owner/mandates/publish", {
+    const mRes = await ownerApp.request("http://localhost/api/v1/owner/mandates/publish", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ property_id: "prop_energy", mandate_type: "Investment Disposition" }),
@@ -160,11 +179,21 @@ describe("Owner Asset OS Live CRE Backend Bridge", () => {
 });
 
 describe("Broker Website CMS & Brokerage Admin Engine", () => {
-  const app = createPlatformApp({ appPool: null, sitePool: null });
+  const brokerApp = createPlatformApp({
+    appPool: null,
+    sitePool: null,
+    testBypassAuth: {
+      firebaseUid: "uid_broker_1",
+      userId: "00000000-0000-4000-8000-000000000102",
+      email: "marcus@bayoucommercial.example",
+      orgId: DEMO_BROKER_ORG_ID,
+      role: "broker",
+    },
+  });
 
-  it("adds a real estate agent, publishes a new property listing live, and exposes only published items on public-site", async () => {
+  it("adds a real estate agent, enforces written listing agreement gate on publish, and exposes only published items on public-site", async () => {
     // 1. Add licensed agent in Brokerage Admin
-    const agRes = await app.request("http://localhost/api/v1/broker/workspace/agents", {
+    const agRes = await brokerApp.request("http://localhost/api/v1/broker/workspace/agents", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -182,14 +211,15 @@ describe("Broker Website CMS & Brokerage Admin Engine", () => {
     const agBody = (await agRes.json()) as { ok: boolean; agent: { id: string; name: string } };
     assert.equal(agBody.ok, true);
 
-    // 2. Add a draft property first -> should NOT appear on public-site yet
-    const draftRes = await app.request("http://localhost/api/v1/broker/workspace/listings", {
+    // 2. Add a draft property first (explicit sf + record_id required; zero invented defaults) -> should NOT appear on public-site yet
+    const draftRes = await brokerApp.request("http://localhost/api/v1/broker/workspace/listings", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         name: "Katy Cross-Dock Center",
         submarket: "Katy / West Houston",
         address: "24500 Kingsland Blvd · Katy, TX 77494",
+        record_id: "par_GKAQ9YCGEMN95",
         asset_class: "industrial",
         listing_type: "for_lease",
         price_main: "$11.25 / SF NNN",
@@ -202,22 +232,29 @@ describe("Broker Website CMS & Brokerage Admin Engine", () => {
     const draftBody = (await draftRes.json()) as { ok: boolean; listing: { id: string; status: string } };
     assert.equal(draftBody.listing.status, "draft");
 
-    const pubBefore = (await (await app.request("http://localhost/api/v1/broker/public-site")).json()) as {
+    const pubBefore = (await (await brokerApp.request("http://localhost/api/v1/broker/public-site")).json()) as {
       listings: Array<{ id: string }>;
       agents: Array<{ name: string }>;
     };
     assert.ok(!pubBefore.listings.some((l) => l.id === draftBody.listing.id), "Draft listing must NOT leak to public site");
     assert.ok(pubBefore.agents.some((a) => a.name === "Devon Brooks"), "Public agent must appear on public site");
 
-    // 3. Publish listing live -> MUST now appear on public-site
-    const pubToggle = await app.request(`http://localhost/api/v1/broker/workspace/listings/${draftBody.listing.id}`, {
+    // 3. Attempting to publish without signed listing agreement is gated (422), then succeeds with listing_agreement_signed: true
+    const blockedPub = await brokerApp.request(`http://localhost/api/v1/broker/workspace/listings/${draftBody.listing.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status: "published" }),
     });
+    assert.equal(blockedPub.status, 422);
+
+    const pubToggle = await brokerApp.request(`http://localhost/api/v1/broker/workspace/listings/${draftBody.listing.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ status: "published", listing_agreement_signed: true }),
+    });
     assert.equal(pubToggle.status, 200);
 
-    const pubAfter = (await (await app.request("http://localhost/api/v1/broker/public-site")).json()) as {
+    const pubAfter = (await (await brokerApp.request("http://localhost/api/v1/broker/public-site")).json()) as {
       listings: Array<{ id: string; agent_name: string }>;
     };
     const liveItem = pubAfter.listings.find((l) => l.id === draftBody.listing.id);

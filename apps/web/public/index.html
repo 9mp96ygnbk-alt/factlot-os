@@ -30,7 +30,7 @@
         <button class="nav-tab" data-view="growth">Growth &amp; API</button>
         <button class="nav-tab" data-view="houston">Houston</button>
         <button class="nav-tab" data-view="ai">AI Analyst</button>
-        <button class="nav-tab" data-view="exchange">Custody</button>
+        <button class="nav-tab" data-view="exchange">Packets</button>
       </nav>
 
       <div class="topbar-actions">
@@ -167,6 +167,117 @@
           </div>
         </div>
         <div class="kanban" id="broker-kanban"></div>
+      </div>
+
+      <!-- Houston CRE Broker Closing, TXR-1801 Feasibility, TREC Intermediary & Reported Comparables Vault -->
+      <div class="grid-2-eq" id="houston-broker-workflows-mount">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Houston Closing, TXR-1801 Feasibility &amp; TREC Tracker</h2>
+              <div class="muted">Manage 8-stage pipeline progression, Tex. Occ. Code §1101.806 representation agreements, §§1101.559–.560 Intermediary status, Title GF#, Houston deed-restriction/flood/MUD-PID diligence, and IRC §1031 45/180-day deadlines.</div>
+            </div>
+            <span class="tag gold">Houston CRE</span>
+          </div>
+          <form id="hou-closing-form" class="form-stack" style="margin-top:0">
+            <div class="form-row-2">
+              <div class="field">
+                <label>Select Mandate / Deal</label>
+                <select id="hou-closing-deal-select"></select>
+              </div>
+              <div class="field">
+                <label>Transaction Stage (8-Stage Lifecycle)</label>
+                <select name="stage">
+                  <option value="prospecting">Prospecting</option>
+                  <option value="pitch_sent">Pitch Sent (Packet)</option>
+                  <option value="touring">Touring / Marketing</option>
+                  <option value="loi_negotiation">LOI Negotiation</option>
+                  <option value="contract">Under Contract (TXR-1801)</option>
+                  <option value="feasibility">Feasibility Period</option>
+                  <option value="closing">Escrow / Closing</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-2">
+              <label class="check-row" style="margin:0"><input type="checkbox" name="rep_signed" /><span>Written Rep Agreement (§1101.806)</span></label>
+              <label class="check-row" style="margin:0"><input type="checkbox" name="intermediary_active" /><span>TREC Intermediary (§§1101.559–.560)</span></label>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Contract Effective Date</label><input type="date" name="effective_on" /></div>
+              <div class="field"><label>Feasibility (Days)</label><input type="number" name="feasibility_days" min="0" placeholder="e.g. 45" /></div>
+              <div class="field"><label>Target Closing Date</label><input type="date" name="closing_on" /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label>Title Company</label><input name="title_company" placeholder="e.g. Stewart Title Commercial Houston" /></div>
+              <div class="field"><label>Escrow / GF Number</label><input name="gf_number" placeholder="e.g. GF-2026-48201-99" /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field">
+                <label>Houston Deed Restrictions</label>
+                <select name="deed_restrictions">
+                  <option value="pending">Pending Title Review</option>
+                  <option value="cleared">Cleared (Unrestricted)</option>
+                  <option value="restricted">Commercial Use Verified</option>
+                </select>
+              </div>
+              <div class="field"><label>FEMA / Harris Flood Zone</label><input name="flood_zone" placeholder="Zone X (500-yr)" /></div>
+              <div class="field"><label>MUD / PID / TIRZ District</label><input name="mud_pid" placeholder="None / Harris MUD #..." /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Co-op Brokerage Firm</label><input name="coop_firm" placeholder="Cooperating Broker Firm" /></div>
+              <div class="field"><label>Co-op TREC License #</label><input name="coop_license" placeholder="TX #..." /></div>
+              <div class="field"><label>1031 Relinquished Close</label><input type="date" name="relinquished_close" /></div>
+            </div>
+            <div id="hou-closing-computed-summary" class="muted" style="font-size:0.76rem;padding:0.45rem 0.65rem;background:var(--surface-2);border-radius:8px;border:1px solid var(--border)"></div>
+            <button type="submit" class="btn btn-gold btn-sm">Save Houston Closing &amp; Diligence Terms</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Houston Sale &amp; Lease Comparables Vault</h2>
+              <div class="muted">Texas is a non-disclosure state: private sale &amp; lease comparables are stored under your firm's RLS and labeled honestly as <strong>Reported</strong>, <strong>Checked by a person</strong>, or <strong>Extracted</strong> — never as Public Record.</div>
+            </div>
+            <span class="tag warn">TX Non-Disclosure Honest</span>
+          </div>
+          <form id="hou-add-comp-form" class="form-stack" style="margin-top:0;margin-bottom:0.75rem">
+            <div class="form-row-3">
+              <div class="field"><label>Kind</label><select name="comp_kind"><option value="sale">Sale Comp</option><option value="lease">Lease Comp</option></select></div>
+              <div class="field"><label>Property Name *</label><input name="property_name" placeholder="e.g. Bayport Rail Hub" required /></div>
+              <div class="field"><label>Submarket</label><input name="submarket" value="East-Southeast Industrial" /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Address *</label><input name="address" placeholder="Pasadena / Houston, TX" required /></div>
+              <div class="field"><label>Asset Class</label><select name="asset_class"><option value="industrial">Industrial</option><option value="office">Office</option><option value="retail">Retail</option><option value="multifamily">Multifamily</option></select></div>
+              <div class="field"><label>Area (SF)</label><input name="area_sf" type="number" min="1" placeholder="e.g. 125000" /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Sale Price ($)</label><input name="sale_price_dollars" type="number" min="1" placeholder="If sale comp" /></div>
+              <div class="field"><label>Cap Rate (%)</label><input name="cap_rate_pct" type="number" step="0.01" placeholder="e.g. 6.20" /></div>
+              <div class="field"><label>Lease Rate ($/SF/yr)</label><input name="annual_rent_psf_dollars" type="number" step="0.01" placeholder="If lease comp" /></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label>Honest Provenance Label *</label>
+                <select name="provenance_label">
+                  <option value="reported">Reported (Broker / Counterparty Note)</option>
+                  <option value="checked_by_person">Checked by a person (Closing Statement / Lease)</option>
+                  <option value="extracted">Extracted (Uploaded PDF)</option>
+                </select>
+              </div>
+              <div class="field"><label>Source Citation *</label><input name="source_citation" placeholder="e.g. Closing HUD-1 / Executed Lease Abstract" required /></div>
+            </div>
+            <button type="submit" class="btn btn-emerald btn-sm">+ Log Houston Comparable</button>
+          </form>
+          <div style="overflow-x:auto;max-height:230px;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Comparable</th><th>Kind</th><th class="num">Reported Terms</th><th>Badge</th><th>Source</th></tr></thead>
+              <tbody id="hou-comps-tbody"><tr><td colspan="5" class="muted">Loading Houston comparables vault...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- Bottom Split: Custom-Domain Studio + Commission Waterfall | AI Draft Queue -->
@@ -480,7 +591,7 @@
                 <th>Property &amp; Record ID</th>
                 <th>Offering Terms</th>
                 <th>Area &amp; Specs</th>
-                <th>Listing Agent</th>
+                <th>Listing Broker / Advisor</th>
                 <th>Website Status</th>
                 <th>Actions</th>
               </tr>
@@ -1144,43 +1255,150 @@
     </section>
 
     <!-- =========================================================
-         VIEW 5: CRYPTOGRAPHIC CUSTODY EXCHANGE
+         VIEW 5: SEALED FACTLOT PACKETS ("SEALED ON FACTLOT")
          ========================================================= -->
     <section class="view" id="view-exchange">
       <div class="page-hero">
         <div>
-          <div class="page-kicker">Physically Isolated Regional HA PostgreSQL &middot; cre-custody-pg</div>
-          <h1 class="page-title">Cryptographic Custody Exchange</h1>
+          <div class="page-kicker">Sealed on FactLot &middot; RFC 8785 Canonical JSON + RFC 6962 Merkle Tree + WebCrypto Ed25519</div>
+          <h1 class="page-title">FactLot Packets</h1>
           <p class="page-sub">
-            RFC 6962 Merkle-verified Tenant Estoppels, Certified Rent Rolls, and CAM Reconciliations. Counterparties confirm &amp; e-sign on mobile; lenders record auditable reliance in minutes.
+            One unified cryptographic packet engine for Listing Pitches (with 22 TAC §535.17 TREC BPO compliance), Tenant Space Comparisons, Harris County Tax Reviews, NDA-Gated Offering Packets, Single-Tenant Estoppels, and Rent Rolls — recipients verify and respond with zero account required.
           </p>
         </div>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-          <button class="btn btn-secondary" id="btn-ex-stats">Refresh Live Metrics</button>
-          <a class="btn btn-gold" href="https://record.factlot.com/#/exchange" target="_blank">Open Custody Builder &#8599;</a>
+          <button class="btn btn-secondary" id="btn-ex-stats">Refresh Packets</button>
+          <a class="btn btn-gold" href="/packet.html?t=demo_pitch_portway_v1" target="_blank">Open Live Sealed Listing Pitch &#8599;</a>
         </div>
       </div>
 
-      <section class="kpis" id="ex-kpis">
-        <div class="kpi"><div class="kpi-label">National Backbone Parcels</div><div class="kpi-val num" id="kpi-nat-parcels">2.08M</div><div class="kpi-sub">46.8M BigQuery rows &middot; 46.6 GB</div></div>
-        <div class="kpi"><div class="kpi-label">Custody Packages</div><div class="kpi-val gold num" id="ex-packages">—</div><div class="kpi-sub">Canonical RFC 8785 bundles</div></div>
-        <div class="kpi"><div class="kpi-label">Live Reliances</div><div class="kpi-val emerald num" id="kpi-reliances">—</div><div class="kpi-sub" id="kpi-demo-rel">Loading live custody metrics...</div></div>
-        <div class="kpi"><div class="kpi-label">Disputed Packages</div><div class="kpi-val num" id="ex-disputed">—</div><div class="kpi-sub">Zero-ambiguity audit trail</div></div>
-        <div class="kpi"><div class="kpi-label">Verified Corrections</div><div class="kpi-val num" id="ex-corrections">—</div><div class="kpi-sub">Signed revision history</div></div>
-      </section>
+      <!-- 3 Live Cryptographically Sealed Showcase Links -->
+      <div class="grid-3" style="margin-bottom:1.1rem">
+        <div class="card" style="margin:0;border-color:rgba(201,168,106,0.4)">
+          <div class="page-kicker">01 / Broker &rarr; Owner</div>
+          <h3 style="margin:0.25rem 0 0.35rem">Houston Industrial Listing Pitch &amp; BPO</h3>
+          <p class="muted" style="margin:0 0 0.7rem;font-size:0.8rem">HCAD 2026 public-record roll + Direct Cap @factlot/calc trace + Reported Houston comps + verbatim &ge;12pt TREC §535.17 disclaimer.</p>
+          <a class="btn btn-gold btn-sm" href="/packet.html?t=demo_pitch_portway_v1" target="_blank">Verify in Browser &#8599;</a>
+        </div>
+        <div class="card" style="margin:0;border-color:rgba(52,211,153,0.35)">
+          <div class="page-kicker">02 / Owner &rarr; Tenant &rarr; Lender</div>
+          <h3 style="margin:0.25rem 0 0.35rem">Single-Tenant Estoppel (v1 &rarr; v2 Diff)</h3>
+          <p class="muted" style="margin:0 0 0.7rem;font-size:0.8rem">Suite 100 isolated estoppel showing line-item dispute on Fact #4, immutable v2 re-seal diff, and Tenant confirmation receipt.</p>
+          <a class="btn btn-emerald btn-sm" href="/packet.html?t=demo_estoppel_sabine_v1" target="_blank">Inspect v1 &rarr; v2 Diff &#8599;</a>
+        </div>
+        <div class="card" style="margin:0">
+          <div class="page-kicker">03 / Tax Consultant &rarr; Owner</div>
+          <h3 style="margin:0.25rem 0 0.35rem">Harris County Tax §42.26 Review</h3>
+          <p class="muted" style="margin:0 0 0.7rem;font-size:0.8rem">Tex. Tax Code §41.43(b)(3) / §42.26(a)(3) median of 3 adjusted Harris County comparables ahead of the May 15 statutory deadline.</p>
+          <a class="btn btn-secondary btn-sm" href="/packet.html?t=demo_tax_energy_v1" target="_blank">Open Tax Packet &#8599;</a>
+        </div>
+      </div>
 
-      <div class="grid-3">
+      <div id="packets-workspace-mount">
+        <!-- Packet Composer -->
         <div class="card">
-          <h3>01 / Canonical Fact Bundle</h3>
-          <p class="muted" style="margin:0">Export rent rolls, lease abstracts, or estoppels directly from Owner Asset OS as deterministic RFC 8785 JSON with SHA-256 leaf hashes.</p>
+          <div class="card-head">
+            <div>
+              <h2>Compose &amp; Seal a FactLot Packet</h2>
+              <div class="muted">Zero invented defaults — every fact carries its explicit provenance badge (<strong>Public record</strong>, <strong>Checked by a person</strong>, <strong>Calculated</strong>, <strong>Extracted</strong>, <strong>Reported</strong>, or <strong>Inferred</strong>) and source citation.</div>
+            </div>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary btn-sm" data-pkt-preset="listing_pitch">Preset: Listing Pitch</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-pkt-preset="offering_package">Preset: Offering (NDA)</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-pkt-preset="estoppel">Preset: Single-Tenant Estoppel</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-pkt-preset="owner_review_tax">Preset: Harris Tax Review</button>
+            </div>
+          </div>
+
+          <div id="pkt-composer-form" class="form-stack" style="margin-top:0">
+            <div class="form-row-3">
+              <div class="field">
+                <label>Packet Type (10-Role RBAC Matrix)</label>
+                <select id="pkt-c-type">
+                  <option value="listing_pitch">Listing Pitch &amp; BPO/CMA (Broker/Agent &rarr; Owner)</option>
+                  <option value="tenant_comparison">Tenant Lease Comparison (Broker &rarr; Tenant)</option>
+                  <option value="offering_package">Offering Packet — Forced NDA (Broker &rarr; Buyer)</option>
+                  <option value="estoppel">Single-Tenant Lease Estoppel (Owner &rarr; Tenant/Lender)</option>
+                  <option value="rent_roll">Property Rent Roll (Owner &rarr; Lender/Buyer)</option>
+                  <option value="owner_review_tax">TX Tax Appraisal Review (Tax Consultant &rarr; Owner)</option>
+                  <option value="cam_reconciliation">Annual CAM Reconciliation (PM &rarr; Tenant)</option>
+                  <option value="rent_statement">Tenant Rent Statement (PM &rarr; Tenant)</option>
+                  <option value="owner_review_portfolio">Owner Portfolio Briefing (PM &rarr; Owner)</option>
+                  <option value="tax_evidence">ARB Hearing Tax Evidence (Tax Consultant/Owner)</option>
+                </select>
+              </div>
+              <div class="field"><label>Packet Title *</label><input id="pkt-c-title" value="Portway Logistics Center II — Exclusive Disposition Listing Pitch &amp; BPO" /></div>
+              <div class="field"><label>Subject FactLot URN *</label><input id="pkt-c-subject" value="fl:parcel:us-tx-48201-portway-ii" /></div>
+            </div>
+
+            <div id="pkt-c-trec-bpo-banner" class="notice" style="font-size:1rem;border-color:rgba(201,168,106,0.55)">
+              <strong>Mandatory TREC 22 TAC §535.17(c) BPO / CMA Statement (Auto-Sealed in &ge;12pt Type):</strong>
+              This represents an estimated sale price for this property. It is not the same as the opinion of value in an appraisal developed by a licensed appraiser under the Uniform Standards of Professional Appraisal Practice.
+            </div>
+
+            <div class="form-row-3">
+              <div class="field"><label>Linked FactLot Record ID (Optional)</label><input id="pkt-c-parcel" value="par_GKAQ9YCGEMN95" /></div>
+              <div class="field"><label>Optional Direct Cap NOI ($/yr)</label><input id="pkt-c-noi" type="number" value="1128000" placeholder="Runs @factlot/calc directCap" /></div>
+              <div class="field"><label>Optional Direct Cap Rate (decimal)</label><input id="pkt-c-cap" type="number" step="0.0005" value="0.0625" placeholder="e.g. 0.0625" /></div>
+            </div>
+
+            <div class="field"><label>Sender Cover Note</label><input id="pkt-c-note" value="Prepared for ownership review. Separates certified HCAD 2026 roll values from broker-reported Houston Port comps and direct-capitalization math." /></div>
+
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--text-dim)">Fact Rows (Label &middot; Value &middot; Unit &middot; Honest Badge &middot; Cited Source)</label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-pkt-add-fact">+ Add Fact Row</button>
+              </div>
+              <div id="pkt-composer-facts-rows"></div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary" data-seal-mode="draft">Save Draft</button>
+              <button type="button" class="btn btn-gold" data-seal-mode="seal">Seal Packet (RFC 6962 + Ed25519)</button>
+              <span id="pkt-composer-msg" style="font-size:0.8rem"></span>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <h3>02 / Mobile Counterparty Confirmation</h3>
-          <p class="muted" style="margin:0">Tenants, sellers, and property managers confirm or redline facts from any phone — cryptographically timestamped in <code>cre-custody-pg</code>.</p>
-        </div>
-        <div class="card">
-          <h3>03 / Auditable Lender &amp; Buyer Reliance</h3>
-          <p class="muted" style="margin:0">Acquirers, title companies, and debt funds verify Merkle inclusion proofs and record formal reliance to compress closing diligence.</p>
+
+        <!-- Thread & Version Diff Inspector Drawer -->
+        <div class="card" id="pkt-thread-drawer" style="display:none;border-color:rgba(201,168,106,0.55)"></div>
+
+        <!-- Sent Threads & Firm Packet Inbox -->
+        <div class="grid-2-eq">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Sent &amp; Draft Packet Threads</h2>
+                <div class="muted">Click <strong>Inspect Thread</strong> to mint zero-account recipient links, answer fact questions, seal immutable v2 updates, or recall.</div>
+              </div>
+              <span class="tag gold"><span id="ex-packages">3</span> threads</span>
+            </div>
+            <div style="overflow-x:auto">
+              <table>
+                <thead><tr><th>Packet &amp; Subject</th><th class="num">Ver</th><th>Status</th><th>Merkle Root</th><th>Action</th></tr></thead>
+                <tbody id="pkt-sent-tbody"><tr><td colspan="5" class="muted">Loading packet threads...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Firm Packet Inbox</h2>
+                <div class="muted">Packets shared with your firm or verified email — strictly isolated from the sender's internal workspace and other bidders.</div>
+              </div>
+              <div style="display:flex;gap:0.4rem;align-items:center">
+                <span class="tag green"><span id="kpi-reliances">3</span> received</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-pkt-claim-inbox">Claim Verified Email Packets</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto">
+              <table>
+                <thead><tr><th>Received Packet</th><th class="num">Ver</th><th>Status</th><th>Merkle Root</th><th>Open</th></tr></thead>
+                <tbody id="pkt-inbox-tbody"><tr><td colspan="5" class="muted">Loading firm packet inbox...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1255,7 +1473,7 @@
       <!-- DESK 1: TENANT & PROPERTY MANAGER PORTAL -->
       <div class="st-desk-panel" id="st-desk-tenant-pm">
         <div class="grid-2-eq">
-          <div class="card">
+          <div class="card" id="card-stakeholder-tenant">
             <div class="card-head">
               <div>
                 <h2>Scoped Tenant Self-Service Portal</h2>
@@ -1316,7 +1534,7 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" id="card-stakeholder-pm">
             <div class="card-head">
               <div>
                 <h2>Property Manager "Kitchen" &middot; Controls &amp; Owner Prep</h2>
@@ -1359,7 +1577,7 @@
 
       <!-- DESK 2: LENDER, INVESTOR & ATTORNEY DILIGENCE -->
       <div class="st-desk-panel" id="st-desk-diligence" style="display:none">
-        <div class="card">
+        <div class="card" id="card-stakeholder-lender">
           <div class="card-head">
             <div>
               <h2>Lender &amp; Attorney Cryptographic Custody Verification (RFC 6962)</h2>
@@ -1376,7 +1594,7 @@
         </div>
 
         <div class="grid-2-eq">
-          <div class="card">
+          <div class="card" id="card-stakeholder-investor">
             <div class="card-head">
               <div>
                 <h2>Investor Structured LOI Pipeline &rarr; Broker Deal OS</h2>
@@ -1411,7 +1629,7 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" id="card-stakeholder-attorney">
             <div class="card-head">
               <div>
                 <h2>CRE Attorney Zero-LLM Quote Verifier &amp; Exclusive-Use Check</h2>
@@ -1447,7 +1665,7 @@
 
       <!-- DESK 3: TEXAS TAX CONSULTANT WORKBENCH -->
       <div class="st-desk-panel" id="st-desk-tax" style="display:none">
-        <div class="card">
+        <div class="card" id="card-stakeholder-tax">
           <div class="card-head">
             <div>
               <h2>Texas Tax Code &sect;41.43(b)(3) / &sect;42.26(a)(3) Unequal Appraisal Workbench</h2>
@@ -1942,9 +2160,13 @@
             <input name="spec3_val" value="28 Dock High" />
           </div>
           <div class="field">
-            <label>Assigned Listing Agent</label>
+            <label>Assigned Listing Broker / Advisor</label>
             <select name="agent_id" id="listing-agent-select"></select>
           </div>
+        </div>
+        <div class="form-row-2">
+          <label class="check-row" style="margin:0"><input type="checkbox" name="listing_agreement_signed" checked /><span>Written Listing Agreement Executed (Tex. Occ. Code §1101.806)</span></label>
+          <div class="field"><label>Listing Agreement Expiration</label><input type="date" name="listing_agreement_expires_on" value="2026-12-31" /></div>
         </div>
         <div class="form-row-2">
           <div class="field">
@@ -2226,11 +2448,12 @@
   <!-- LIVE STATUS TOAST -->
   <div class="toast-banner" id="toast-banner"></div>
 
-  <script src="/auth-client.js?v=2"></script>
-  <script src="/app.js?v=12"></script>
+  <script src="/auth-client.js?v=3"></script>
+  <script src="/app.js?v=13"></script>
   <script src="/broker-admin-pro.js?v=1"></script>
-  <script src="/stakeholders-ui.js?v=3"></script>
+  <script src="/stakeholders-ui.js?v=4"></script>
   <script src="/owner-hub-flows.js?v=2"></script>
   <script src="/growth-ui.js?v=3"></script>
+  <script src="/packets-ui.js?v=1"></script>
 </body>
 </html>

@@ -96,11 +96,22 @@ document.querySelectorAll(".nav-tab").forEach((btn) => {
 // =============================================================
 // 2. BROKER DEAL OS — KANBAN, STUDIO, COMMISSIONS, AI DRAFTS
 // =============================================================
-const STAGES = [
+const ALL_DEAL_STAGES = [
   { id: "prospecting", label: "Prospecting" },
+  { id: "pitch_sent", label: "Pitch Sent" },
   { id: "touring", label: "Marketing / Touring" },
+  { id: "loi_negotiation", label: "LOI Negotiation" },
   { id: "contract", label: "Under Contract" },
+  { id: "feasibility", label: "Feasibility (TXR-1801)" },
+  { id: "closing", label: "Escrow / Closing" },
   { id: "closed", label: "Closed" },
+];
+
+const STAGES = [
+  { id: "prospecting", label: "Prospecting & Pitch", matches: ["prospecting", "pitch_sent"] },
+  { id: "touring", label: "Marketing & LOI", matches: ["touring", "loi_negotiation"] },
+  { id: "contract", label: "Contract & Feasibility", matches: ["contract", "feasibility", "closing"] },
+  { id: "closed", label: "Closed", matches: ["closed"] },
 ];
 
 let DEALS = [];
@@ -109,15 +120,15 @@ let DRAFTS = [];
 function renderKanban() {
   const board = $("broker-kanban");
   if (!board) return;
-  const totalVol = DEALS.reduce((a, d) => a + d.volume, 0);
-  const totalFee = DEALS.reduce((a, d) => a + d.fee, 0);
+  const totalVol = DEALS.reduce((a, d) => a + (Number(d.volume) || 0), 0);
+  const totalFee = DEALS.reduce((a, d) => a + (Number(d.fee) || 0), 0);
   $("bk-kpi-vol").textContent = fmtUsd(totalVol, true);
   $("bk-kpi-fee").textContent = fmtUsd(totalFee, true);
   $("bk-kpi-count").textContent = `${DEALS.length} institutional Houston mandates`;
 
   board.innerHTML = STAGES.map((st) => {
-    const items = DEALS.filter((d) => d.stage === st.id);
-    const stageVol = items.reduce((a, d) => a + d.volume, 0);
+    const items = DEALS.filter((d) => st.matches.includes(d.stage));
+    const stageVol = items.reduce((a, d) => a + (Number(d.volume) || 0), 0);
     return `
       <div class="kb-col">
         <div class="kb-col-head">
@@ -126,19 +137,20 @@ function renderKanban() {
         </div>
         ${items
           .map((d) => {
-            const idx = STAGES.findIndex((s) => s.id === d.stage);
-            const nextStage = STAGES[idx + 1];
+            const idx = ALL_DEAL_STAGES.findIndex((s) => s.id === d.stage);
+            const curStageMeta = ALL_DEAL_STAGES[idx] || { label: d.stage };
+            const nextStage = idx >= 0 ? ALL_DEAL_STAGES[idx + 1] : null;
             return `
               <div class="deal-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
                   <span class="tag gold">${esc(d.assetClass)}</span>
-                  <span class="tag mono">${esc(d.recordId)}</span>
+                  <span class="tag mono">${esc(curStageMeta.label)}</span>
                 </div>
                 <div class="deal-title">${esc(d.title)}</div>
-                <div class="deal-sub">${esc(d.submarket)} &middot; ${esc(d.trec)}</div>
+                <div class="deal-sub">${esc(d.submarket)} &middot; <code>${esc(d.recordId)}</code></div>
                 <div class="deal-nums">
-                  <span class="deal-val">${fmtUsd(d.volume, true)}</span>
-                  <span class="deal-fee">Fee ${fmtUsd(d.fee, true)}</span>
+                  <span class="deal-val">${fmtUsd(Number(d.volume) || 0, true)}</span>
+                  <span class="deal-fee">${d.fee === null ? "Fee Confidential" : `Fee ${fmtUsd(Number(d.fee) || 0, true)}`}</span>
                 </div>
                 <div class="deal-foot">
                   <button class="btn btn-secondary btn-sm" data-inspect-rid="${esc(d.recordId)}">HCAD Roll</button>
@@ -146,9 +158,9 @@ function renderKanban() {
                     ${
                       nextStage
                         ? `<button class="btn btn-emerald btn-sm" data-advance-id="${esc(d.id)}">Advance &rarr;</button>`
-                        : `<span class="tag green">&#10003; Settled</span>`
+                        : `<span class="tag green">&#10003; Closed</span>`
                     }
-                    <button class="btn btn-ghost btn-sm" data-delete-deal-id="${esc(d.id)}" title="Remove mandate" style="padding:0.25rem 0.5rem;color:var(--text-dim)">&times;</button>
+                    <button class="btn btn-ghost btn-sm" data-delete-deal-id="${esc(d.id)}" title="Archive mandate (4-yr retention)" style="padding:0.25rem 0.5rem;color:var(--text-dim)">&times;</button>
                   </div>
                 </div>
               </div>`;
@@ -161,16 +173,17 @@ function renderKanban() {
     btn.addEventListener("click", async () => {
       const deal = DEALS.find((x) => x.id === btn.dataset.advanceId);
       if (!deal) return;
-      const idx = STAGES.findIndex((s) => s.id === deal.stage);
-      if (idx < STAGES.length - 1) {
-        const nextStage = STAGES[idx + 1];
-        deal.stage = nextStage.id;
-        renderKanban();
-        await fetch(`/api/v1/broker/workspace/deals/${encodeURIComponent(deal.id)}`, {
+      const idx = ALL_DEAL_STAGES.findIndex((s) => s.id === deal.stage);
+      if (idx >= 0 && idx < ALL_DEAL_STAGES.length - 1) {
+        const nextStage = ALL_DEAL_STAGES[idx + 1];
+        const r = await fetch(`/api/v1/broker/workspace/deals/${encodeURIComponent(deal.id)}`, {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ stage: nextStage.id }),
-        }).catch(() => {});
+        });
+        if (!r.ok) return;
+        deal.stage = nextStage.id;
+        renderKanban();
         await loadBrokerAdmin();
         showToast(`✓ Moved "${deal.title}" to ${nextStage.label}`);
       }
@@ -216,7 +229,7 @@ $("new-deal-form")?.addEventListener("submit", async (e) => {
       volume: Number(fd.get("volume") || 0),
       fee: Number(fd.get("fee") || 0),
       stage: String(fd.get("stage") || "prospecting"),
-      record_id: String(fd.get("recordId") || "par_GKAQ9YCGEMN95"),
+      record_id: String(fd.get("recordId") || "").trim(),
     }),
   });
   const j = await r.json();
@@ -535,9 +548,13 @@ syncStudioBranding();
                 <code class="muted" style="font-size:0.72rem">${esc(a.license_number)}${a.license_expires_on ? ` · exp ${esc(a.license_expires_on)}` : ""}</code>
               </td>
               <td class="num">
-                <strong>${a.split_pct}% / ${100 - a.split_pct}%</strong><br />
-                <span class="muted" style="font-size:0.72rem">${fmtUsd(a.annual_cap_dollars)} cap &middot; ${capPct}% YTD</span>
-                <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:3px;margin-top:3px;overflow:hidden"><div style="height:100%;width:${capPct}%;background:${capPct >= 100 ? "#34d399" : "var(--gold-bright)"}"></div></div>
+                ${
+                  a.splits_redacted || a.split_pct === null
+                    ? `<span class="tag">Confidential (Broker Only)</span>`
+                    : `<strong>${a.split_pct}% / ${100 - a.split_pct}%</strong><br />
+                       <span class="muted" style="font-size:0.72rem">${fmtUsd(a.annual_cap_dollars)} cap &middot; ${capPct}% YTD</span>
+                       <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:3px;margin-top:3px;overflow:hidden"><div style="height:100%;width:${capPct}%;background:${capPct >= 100 ? "#34d399" : "var(--gold-bright)"}"></div></div>`
+                }
               </td>
               <td>${visPill}</td>
               <td>
@@ -874,6 +891,8 @@ $("add-listing-form")?.addEventListener("submit", async (e) => {
       image: fd.get("uploaded_image_url") || fd.get("image"),
       om_pdf_url: fd.get("om_pdf_url") || null,
       status: fd.get("status"),
+      listing_agreement_signed: fd.get("listing_agreement_signed") === "on",
+      listing_agreement_expires_on: fd.get("listing_agreement_expires_on") || null,
       description: fd.get("description"),
     }),
   });

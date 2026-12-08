@@ -365,7 +365,7 @@
               <tr>
                 <td><strong>${esc(l.listing_name)}</strong><div class="muted" style="font-size:0.74rem">${esc(l.investor_name)} · ${esc(l.investor_firm)}</div></td>
                 <td class="num"><strong>${fmtUsdCents(l.offer_price_cents)}</strong><div class="muted" style="font-size:0.72rem">EM: ${fmtUsdCents(l.earnest_money_cents)}</div></td>
-                <td><span class="tag">${esc(l.financing_type)}</span><div class="muted" style="font-size:0.72rem">${l.diligence_days}d DD / ${l.closing_days}d Close</div></td>
+                <td><span class="tag">${esc(l.financing_type || "Reported")}</span><div class="muted" style="font-size:0.72rem">${l.feasibility_days ?? l.diligence_days ?? "—"}d Feasibility / ${l.closing_days ?? "—"}d Close</div></td>
                 <td><span class="tag ${converted ? "green" : "gold"}">${esc(l.status.replace(/_/g, " "))}</span></td>
                 <td>
                   ${
@@ -562,21 +562,24 @@
           investor_firm: fd.get("investor_firm"),
           investor_email: fd.get("investor_email"),
           offer_type: fd.get("offer_type"),
-          offer_price_dollars: Number(fd.get("offer_price_dollars") || 15500000),
-          earnest_money_dollars: Number(fd.get("earnest_money_dollars") || 250000),
+          offer_price_dollars: fd.get("offer_price_dollars") ? Number(fd.get("offer_price_dollars")) : undefined,
+          earnest_money_dollars: fd.get("earnest_money_dollars") ? Number(fd.get("earnest_money_dollars")) : undefined,
           financing_type: fd.get("financing_type"),
-          diligence_days: Number(fd.get("diligence_days") || 30),
-          closing_days: Number(fd.get("closing_days") || 60),
+          feasibility_days: fd.get("diligence_days") ? Number(fd.get("diligence_days")) : undefined,
+          diligence_days: fd.get("diligence_days") ? Number(fd.get("diligence_days")) : undefined,
+          closing_days: fd.get("closing_days") ? Number(fd.get("closing_days")) : undefined,
           notes: fd.get("notes"),
         }),
       });
       const j = await r.json();
-      if (j.ok) {
-        e.target.reset();
-        toast(`✓ Structured LOI (${j.loi.id}) delivered live to Broker Deal OS!`);
-        await Promise.all([loadInvestorLois(), loadOverview()]);
-        window.dispatchEvent(new CustomEvent("factlot:workspace-changed"));
+      if (!r.ok || !j.ok) {
+        toast(`⚠ ${j.error || "LOI requires explicit offer terms"}`);
+        return;
       }
+      e.target.reset();
+      toast(`✓ Structured LOI (${j.loi.id}) delivered live to Broker Deal OS!`);
+      await Promise.all([loadInvestorLois(), loadOverview()]);
+      window.dispatchEvent(new CustomEvent("factlot:workspace-changed"));
     });
 
     $("st-legal-form")?.addEventListener("submit", async (e) => {
@@ -618,19 +621,21 @@
         body: JSON.stringify({
           property_name: fd.get("property_name"),
           county: fd.get("county"),
-          tax_year: Number(fd.get("tax_year") || 2026),
-          notice_delivered_date: fd.get("notice_delivered_date") || "2026-04-28",
-          assessed_value: Number(fd.get("assessed_value") || 16800000),
-          building_sf: Number(fd.get("building_sf") || 142000),
-          effective_tax_rate_pct: Number(fd.get("effective_tax_rate_pct") || 2.34),
+          tax_year: fd.get("tax_year") ? Number(fd.get("tax_year")) : undefined,
+          notice_delivered_date: fd.get("notice_delivered_date") || undefined,
+          assessed_value: fd.get("assessed_value") ? Number(fd.get("assessed_value")) : undefined,
+          building_sf: fd.get("building_sf") ? Number(fd.get("building_sf")) : undefined,
+          effective_tax_rate_pct: fd.get("effective_tax_rate_pct") ? Number(fd.get("effective_tax_rate_pct")) : undefined,
           consultant_firm: fd.get("consultant_firm"),
         }),
       });
       const j = await r.json();
-      if (j.ok) {
-        toast(`✓ Generated TX §42.26 Unequal Appraisal case (${fmtUsdCents(j.tax_case.estimated_savings_cents)}/yr est. savings)!`);
-        await Promise.all([loadTaxCases(), loadOverview()]);
+      if (!r.ok || !j.ok) {
+        toast(`⚠ ${j.error || "Tax case requires explicit roll inputs"}`);
+        return;
       }
+      toast(`✓ Generated TX §42.26 Unequal Appraisal case (${fmtUsdCents(j.tax_case.estimated_savings_cents)}/yr est. savings)!`);
+      await Promise.all([loadTaxCases(), loadOverview()]);
     });
 
     $("st-a2a-form")?.addEventListener("submit", async (e) => {
@@ -670,7 +675,24 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();
-    refreshAll();
+    const qs = new URLSearchParams(window.location.search);
+    const deskParam = qs.get("desk");
+    const focusParam = qs.get("focus");
+    if (deskParam && ["tenant-pm", "diligence", "tax", "a2a"].includes(deskParam)) {
+      switchDesk(deskParam);
+    }
+    refreshAll().then(() => {
+      if (focusParam) {
+        const card = $(`card-stakeholder-${focusParam}`);
+        if (card) {
+          setTimeout(() => {
+            card.scrollIntoView({ behavior: "smooth", block: "start" });
+            card.style.boxShadow = "0 0 0 2px #c9a86a, 0 12px 32px rgba(201,168,106,0.22)";
+            setTimeout(() => { card.style.boxShadow = ""; }, 2600);
+          }, 120);
+        }
+      }
+    });
   });
 
   window.addEventListener("factlot:workspace-changed", () => {

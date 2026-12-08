@@ -337,6 +337,40 @@ const PLATFORM_OPERATIONAL_TOOLS: McpToolDef[] = [
       "List automated Founder PQL Alerts triggered whenever 2 or more distinct commercial agents from the same corporate brokerage email domain sign up for the Free Tier, including pre-branded brokerage demo links.",
     inputSchema: { type: "object", properties: {} },
   },
+  {
+    name: "platform_packets_list",
+    description:
+      "List Sealed FactLot Packets (Listing Pitch BPO/CMA, Tenant Comparison, Tax Review, Offering Packet, Single-Tenant Estoppel, Rent Roll, CAM Reconciliation) with RFC 6962 Merkle roots, Ed25519 envelope digests, and honest provenance label summaries.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "platform_packet_open",
+    description:
+      "Open a zero-account Sealed FactLot Packet recipient link by token (e.g. 'demo_pitch_portway_v1', 'demo_estoppel_sabine_v1', 'demo_tax_energy_v1'), enforcing NDA lock and bidder isolation.",
+    inputSchema: {
+      type: "object",
+      required: ["token"],
+      properties: {
+        token: { type: "string", description: "Recipient share token (e.g. demo_pitch_portway_v1 or flp_...)." },
+      },
+    },
+  },
+  {
+    name: "platform_packet_verify",
+    description:
+      "Statelessly recompute and verify the RFC 8785 canonical JSON, RFC 6962 Merkle root, envelope digest, and WebCrypto Ed25519 signatures of a Sealed FactLot Packet.",
+    inputSchema: {
+      type: "object",
+      required: ["fact_package"],
+      properties: {
+        fact_package: { type: "object", description: "The signed fact_package object from a FactLot Packet." },
+        envelope: { type: "object", description: "Optional signed packet envelope object." },
+        envelope_digest: { type: "string" },
+        envelope_signature: { type: "object" },
+        public_key: { type: "string" },
+      },
+    },
+  },
 ];
 
 // Exclude local SQLite registry_* tools from FactLot catalog (superseded by live GCP cre_* tools)
@@ -576,6 +610,25 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     }
     if (name === "platform_growth_summary") return fetchPlatformJson("/api/v1/growth/summary");
     if (name === "platform_founder_alerts") return fetchPlatformJson("/api/v1/growth/alerts");
+    if (name === "platform_packets_list") return fetchPlatformJson("/api/v1/packets");
+    if (name === "platform_packet_open") {
+      const token = String(args.token ?? "").trim();
+      if (!token) {
+        throw new StructuredToolError({
+          error: "InputError",
+          message: "token is required",
+          issues: [{ path: "token", message: "Required" }],
+        });
+      }
+      return fetchPlatformJson(`/api/v1/packets/open/${encodeURIComponent(token)}`);
+    }
+    if (name === "platform_packet_verify") {
+      return fetchPlatformJson("/api/v1/packets/verify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(args),
+      });
+    }
 
     // 4. Live GCP Cloud SQL cre-record-pg tools
     const isCreRecordTool = name.startsWith("cre_");
@@ -1293,6 +1346,9 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
           "platform_tenant_disputes",
           "platform_factlot_db_lookup",
           "platform_growth_summary",
+          "platform_packets_list",
+          "platform_packet_open",
+          "platform_packet_verify",
         ].includes(t.name),
       )
       .map((t) => ({
@@ -1305,8 +1361,8 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     const systemText = [
       "You are the FactLot CRE AI Analyst for Greater Houston and US commercial real estate.",
       "ALWAYS call tools for parcel data, comps, market analytics, and financial/tax calculations — NEVER invent numbers or APNs.",
-      "Cite stable par_... Record IDs and formula IDs for every figure.",
-      "NEVER state an appraisal, opinion of market value, broker price opinion, or legal/tax protest advice. Frame benchmarks strictly as public-record arithmetic.",
+      "Cite stable par_... Record IDs and formula IDs for every figure, and label reported figures honestly (Texas is a non-disclosure state for sale prices).",
+      "NEVER claim a USPAP appraisal, opinion of value, guaranteed ROI, or legal/tax protest advice. If preparing a broker estimated sale price (BPO/CMA) for a broker or agent, always include the verbatim TREC 22 TAC §535.17(c) disclaimer.",
       `Caller role: ${role}. Surface: ${surface}.`,
     ].join(" ");
 
@@ -1359,11 +1415,26 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     }
 
     const guard = evaluateCopyGuard(answer, { role, surface });
+    if (!guard.allowed) {
+      return c.json({
+        ok: true,
+        model: vertexModel,
+        role,
+        surface,
+        blocked: true,
+        answer:
+          "Response withheld by FactLot Texas Compliance Guardrails: FactLot provides cited public-record facts and deterministic calculator arithmetic, not USPAP appraisals, guaranteed return claims, or legal/tax protest advice.",
+        guard,
+        notice: guard.requiredNotice ?? STATUTORY_NOTICES.texasBenchmark,
+        tool_trace: trace,
+      });
+    }
     return c.json({
       ok: true,
       model: vertexModel,
       role,
       surface,
+      blocked: false,
       answer,
       guard,
       notice: guard.requiredNotice,

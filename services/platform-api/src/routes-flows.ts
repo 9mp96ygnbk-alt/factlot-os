@@ -9,8 +9,10 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { withOrg, type DbPool } from "@factlot-platform/db";
-import { STAKEHOLDER_ROLES } from "@factlot-platform/contracts";
+import { STAKEHOLDER_ROLES, hasPermission } from "@factlot-platform/contracts";
 import { leafHash, merkleRoot } from "@factlot/tools";
+import type { AuthContext } from "./auth.ts";
+import { guardMutation, guardWorkspaceRead } from "./rbac-policy.ts";
 import {
   DEMO_BROKER_ORG_ID,
   DEMO_OWNER_ORG_ID,
@@ -18,6 +20,12 @@ import {
   resolveWorkspaceContext,
   saveWorkspaceState,
 } from "./workspace-store.ts";
+
+function fourYearsFromNowIso(): string {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() + 4);
+  return d.toISOString();
+}
 
 const RECORD_PUBLIC_URL = process.env.RECORD_PUBLIC_URL ?? "https://record.factlot.com";
 
@@ -162,22 +170,31 @@ function formatIcsDate(isoDate: string): string {
 export function createFlowRoutes(opts: {
   appPool: DbPool | null;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
 }) {
   const r = new Hono();
+
+  const resolveCtx = (c: { req: { raw: Request } }, kind: "owner" | "broker") =>
+    resolveWorkspaceContext(c.req.raw, opts.appPool, {
+      kind,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+    });
 
   // =========================================================================
   // 1. OWNER EXECUTIVE COMMAND BRIEFING ("Served Dinner" + Drill-Down Weeds)
   // =========================================================================
 
   r.get("/owner-hub", async (c) => {
-    const ownerCtx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ownerCtx = await resolveCtx(c, "owner");
+    const check = guardWorkspaceRead(ownerCtx, {
+      allowedRoles: ["owner", "pm"],
+      surfaceLabel: "Owner Executive Hub",
     });
-    const brokerCtx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
-    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const brokerCtx = await resolveCtx(c, "broker");
 
     if (!opts.appPool) {
       return c.json({
@@ -212,20 +229,31 @@ export function createFlowRoutes(opts: {
       };
     });
 
-    const brokerData = await withOrg(opts.appPool, brokerCtx.orgId, async (db) => {
-      const [lois, omReleases, reqs] = await Promise.all([
-        db.query<Record<string, unknown>>("SELECT id, listing_name, investor_firm, offer_price_cents, status FROM app.investor_lois ORDER BY created_at DESC LIMIT 20"),
-        db.query<BrokerOmReleaseRow>("SELECT * FROM app.broker_om_releases ORDER BY created_at DESC LIMIT 20"),
-        db.query<SpaceRequirementRow>("SELECT * FROM app.tenant_space_requirements WHERE broker_org_id = $1 ORDER BY created_at DESC LIMIT 20", [brokerCtx.orgId]),
-      ]);
-      return { lois: lois.rows, omReleases: omReleases.rows, reqs: reqs.rows };
-    });
+    const canReadBrokerRollup =
+      ownerCtx.isDemo || (brokerCtx.orgId === ownerCtx.orgId && hasPermission(brokerCtx.role, "crm.deals.read"));
+    const brokerData = canReadBrokerRollup
+      ? await withOrg(opts.appPool, brokerCtx.orgId, async (db) => {
+          const [lois, omReleases, reqs] = await Promise.all([
+            db.query<Record<string, unknown>>(
+              "SELECT id, listing_name, investor_firm, offer_price_cents, status FROM app.investor_lois ORDER BY created_at DESC LIMIT 20",
+            ),
+            db.query<BrokerOmReleaseRow>("SELECT * FROM app.broker_om_releases ORDER BY created_at DESC LIMIT 20"),
+            db.query<SpaceRequirementRow>(
+              "SELECT * FROM app.tenant_space_requirements WHERE broker_org_id = $1 ORDER BY created_at DESC LIMIT 20",
+              [brokerCtx.orgId],
+            ),
+          ]);
+          return { lois: lois.rows, omReleases: omReleases.rows, reqs: reqs.rows };
+        })
+      : { lois: [], omReleases: [], reqs: [] };
 
-    const brokerWs = await loadWorkspaceState<{
-      listings?: Array<{ status?: string }>;
-      inquiries?: Array<unknown>;
-      deals?: Array<{ volume?: number; stage?: string }>;
-    }>(opts.appPool, brokerCtx.orgId, "broker", () => ({ listings: [], inquiries: [], deals: [] }));
+    const brokerWs = canReadBrokerRollup
+      ? await loadWorkspaceState<{
+          listings?: Array<{ status?: string }>;
+          inquiries?: Array<unknown>;
+          deals?: Array<{ volume?: number; stage?: string }>;
+        }>(opts.appPool, brokerCtx.orgId, "broker", () => ({ listings: [], inquiries: [], deals: [] }))
+      : { listings: [], inquiries: [], deals: [] };
 
     // Build the 4 Live Multi-Stakeholder Progress Trackers (Dinner Summary + Weeds Drill-Down)
     const primaryPkg = ownerData.custody[0] as Record<string, unknown> | undefined;
@@ -352,16 +380,86 @@ export function createFlowRoutes(opts: {
     });
   });
 
-  /** Owner Authorized Signer Decision (Enforces Listed Signers + Dual Approval Above Dollar Limit!). */
+  /** Owner Registers an Authorized Signer + Single-Signer Dollar Limit on Their Organization. */
+  r.post("/signers", async (c) => {
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner"],
+      requiredPermission: "owner.approvals.sign",
+      actionLabel: "register authorized Owner signer",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+    if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
+
+    const b = (await c.req.json().catch(() => ({}))) as {
+      full_name?: string;
+      title?: string;
+      email?: string;
+      single_approval_limit_cents?: number;
+      can_certify_packages?: boolean;
+      can_approve_capex?: boolean;
+      can_appoint_tax_agent?: boolean;
+    };
+    const fullName = String(b.full_name ?? "").trim();
+    const title = String(b.title ?? "").trim();
+    const email = String(b.email ?? "").trim().toLowerCase();
+    if (!fullName || !title || !email || !email.includes("@")) {
+      return c.json({ ok: false, error: "full_name, title, and valid email are required" }, 400);
+    }
+    const singleLimitCents =
+      typeof b.single_approval_limit_cents === "number" && Number.isFinite(b.single_approval_limit_cents) && b.single_approval_limit_cents >= 0
+        ? Math.round(b.single_approval_limit_cents)
+        : 5_000_000;
+
+    const signer = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const existing = await db.query<AuthorizedSignerRow>(
+        "SELECT * FROM app.owner_authorized_signers WHERE lower(email) = lower($1) LIMIT 1",
+        [email],
+      );
+      if (existing.rows[0]) {
+        const upd = await db.query<AuthorizedSignerRow>(
+          `UPDATE app.owner_authorized_signers
+              SET full_name = $1, title = $2, single_approval_limit_cents = $3, active = true
+            WHERE id = $4 RETURNING *`,
+          [fullName, title, singleLimitCents, existing.rows[0].id],
+        );
+        return upd.rows[0];
+      }
+      const ins = await db.query<AuthorizedSignerRow>(
+        `INSERT INTO app.owner_authorized_signers (
+           id, org_id, full_name, title, email, single_approval_limit_cents,
+           can_certify_packages, can_approve_capex, can_appoint_tax_agent, active
+         ) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, true)
+         RETURNING *`,
+        [
+          `sig_${randomBytes(5).toString("hex")}`,
+          ctx.orgId,
+          fullName,
+          title,
+          email,
+          singleLimitCents,
+          b.can_certify_packages ?? true,
+          b.can_approve_capex ?? true,
+          b.can_appoint_tax_agent ?? true,
+        ],
+      );
+      return ins.rows[0];
+    });
+    return c.json({ ok: true, signer }, 201);
+  });
+
+  /** Owner Authorized Signer Decision (Enforces Read-Only Demo + Listed Signers + Dual Approval Above Dollar Limit!). */
   r.post("/approvals/:id/sign", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner"],
+      requiredPermission: "owner.approvals.sign",
+      actionLabel: "sign executive Owner approval",
     });
-    if (!ctx.isDemo && ctx.role !== "owner") {
-      return c.json({ ok: false, error: "Forbidden: only an authorized Owner may sign executive approvals." }, 403);
-    }
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       signer_name?: string;
       decision?: "approve" | "decline";
@@ -492,13 +590,18 @@ export function createFlowRoutes(opts: {
     return c.json({ ok: true, approval: outcome.item, message: outcome.message });
   });
 
-  /** Owner Recalls a Certified Custody Package With Mandatory Reason (Invalidates Counterparty Reliance). */
+  /** Owner Recalls a Sealed Packet With Mandatory Reason (Invalidates Counterparty Reliance). */
   r.post("/custody/:id/recall", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner"],
+      requiredPermission: "packet.recall",
+      actionLabel: "recall sealed Owner packet",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as { signer_name?: string; reason?: string };
     const signerName = String(b.signer_name ?? "").trim();
     const reason = String(b.reason ?? "").trim();
@@ -506,10 +609,6 @@ export function createFlowRoutes(opts: {
       return c.json({ ok: false, error: "Both authorized signer_name and a plain-English recall reason are required." }, 400);
     }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
-
-    if (!ctx.isDemo && ctx.role !== "owner") {
-      return c.json({ ok: false, error: "Only an authenticated Owner can recall certified custody packages." }, 403);
-    }
     const out = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const sigRes = await db.query<AuthorizedSignerRow>(
         ctx.isDemo
@@ -543,10 +642,13 @@ export function createFlowRoutes(opts: {
   // =========================================================================
 
   r.get("/pm/vendors", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm"],
+      surfaceLabel: "Property Manager Vendors",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     if (!opts.appPool) return c.json({ ok: true, vendors: [] });
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query<PmVendorRow>("SELECT * FROM app.pm_vendors ORDER BY company_name ASC");
@@ -566,12 +668,81 @@ export function createFlowRoutes(opts: {
     });
   });
 
+  /** Owner or PM Registers a Vendor + Certificate of Insurance (COI) Expiry Date. */
+  r.post("/pm/vendors", async (c) => {
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner", "pm"],
+      actionLabel: "register Property Manager vendor COI",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+    if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
+
+    const b = (await c.req.json().catch(() => ({}))) as {
+      company_name?: string;
+      trade?: string;
+      contact_name?: string;
+      email?: string;
+      coi_policy_number?: string;
+      coi_coverage_cents?: number;
+      coi_expires_on?: string;
+    };
+    const companyName = String(b.company_name ?? "").trim();
+    const trade = String(b.trade ?? "").trim();
+    const contactName = String(b.contact_name ?? "").trim();
+    const email = String(b.email ?? "").trim().toLowerCase();
+    const coiPolicy = String(b.coi_policy_number ?? "").trim();
+    const coiExpiresOn = String(b.coi_expires_on ?? "").trim().slice(0, 10);
+    if (!companyName || !trade || !contactName || !email || !coiPolicy || !/^\d{4}-\d{2}-\d{2}$/.test(coiExpiresOn)) {
+      return c.json(
+        {
+          ok: false,
+          error: "company_name, trade, contact_name, email, coi_policy_number, and coi_expires_on (YYYY-MM-DD) are required",
+        },
+        400,
+      );
+    }
+    const coverageCents =
+      typeof b.coi_coverage_cents === "number" && Number.isFinite(b.coi_coverage_cents) && b.coi_coverage_cents > 0
+        ? Math.round(b.coi_coverage_cents)
+        : 200_000_000;
+
+    const vendor = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const ins = await db.query<PmVendorRow>(
+        `INSERT INTO app.pm_vendors (
+           id, org_id, company_name, trade, contact_name, email,
+           coi_policy_number, coi_coverage_cents, coi_expires_on, active
+         ) VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9::date, true)
+         RETURNING *`,
+        [
+          `vnd_${randomBytes(5).toString("hex")}`,
+          ctx.orgId,
+          companyName,
+          trade,
+          contactName,
+          email,
+          coiPolicy,
+          coverageCents,
+          coiExpiresOn,
+        ],
+      );
+      return ins.rows[0];
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    const expIso = vendor ? new Date(vendor.coi_expires_on).toISOString().slice(0, 10) : coiExpiresOn;
+    return c.json({ ok: true, vendor: vendor ? { ...vendor, coi_expires_on: expIso, coi_valid: expIso >= today } : null }, 201);
+  });
+
   /** PM Dispatches a Work Order — HARD-BLOCKS Expired Vendor COI & Auto-Escalates >$2,500 to Owner Hub! */
   r.post("/pm/work-orders", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner", "pm"],
+      actionLabel: "dispatch Property Manager work order",
     });
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       title?: string;
       property_id?: string;
@@ -613,7 +784,13 @@ export function createFlowRoutes(opts: {
         ? String(b.category)
         : "other";
       const prio = ["low", "normal", "high", "urgent"].includes(String(b.priority)) ? String(b.priority) : "normal";
-      const propName = String(b.property_name ?? "Portway Logistics Center — Bldg A");
+      const propName = String(b.property_name ?? "").trim();
+      if (!propName) {
+        return { error: "property_name is required (defaults are never substituted).", status: 400 as const };
+      }
+      const propId = String(b.property_id ?? propName).trim();
+      const tenantName = String(b.tenant_name ?? "Building Common Area").trim();
+      const parcelRid = String((b as Record<string, unknown>).parcel_record_id ?? "").trim() || null;
 
       const woRes = await db.query(
         `INSERT INTO app.property_work_orders
@@ -621,8 +798,8 @@ export function createFlowRoutes(opts: {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pm')
          RETURNING *`,
         [
-          woId, ctx.orgId, String(b.property_id ?? "prop_portway"), propName,
-          String(b.tenant_name ?? "Sabine Intermodal Freight LLC"), cat, prio, title,
+          woId, ctx.orgId, propId, propName,
+          tenantName, cat, prio, title,
           String(b.description ?? (vendor ? `Assigned to ${vendor.company_name} (COI verified through ${String(vendor.coi_expires_on).slice(0, 10)}).` : "")).trim(),
           estCents, status,
         ],
@@ -636,12 +813,13 @@ export function createFlowRoutes(opts: {
           `INSERT INTO app.owner_approval_items
             (id, org_id, kind, source_stakeholder, property_id, property_name, parcel_record_id,
              title, executive_summary, amount_cents, requires_dual_approval, status, linked_entity_id, proof_payload)
-           VALUES ($1,$2,'pm_work_order_capex','pm',$3,$4,'par_GKAQ9YCGEMN95',$5,$6,$7,$8,'pending',$9,$10::jsonb)`,
+           VALUES ($1,$2,'pm_work_order_capex','pm',$3,$4,$5,$6,$7,$8,$9,'pending',$10,$11::jsonb)`,
           [
             ownerApprovalId,
             ctx.orgId,
-            String(b.property_id ?? "prop_portway"),
+            propId,
             propName,
+            parcelRid,
             `CapEx > $2,500 PM Limit: ${title}`,
             `PM priced work at $${estDollars.toLocaleString()}${vendor ? ` with COI-verified vendor ${vendor.company_name}` : ""}. ${needsDual ? "Exceeds $50,000 single-signer limit -> requires 2 Owner signers." : "Ready for 1-click Owner approval."}`,
             estCents,
@@ -665,39 +843,56 @@ export function createFlowRoutes(opts: {
     return c.json({ ok: true, ...out }, 201);
   });
 
-  /** PM Prepares Monthly / Quarterly Owner Package (PM prepares -> lands on Owner's plate; PM NEVER certifies!). */
+  /** PM Drafts Monthly / Quarterly Owner Packet (PM drafts -> lands on Owner's plate; PM NEVER seals estoppels or rent rolls!). */
   r.post("/pm/prepare-package", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner", "pm"],
+      actionLabel: "draft PM packet for Owner approval",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       period_label?: string;
+      property_id?: string;
       property_name?: string;
+      parcel_record_id?: string;
+      counterparty_name?: string;
       collections_pct?: number;
       variance_note?: string;
     };
-    const period = String(b.period_label ?? "Q1 2027").trim();
-    const propName = String(b.property_name ?? "Greater Houston 3-Asset Portfolio").trim();
+    const period = String(b.period_label ?? "").trim();
+    const propName = String(b.property_name ?? "").trim();
+    if (!period || !propName) {
+      return c.json({ ok: false, error: "period_label and property_name are required (no demo defaults)." }, 400);
+    }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
     const out = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const pkgId = `pkg_pm_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
       const aprId = `apr_pkg_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
       const token = `tok_${randomBytes(6).toString("hex")}`;
-      const facts = [
-        { predicate: "period", value: period },
-        { predicate: "collections_pct", value: Number.isFinite(Number(b.collections_pct)) ? Number(b.collections_pct) : 97.4 },
-        { predicate: "prepared_by", value: "Marlow Bend Property Services LLC (PM)" },
+      const facts: Array<Record<string, unknown>> = [
+        { predicate: "period", value: period, label: "reported" },
+        ...(b.collections_pct !== undefined && Number.isFinite(Number(b.collections_pct))
+          ? [{ predicate: "collections_pct", value: Number(b.collections_pct), label: "reported" }]
+          : []),
+        { predicate: "prepared_by", value: ctx.displayName || ctx.org?.name || "Property Manager", label: "reported" },
       ];
       const realRoot = merkleRoot(facts.map((f) => leafHash(f)));
+      const propId = String(b.property_id ?? propName).trim();
+      const parcelRid = String(b.parcel_record_id ?? "").trim();
+      const counterpartyName = String(b.counterparty_name ?? "Lender & Investor Recipients").trim();
 
       await db.query(
         `INSERT INTO app.custody_exchanges
           (id, org_id, property_id, property_name, parcel_record_id, kind, title, counterparty_name, facts, merkle_root, package_digest, share_token, status)
-         VALUES ($1,$2,'prop_portway',$3,'par_GKAQ9YCGEMN95','rent_roll',$4,'Northfield Credit Partners & LPs',$5::jsonb,$6,$7,$8,'prepared_by_pm')`,
+         VALUES ($1,$2,$3,$4,$5,'rent_roll',$6,$7,$8::jsonb,$9,$10,$11,'prepared_by_pm')`,
         [
-          pkgId, ctx.orgId, propName, `${period} Rent Roll & Operating Statement (PM Prepared)`,
+          pkgId, ctx.orgId, propId, propName, parcelRid,
+          `${period} Rent Roll & Operating Packet (PM Draft)`,
+          counterpartyName,
           JSON.stringify(facts),
           realRoot, `sha256:${realRoot.slice(0, 48)}`, token,
         ],
@@ -707,14 +902,14 @@ export function createFlowRoutes(opts: {
         `INSERT INTO app.owner_approval_items
           (id, org_id, kind, source_stakeholder, property_id, property_name, parcel_record_id,
            title, executive_summary, amount_cents, requires_dual_approval, status, linked_entity_id, proof_payload)
-         VALUES ($1,$2,'pm_quarterly_certify','pm','prop_portway',$3,'par_GKAQ9YCGEMN95',$4,$5,0,false,'pending',$6,$7::jsonb)
+         VALUES ($1,$2,'pm_quarterly_certify','pm',$3,$4,$5,$6,$7,0,false,'pending',$8,$9::jsonb)
          RETURNING *`,
         [
-          aprId, ctx.orgId, propName,
-          `${period} Owner Package Prepared by PM — Ready to Certify`,
-          `PM reconciled collections (${Number(b.collections_pct ?? 97.4)}%) and budget variance: ${String(b.variance_note ?? "Operating expenses 1.8% favorable to budget.")}. Ready for authorized Owner signer certification.`,
+          aprId, ctx.orgId, propId, propName, parcelRid || null,
+          `${period} Rent Roll Packet Drafted by PM — Ready for Owner Seal`,
+          `PM drafted ${period} operating packet${b.collections_pct !== undefined ? ` (collections ${Number(b.collections_pct)}%)` : ""}${b.variance_note ? `: ${b.variance_note}` : ""}. Ready for authorized Owner signer review and seal.`,
           pkgId,
-          JSON.stringify({ prepared_by: "Property Manager", custody_package_id: pkgId, period, variance_note: b.variance_note ?? "1.8% favorable to budget" }),
+          JSON.stringify({ prepared_by: ctx.displayName || "Property Manager", custody_package_id: pkgId, period, variance_note: b.variance_note ?? null }),
         ],
       );
       return { custody_package_id: pkgId, approval: aprRes.rows[0] };
@@ -727,27 +922,67 @@ export function createFlowRoutes(opts: {
   // 3. TENANT <-> PM FINDING-BY-FINDING EXPENSE DISPUTES (HAND-OFF #8)
   // =========================================================================
 
+  async function resolveBoundTenantLease(ctx: Awaited<ReturnType<typeof resolveCtx>>) {
+    const ownerWs = await loadWorkspaceState<{
+      leases?: Array<Record<string, unknown>>;
+      properties?: Array<Record<string, unknown>>;
+    }>(opts.appPool, ctx.orgId, "owner", () => ({ leases: [], properties: [] }));
+    const callerEmail = (ctx.email ?? "").trim().toLowerCase();
+    const callerOrgName = (ctx.org?.name ?? "").trim().toLowerCase();
+    const lease =
+      (ownerWs.leases || []).find((l) => {
+        const lEmail = String(l.tenant_email ?? "").trim().toLowerCase();
+        const lName = String(l.tenant_name ?? "").trim().toLowerCase();
+        return (callerEmail && lEmail === callerEmail) || (callerOrgName && lName === callerOrgName);
+      }) ?? null;
+    const prop = lease ? (ownerWs.properties || []).find((p) => p.id === lease.property_id) ?? null : null;
+    return { lease, prop };
+  }
+
   r.get("/disputes", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm", "tenant"],
+      surfaceLabel: "CAM Expense Disputes",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     if (!opts.appPool) return c.json({ ok: true, disputes: [] });
+    let tenantScopeName: string | null = null;
+    if (!ctx.isDemo && ctx.role === "tenant") {
+      const bound = await resolveBoundTenantLease(ctx);
+      tenantScopeName = String(bound.lease?.tenant_name ?? ctx.org?.name ?? "").trim().toLowerCase();
+    }
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query<ExpenseDisputeRow>("SELECT * FROM app.expense_disputes ORDER BY created_at DESC LIMIT 30");
+      if (tenantScopeName !== null) {
+        if (!tenantScopeName) return [];
+        const res = await db.query<ExpenseDisputeRow>(
+          "SELECT * FROM app.expense_disputes WHERE archived_at IS NULL AND lower(tenant_name) = $1 ORDER BY created_at DESC LIMIT 30",
+          [tenantScopeName],
+        );
+        return res.rows;
+      }
+      const res = await db.query<ExpenseDisputeRow>(
+        "SELECT * FROM app.expense_disputes WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 30",
+      );
       return res.rows;
     });
     return c.json({ ok: true, disputes: rows });
   });
 
   r.post("/disputes", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["tenant", "owner"],
+      actionLabel: "submit CAM expense dispute",
     });
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       tenant_name?: string;
+      property_id?: string;
       property_name?: string;
+      lease_record_id?: string;
       statement_year?: number;
       title?: string;
       category?: string;
@@ -758,20 +993,41 @@ export function createFlowRoutes(opts: {
     };
     const title = String(b.title ?? "").trim();
     const disputedDollars = Number(b.disputed_dollars ?? 0);
-    if (!title || disputedDollars <= 0) {
-      return c.json({ ok: false, error: "title and positive disputed_dollars are required" }, 400);
+    const leaseSection = String(b.lease_section ?? "").trim();
+    if (!title || disputedDollars <= 0 || !leaseSection) {
+      return c.json({ ok: false, error: "title, positive disputed_dollars, and lease_section citation are required" }, 400);
     }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
+
+    let tenantName = String(b.tenant_name ?? "").trim();
+    let propName = String(b.property_name ?? "").trim();
+    let propId = String(b.property_id ?? "").trim();
+    let leaseRecordId = String(b.lease_record_id ?? "").trim() || null;
+
+    if (ctx.role === "tenant") {
+      const bound = await resolveBoundTenantLease(ctx);
+      if (!bound.lease) {
+        return c.json({ ok: false, error: "Forbidden: no active lease is bound to your tenant account." }, 403);
+      }
+      tenantName = String(bound.lease.tenant_name);
+      propName = String(bound.prop?.name ?? propName);
+      propId = String(bound.lease.property_id ?? propId);
+      leaseRecordId = typeof bound.lease.lease_record_id === "string" ? bound.lease.lease_record_id : leaseRecordId;
+    }
+
+    if (!tenantName || !propName) {
+      return c.json({ ok: false, error: "tenant_name and property_name are required" }, 400);
+    }
 
     const id = `disp_${Date.now().toString(36)}`;
     const disputedCents = Math.round(disputedDollars * 100);
     const finding: DisputeFinding = {
       id: `fnd_${Date.now().toString(36)}`,
-      category: String(b.category ?? "Controllable Expense Cap"),
+      category: String(b.category ?? "CAM Expense Line Item").trim(),
       disputed_cents: disputedCents,
-      lease_section: String(b.lease_section ?? "Section 4.2(b), Page 11"),
-      lease_quote: String(b.lease_quote ?? "Controllable Operating Expenses shall not increase by more than 5% annually."),
-      tenant_note: String(b.tenant_note ?? "Billed reconciliation exceeds contractual cap.").trim(),
+      lease_section: leaseSection,
+      lease_quote: String(b.lease_quote ?? "").trim(),
+      tenant_note: String(b.tenant_note ?? "").trim(),
       status: "open",
       pm_reply: null,
       credited_cents: 0,
@@ -782,13 +1038,13 @@ export function createFlowRoutes(opts: {
         `INSERT INTO app.expense_disputes
           (id, org_id, property_id, property_name, lease_record_id, tenant_name, statement_year,
            title, total_disputed_cents, total_credited_cents, status, findings, audit_history)
-         VALUES ($1,$2,'prop_portway',$3,'lse_2M7K9P4Q8R1VW',$4,$5,$6,$7,0,'open',$8::jsonb,$9::jsonb)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,'open',$10::jsonb,$11::jsonb)
          RETURNING *`,
         [
-          id, ctx.orgId, String(b.property_name ?? "Portway Logistics Center — Bldg A"),
-          String(b.tenant_name ?? "Sabine Intermodal Freight LLC"), Number(b.statement_year ?? 2025),
+          id, ctx.orgId, propId || propName, propName, leaseRecordId,
+          tenantName, Number(b.statement_year ?? new Date().getUTCFullYear() - 1),
           title, disputedCents, JSON.stringify([finding]),
-          JSON.stringify([{ actor: String(b.tenant_name ?? "Tenant"), action: "submitted_finding", amount_cents: disputedCents, at: new Date().toISOString() }]),
+          JSON.stringify([{ actor: tenantName, action: "submitted_finding", amount_cents: disputedCents, at: new Date().toISOString() }]),
         ],
       );
       return res.rows[0];
@@ -799,13 +1055,13 @@ export function createFlowRoutes(opts: {
   /** PM Replies Finding-by-Finding (Credit Approved OR Denied with Reason) -> Keeps Busywork Out of Owner Inbox! */
   r.post("/disputes/:id/reply", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["owner", "pm"],
+      actionLabel: "reply to CAM expense dispute",
     });
-    if (!ctx.isDemo && ctx.role !== "owner" && ctx.role !== "pm") {
-      return c.json({ ok: false, error: "Forbidden: only Owner or Property Manager may issue dispute credits/replies." }, 403);
-    }
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as {
       finding_id?: string;
       decision?: "credit_approved" | "denied_with_reason";
@@ -857,18 +1113,33 @@ export function createFlowRoutes(opts: {
   /** Tenant Withdraws Expense Dispute With Reason (Preserved on Record for PM & Owner!). */
   r.post("/disputes/:id/withdraw", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["tenant", "owner"],
+      actionLabel: "withdraw CAM dispute",
     });
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as { reason?: string };
     const reason = String(b.reason ?? "").trim();
     if (!reason) return c.json({ ok: false, error: "A plain-English withdrawal reason is required." }, 400);
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
+    let allowedTenantLower: string | null = null;
+    if (ctx.role === "tenant") {
+      const bound = await resolveBoundTenantLease(ctx);
+      allowedTenantLower = String(bound.lease?.tenant_name ?? ctx.org?.name ?? "").trim().toLowerCase();
+      if (!allowedTenantLower) {
+        return c.json({ ok: false, error: "Forbidden: no active lease is bound to your tenant account." }, 403);
+      }
+    }
+
     const updated = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const cur = await db.query<ExpenseDisputeRow>("SELECT * FROM app.expense_disputes WHERE id = $1 LIMIT 1", [id]);
-      if (!cur.rows[0]) return null;
+      if (!cur.rows[0]) return { status: 404 as const };
+      if (allowedTenantLower && cur.rows[0].tenant_name.trim().toLowerCase() !== allowedTenantLower) {
+        return { status: 403 as const };
+      }
       const hist = [
         { actor: cur.rows[0].tenant_name, action: "withdrawn", reason, at: new Date().toISOString() },
         ...(Array.isArray(cur.rows[0].audit_history) ? cur.rows[0].audit_history : []),
@@ -879,10 +1150,11 @@ export function createFlowRoutes(opts: {
           WHERE id = $3 RETURNING *`,
         [reason, JSON.stringify(hist), id],
       );
-      return res.rows[0];
+      return { status: 200 as const, row: res.rows[0] };
     });
-    if (!updated) return c.json({ ok: false, error: "Dispute not found" }, 404);
-    return c.json({ ok: true, dispute: updated });
+    if (updated.status === 404) return c.json({ ok: false, error: "Dispute not found" }, 404);
+    if (updated.status === 403) return c.json({ ok: false, error: "Forbidden: cannot withdraw another tenant's dispute" }, 403);
+    return c.json({ ok: true, dispute: updated.row });
   });
 
   // =========================================================================
@@ -890,36 +1162,53 @@ export function createFlowRoutes(opts: {
   // =========================================================================
 
   r.get("/tenant/requirements", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant", "tenant"],
+      surfaceLabel: "Tenant Space Requirements",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     if (!opts.appPool) return c.json({ ok: true, requirements: [] });
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query<SpaceRequirementRow>("SELECT * FROM app.tenant_space_requirements ORDER BY created_at DESC LIMIT 30");
+      const res = await db.query<SpaceRequirementRow>(
+        "SELECT * FROM app.tenant_space_requirements WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 30",
+      );
       return res.rows;
     });
     return c.json({ ok: true, requirements: rows });
   });
 
   r.post("/tenant/requirements", async (c) => {
-    const ownerCtx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ownerCtx = await resolveCtx(c, "owner");
+    const check = guardMutation(ownerCtx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["tenant", "owner"],
+      actionLabel: "submit tenant space requirement",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    const tenantName = String(b.tenant_name ?? "Sabine Intermodal Freight LLC").trim();
+    const tenantName =
+      ownerCtx.role === "tenant" && ownerCtx.org?.name
+        ? ownerCtx.org.name
+        : String(b.tenant_name ?? "").trim();
     const submarket = String(b.submarket ?? "").trim();
-    if (!submarket) return c.json({ ok: false, error: "submarket is required" }, 400);
+    const minSf = Number(b.min_sf);
+    const maxSf = Number(b.max_sf);
+    if (!tenantName || !submarket || !Number.isFinite(minSf) || minSf <= 0 || !Number.isFinite(maxSf) || maxSf < minSf) {
+      return c.json({ ok: false, error: "tenant_name, submarket, and valid min_sf <= max_sf (> 0) are required." }, 400);
+    }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
     const id = `req_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
     const targetBrokerOrg =
       typeof b.broker_org_id === "string" && /^[0-9a-f-]{36}$/i.test(b.broker_org_id)
         ? b.broker_org_id
-        : ownerCtx.isDemo
-          ? DEMO_BROKER_ORG_ID
-          : ownerCtx.orgId;
+        : ownerCtx.orgId;
+    const targetRateCents =
+      b.target_rate_psf !== undefined && Number(b.target_rate_psf) > 0 ? Math.round(Number(b.target_rate_psf) * 100) : 0;
+
     const row = await withOrg(opts.appPool, ownerCtx.orgId, async (db) => {
       const res = await db.query<SpaceRequirementRow>(
         `INSERT INTO app.tenant_space_requirements
@@ -928,13 +1217,18 @@ export function createFlowRoutes(opts: {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'sent_to_broker')
          RETURNING *`,
         [
-          id, ownerCtx.orgId, targetBrokerOrg, tenantName,
-          String(b.contact_name ?? "Corporate Real Estate Director"),
-          String(b.contact_email ?? "realestate@tenant.example"),
-          submarket, String(b.asset_class ?? "Industrial"),
-          Number(b.min_sf ?? 30000), Number(b.max_sf ?? 65000),
-          Math.round(Number(b.target_rate_psf ?? 10.5) * 100),
-          String(b.target_move_in_date ?? "2027-04-01"),
+          id,
+          ownerCtx.orgId,
+          targetBrokerOrg,
+          tenantName,
+          String(b.contact_name ?? ownerCtx.displayName ?? "").trim(),
+          String(b.contact_email ?? ownerCtx.email ?? "").trim(),
+          submarket,
+          String(b.asset_class ?? "Commercial").trim(),
+          Math.round(minSf),
+          Math.round(maxSf),
+          targetRateCents,
+          String(b.target_move_in_date ?? "").trim(),
           String(b.requirements_notes ?? "").trim() || null,
         ],
       );
@@ -943,35 +1237,68 @@ export function createFlowRoutes(opts: {
     return c.json({ ok: true, requirement: row }, 201);
   });
 
-  /** Broker Sends FactLot-Backed Space Proposal Back to Tenant! */
+  /** Broker Sends Space Proposal Back to Tenant (F1 & F18 Fix: zero invented specs + automatic in-house Intermediary check!). */
   r.post("/tenant/requirements/:id/proposal", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "send tenant space proposal",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       building_name?: string;
       parcel_record_id?: string;
       available_sf?: number;
+      area_basis?: "rentable" | "usable" | "gross";
       asking_rate_psf?: number;
+      rent_basis?: string;
       ti_allowance_psf?: number;
       free_rent_months?: number;
+      landlord_proposal_source?: string;
       broker_note?: string;
     };
     const buildingName = String(b.building_name ?? "").trim();
-    if (!buildingName) return c.json({ ok: false, error: "building_name is required" }, 400);
+    const availableSf = Number(b.available_sf);
+    const askingRatePsf = Number(b.asking_rate_psf);
+    if (!buildingName || !Number.isFinite(availableSf) || availableSf <= 0 || !Number.isFinite(askingRatePsf) || askingRatePsf <= 0) {
+      return c.json({
+        ok: false,
+        error: "building_name, positive available_sf, and positive asking_rate_psf are required (defaults are never filled in).",
+      }, 400);
+    }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
+
+    // F18: Check if this brokerage also lists the proposed building -> triggers Tex. Occ. Code §1101.559 Intermediary requirement!
+    const brokerWs = await loadWorkspaceState<{ listings?: Array<{ name?: string; record_id?: string }> }>(
+      opts.appPool,
+      ctx.orgId,
+      "broker",
+      () => ({ listings: [] }),
+    );
+    const parcelRid = String(b.parcel_record_id ?? "").trim() || null;
+    const isFirmListing = (brokerWs.listings || []).some(
+      (l) =>
+        (l.name && l.name.toLowerCase() === buildingName.toLowerCase()) ||
+        (parcelRid && l.record_id && l.record_id === parcelRid),
+    );
 
     const proposal = {
       id: `prop_opt_${Date.now().toString(36)}`,
       building_name: buildingName,
-      parcel_record_id: String(b.parcel_record_id ?? "par_GKAQ9YCGEMN95"),
-      available_sf: Number(b.available_sf ?? 72000),
-      asking_rate_psf: Number(b.asking_rate_psf ?? 9.85),
-      ti_allowance_psf: Number(b.ti_allowance_psf ?? 8.0),
-      free_rent_months: Number(b.free_rent_months ?? 3),
-      broker_note: String(b.broker_note ?? "Direct Port of Houston access with 32ft clear height & FactLot verified HCAD provenance.").trim(),
+      parcel_record_id: parcelRid,
+      available_sf: Math.round(availableSf),
+      area_basis: b.area_basis ?? "rentable",
+      asking_rate_psf: askingRatePsf,
+      rent_basis: String(b.rent_basis ?? "$/SF/yr NNN").trim(),
+      ti_allowance_psf: b.ti_allowance_psf !== undefined ? Number(b.ti_allowance_psf) : null,
+      free_rent_months: b.free_rent_months !== undefined ? Number(b.free_rent_months) : null,
+      provenance_label: "reported",
+      source: String(b.landlord_proposal_source ?? `Reported per landlord proposal (${buildingName})`).trim(),
+      broker_note: String(b.broker_note ?? "").trim() || null,
+      intermediary_disclosure_required: isFirmListing,
       sent_at: new Date().toISOString(),
     };
 
@@ -981,26 +1308,47 @@ export function createFlowRoutes(opts: {
             SET broker_proposals = jsonb_build_array($1::jsonb) || broker_proposals,
                 status = 'proposals_sent',
                 updated_at = now()
-          WHERE id = $2 RETURNING *`,
+          WHERE id = $2 AND archived_at IS NULL RETURNING *`,
         [JSON.stringify(proposal), id],
       );
       return res.rows[0];
     });
     if (!updated) return c.json({ ok: false, error: "Space requirement not found" }, 404);
-    return c.json({ ok: true, requirement: updated, proposal }, 201);
+    return c.json({
+      ok: true,
+      requirement: updated,
+      proposal,
+      intermediary_warning: isFirmListing
+        ? "Intermediary Notice (Tex. Occ. Code §§1101.559–1101.560): Your brokerage also lists this property. Written Intermediary consent from both Landlord and Tenant is required before negotiating."
+        : null,
+    }, 201);
   });
 
-  /** Broker Converts Tenant Space Requirement -> Persisted Deal OS Tenant-Rep Mandate! */
+  /** Broker Converts Tenant Space Requirement -> Persisted Deal OS Tenant-Rep Deal (F13, F18, F21 Fix). */
   r.post("/tenant/requirements/:id/convert", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "convert tenant requirement into Tenant Rep deal",
     });
+    if (!check.ok) return c.json(check.body, check.status);
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
+    const b = (await c.req.json().catch(() => ({}))) as {
+      agreed_fee_pct?: number;
+      term_years?: number;
+      representation_agreement_signed?: boolean;
+      iabs_delivered?: boolean;
+      intermediary_consent_signed?: boolean;
+    };
+
     const reqRow = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query<SpaceRequirementRow>("SELECT * FROM app.tenant_space_requirements WHERE id = $1 LIMIT 1", [id]);
+      const res = await db.query<SpaceRequirementRow>(
+        "SELECT * FROM app.tenant_space_requirements WHERE id = $1 AND archived_at IS NULL LIMIT 1",
+        [id],
+      );
       return res.rows[0];
     });
     if (!reqRow) return c.json({ ok: false, error: "Space requirement not found" }, 404);
@@ -1009,24 +1357,46 @@ export function createFlowRoutes(opts: {
     }
 
     const avgSf = Math.round((reqRow.min_sf + reqRow.max_sf) / 2);
-    const ratePsf = Number(reqRow.target_rate_psf_cents || 1050) / 100;
-    const totalLeaseVal = Math.round(avgSf * ratePsf * 5); // 5-yr term
-    const fee = Math.round(totalLeaseVal * 0.04);
+    const ratePsf = Number(reqRow.target_rate_psf_cents || 0) / 100;
+    const termYears = b.term_years && Number(b.term_years) > 0 ? Number(b.term_years) : 0;
+    const totalLeaseVal = ratePsf > 0 && termYears > 0 ? Math.round(avgSf * ratePsf * termYears) : 0;
+    const agreedFeePct = b.agreed_fee_pct !== undefined && Number(b.agreed_fee_pct) >= 0 ? Number(b.agreed_fee_pct) : null;
+    const fee = agreedFeePct !== null && totalLeaseVal > 0 ? Math.round((totalLeaseVal * agreedFeePct) / 100) : 0;
     const dealId = `d_treq_${Date.now().toString(36)}`;
 
+    const hasInHouseProposal = (reqRow.broker_proposals || []).some(
+      (p) => Boolean((p as Record<string, unknown>).intermediary_disclosure_required),
+    );
+
     const brokerWs = await loadWorkspaceState<{ deals: Array<Record<string, unknown>>; activity: Array<Record<string, unknown>> }>(
-      opts.appPool, ctx.orgId, "broker", () => ({ deals: [], activity: [] }),
+      opts.appPool,
+      ctx.orgId,
+      "broker",
+      () => ({ deals: [], activity: [] }),
     );
     const newDeal = {
       id: dealId,
       title: `${reqRow.tenant_name} — ${Math.round(avgSf / 1000)}k SF Tenant Rep (${reqRow.submarket})`,
       submarket: reqRow.submarket,
       asset_class: reqRow.asset_class,
+      deal_side: "lease_tenant",
       volume: totalLeaseVal,
       fee,
-      stage: "touring",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Tenant Rep · FactLot Req",
+      stage: "prospecting",
+      record_id: "",
+      trec: b.representation_agreement_signed
+        ? "Tenant Rep Agreement Signed (§1101.806)"
+        : "Tenant Rep · Written Agreement Needed (§1101.806)",
+      representation_agreement_signed: Boolean(b.representation_agreement_signed),
+      iabs_delivered: Boolean(b.iabs_delivered),
+      intermediary: {
+        active: hasInHouseProposal,
+        written_consent: Boolean(b.intermediary_consent_signed),
+      },
+      commission_schedule:
+        agreedFeePct !== null
+          ? { pct_of_base_rent: agreedFeePct, installments: "50% at lease execution, 50% at rent commencement / occupancy" }
+          : null,
       created_at: new Date().toISOString(),
     };
     brokerWs.deals = [newDeal, ...(brokerWs.deals || [])];
@@ -1034,7 +1404,7 @@ export function createFlowRoutes(opts: {
       {
         id: `act_${Date.now().toString(36)}`,
         time: new Date().toISOString().slice(11, 16) + " UTC",
-        action_text: `Converted Tenant Space Requirement from ${reqRow.tenant_name} into active Tenant Rep deal`,
+        action_text: `Converted Tenant Space Requirement from ${reqRow.tenant_name} into Tenant Rep deal`,
         badge: "Tenant Rep",
         badge_class: "green",
       },
@@ -1043,7 +1413,10 @@ export function createFlowRoutes(opts: {
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", brokerWs);
 
     await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      await db.query("UPDATE app.tenant_space_requirements SET status = 'converted_to_deal', converted_deal_id = $1, updated_at = now() WHERE id = $2", [dealId, id]);
+      await db.query(
+        "UPDATE app.tenant_space_requirements SET status = 'converted_to_deal', converted_deal_id = $1, updated_at = now() WHERE id = $2",
+        [dealId, id],
+      );
     });
 
     return c.json({ ok: true, deal: newDeal, requirement_id: id }, 201);
@@ -1054,25 +1427,36 @@ export function createFlowRoutes(opts: {
   // =========================================================================
 
   r.get("/broker/om-releases", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Confidential Offering Releases",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     if (!opts.appPool) return c.json({ ok: true, releases: [] });
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query<BrokerOmReleaseRow>("SELECT * FROM app.broker_om_releases ORDER BY created_at DESC LIMIT 30");
+      const res = await db.query<BrokerOmReleaseRow>(
+        "SELECT * FROM app.broker_om_releases WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 30",
+      );
       return res.rows;
     });
     return c.json({ ok: true, releases: rows });
   });
 
   r.post("/broker/om-releases", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.kits.edit",
+      actionLabel: "prepare confidential offering release",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
+      listing_id?: string;
       listing_name?: string;
+      parcel_record_id?: string;
       asking_price_dollars?: number;
       recipient_name?: string;
       recipient_firm?: string;
@@ -1086,32 +1470,47 @@ export function createFlowRoutes(opts: {
     if (!listingName || !recipientName || !recipientEmail) {
       return c.json({ ok: false, error: "listing_name, recipient_name, and recipient_email are required" }, 400);
     }
-    if (!b.nda_accepted) {
-      return c.json({
-        ok: false,
-        error: "Confidentiality Control Blocked: Sale Memoranda have no public link. Named recipient must accept confidentiality / NDA terms before release.",
-      }, 422);
+    if (b.asking_price_dollars === undefined || !Number.isFinite(Number(b.asking_price_dollars)) || Number(b.asking_price_dollars) <= 0) {
+      return c.json({ ok: false, error: "Explicit asking_price_dollars (> 0) is required (no $12.5M default)." }, 400);
     }
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
-    const askingCents = Math.round(Math.max(0, Number(b.asking_price_dollars ?? 12500000)) * 100);
-    const requiresBroker = askingCents > 1000000000; // > $10,000,000 requires Managing Broker approval!
+    // F8 Fix: Managing Broker always approves when prepared by Agent/Assistant OR above $10M;
+    // and prefer Offering Packets where the buyer accepts the NDA gate directly on their link!
+    const askingCents = Math.round(Number(b.asking_price_dollars) * 100);
+    const requiresBroker = ctx.role !== "broker" || askingCents > 1_000_000_000;
+    const buyerSignedNda = Boolean(b.nda_accepted);
+    if (!buyerSignedNda) {
+      return c.json({
+        ok: false,
+        error: "Confidentiality Gate: Offering Packages require buyer-signed NDA acceptance (use an Offering Packet link with forced NDA gate, or confirm signed CA on file).",
+      }, 422);
+    }
     const status = requiresBroker ? "awaiting_broker_approval" : "released";
     const id = `omr_${Date.now().toString(36)}`;
-    const token = `omtok_${randomBytes(6).toString("hex")}`;
+    const token = `omtok_${randomBytes(12).toString("hex")}`;
 
     const row = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query<BrokerOmReleaseRow>(
         `INSERT INTO app.broker_om_releases
-          (id, org_id, listing_name, parcel_record_id, asking_price_cents, recipient_name, recipient_firm,
+          (id, org_id, listing_id, listing_name, parcel_record_id, asking_price_cents, recipient_name, recipient_firm,
            recipient_email, prepared_by_agent, nda_accepted, nda_accepted_at, requires_broker_approval, status, release_token)
-         VALUES ($1,$2,$3,'par_GKAQ9YCGEMN95',$4,$5,$6,$7,$8,true,now(),$9,$10,$11)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true,now(),$11,$12,$13)
          RETURNING *`,
         [
-          id, ctx.orgId, listingName, askingCents, recipientName,
-          String(b.recipient_firm ?? "Institutional Buyer"), recipientEmail,
-          String(b.prepared_by_agent ?? "Elena Castellanos (Sales Agent)"),
-          requiresBroker, status, token,
+          id,
+          ctx.orgId,
+          String(b.listing_id ?? "").trim() || null,
+          listingName,
+          String(b.parcel_record_id ?? "").trim() || null,
+          askingCents,
+          recipientName,
+          String(b.recipient_firm ?? "").trim(),
+          recipientEmail.toLowerCase(),
+          String(b.prepared_by_agent ?? ctx.displayName ?? ctx.role).trim(),
+          requiresBroker,
+          status,
+          token,
         ],
       );
       return res.rows[0];
@@ -1120,34 +1519,36 @@ export function createFlowRoutes(opts: {
       ok: true,
       release: row,
       message: requiresBroker
-        ? "Asking price exceeds $10,000,000 — confidential OM held pending Managing Broker approval."
-        : "Confidential OM released to named recipient with tracked token.",
+        ? "Confidential offering held pending Managing Broker approval."
+        : "Confidential offering released to named recipient.",
     }, 201);
   });
 
   r.post("/broker/om-releases/:id/approve", async (c) => {
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "broker",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker"],
+      requiredPermission: "crm.kits.approve",
+      actionLabel: "approve confidential offering release",
     });
-    if (!ctx.isDemo && ctx.role !== "broker") {
-      return c.json({ ok: false, error: "Forbidden: only a Managing Broker may approve confidential OM releases above $10M." }, 403);
-    }
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as { broker_name?: string };
-    const brokerName = String(b.broker_name ?? "Jordan Vance (Managing Principal)").trim();
+    const brokerName = String(b.broker_name ?? ctx.displayName ?? "Managing Broker").trim();
     if (!opts.appPool) return c.json({ ok: false, error: "Database unavailable" }, 503);
 
     const row = await withOrg(opts.appPool, ctx.orgId, async (db) => {
       const res = await db.query<BrokerOmReleaseRow>(
         `UPDATE app.broker_om_releases
             SET status = 'released', approved_by_broker = $1, approved_at = now(), updated_at = now()
-          WHERE id = $2 AND status = 'awaiting_broker_approval' RETURNING *`,
+          WHERE id = $2 AND status = 'awaiting_broker_approval' AND archived_at IS NULL RETURNING *`,
         [brokerName, id],
       );
       return res.rows[0];
     });
-    if (!row) return c.json({ ok: false, error: "OM release not found or not awaiting Managing Broker approval" }, 409);
+    if (!row) return c.json({ ok: false, error: "Offering release not found or not awaiting Managing Broker approval" }, 409);
     return c.json({ ok: true, release: row });
   });
 
@@ -1196,21 +1597,38 @@ export function createFlowRoutes(opts: {
   // =========================================================================
 
   r.get("/export/calendar.ics", async (c) => {
-    const rawRole = String(c.req.query("role") ?? "owner").trim().toLowerCase();
-    const role = (STAKEHOLDER_ROLES as readonly string[]).includes(rawRole) ? rawRole : "owner";
-    const tenantFilter = String(c.req.query("tenant") ?? "").trim().toLowerCase();
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm", "tenant", "broker", "agent", "assistant"],
+      surfaceLabel: "CRE Critical Dates Calendar",
     });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const rawRole = String(c.req.query("role") ?? ctx.role).trim().toLowerCase();
+    const role = !ctx.isDemo
+      ? ctx.role
+      : (STAKEHOLDER_ROLES as readonly string[]).includes(rawRole)
+        ? rawRole
+        : "owner";
+
     const ownerWs = await loadWorkspaceState<{
       leases?: Array<Record<string, unknown>>;
       properties?: Array<Record<string, unknown>>;
     }>(opts.appPool, ctx.orgId, "owner", () => ({ leases: [], properties: [] }));
-    const propById = new Map((ownerWs.properties || []).map((p) => [String(p.id), String(p.name || "Houston Asset")]));
+    const propById = new Map((ownerWs.properties || []).map((p) => [String(p.id), String(p.name || "Houston Property")]));
     let leases = ownerWs.leases || [];
-    if (role === "tenant" && tenantFilter) {
-      leases = leases.filter((l) => String(l.tenant_name || "").toLowerCase() === tenantFilter);
+
+    if (!ctx.isDemo && ctx.role === "tenant") {
+      const callerEmail = (ctx.email ?? "").trim().toLowerCase();
+      const callerOrg = (ctx.org?.name ?? "").trim().toLowerCase();
+      leases = leases.filter(
+        (l) =>
+          (callerEmail && String(l.tenant_email ?? "").toLowerCase() === callerEmail) ||
+          (callerOrg && String(l.tenant_name ?? "").toLowerCase() === callerOrg),
+      );
+    } else if (ctx.isDemo && role === "tenant") {
+      const tenantFilter = String(c.req.query("tenant") ?? "").trim().toLowerCase();
+      leases = tenantFilter ? leases.filter((l) => String(l.tenant_name || "").toLowerCase() === tenantFilter) : leases.slice(0, 1);
     }
 
     const lines = [
@@ -1221,33 +1639,82 @@ export function createFlowRoutes(opts: {
       `X-WR-CALNAME:FactLot CRE Critical Dates (${role.toUpperCase()})`,
     ];
 
+    // F20 & T36 Fix: Export Rent Commencement, Renewal/Option Notice Deadlines, and Expiration — NEVER invent 2029-12-31 for missing dates!
     for (const l of leases) {
-      const exp = formatIcsDate(String(l.expiration_on || l.end_date || "2029-12-31"));
-      const uid = `${safeIcsText(l.lease_record_id || l.id || "lse")}-${exp}@factlot.com`;
-      const propName = safeIcsText(l.property_name || propById.get(String(l.property_id)) || "Houston Asset");
-      lines.push(
-        "BEGIN:VEVENT",
-        `UID:${uid}`,
-        `DTSTART;VALUE=DATE:${exp}`,
-        `SUMMARY:Lease Expiration — ${safeIcsText(l.tenant_name || "Commercial Tenant")} (${propName})`,
-        `DESCRIPTION:Verified FactLot Lease ${safeIcsText(l.lease_record_id || l.id || "")} · Alarms set at 180, 90, and 30 days.`,
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P180D", "DESCRIPTION:180-day Lease Option & Renewal Notice Window", "END:VALARM",
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P90D", "DESCRIPTION:90-day Lease Expiration Reminder", "END:VALARM",
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P30D", "DESCRIPTION:30-day Final Lease Critical Date", "END:VALARM",
-        "END:VEVENT",
-      );
+      const leaseUidBase = safeIcsText(l.lease_record_id || l.id || "lse");
+      const tenantLabel = safeIcsText(l.tenant_name || "Commercial Tenant");
+      const propName = safeIcsText(l.property_name || propById.get(String(l.property_id)) || "Houston Property");
+      const provLabel = safeIcsText(l.source_ref || "Reported lease record");
+
+      const rentComm = String(l.rent_commencement_on || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rentComm)) {
+        const dt = rentComm.replace(/-/g, "");
+        lines.push(
+          "BEGIN:VEVENT",
+          `UID:${leaseUidBase}-rentcomm-${dt}@factlot.com`,
+          `DTSTART;VALUE=DATE:${dt}`,
+          `SUMMARY:Rent Commencement — ${tenantLabel} (${propName})`,
+          `DESCRIPTION:Lease ${leaseUidBase} (${provLabel}) · Free-rent abatement ends / billing & second commission installment clock.`,
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P14D", "DESCRIPTION:14 days until Rent Commencement", "END:VALARM",
+          "END:VEVENT",
+        );
+      }
+
+      const optNotice = String(l.next_option_notice_on || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(optNotice)) {
+        const dt = optNotice.replace(/-/g, "");
+        lines.push(
+          "BEGIN:VEVENT",
+          `UID:${leaseUidBase}-optnotice-${dt}@factlot.com`,
+          `DTSTART;VALUE=DATE:${dt}`,
+          `SUMMARY:Option / Renewal Notice Deadline — ${tenantLabel} (${propName})`,
+          `DESCRIPTION:Lease ${leaseUidBase} (${provLabel}) · Written option notice deadline.`,
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P90D", "DESCRIPTION:90 days until Option Notice Deadline", "END:VALARM",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P30D", "DESCRIPTION:30 days until Option Notice Deadline", "END:VALARM",
+          "END:VEVENT",
+        );
+      }
+
+      const expRaw = String(l.expiration_on || l.end_date || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(expRaw)) {
+        const exp = expRaw.replace(/-/g, "");
+        lines.push(
+          "BEGIN:VEVENT",
+          `UID:${leaseUidBase}-exp-${exp}@factlot.com`,
+          `DTSTART;VALUE=DATE:${exp}`,
+          `SUMMARY:Lease Expiration — ${tenantLabel} (${propName})`,
+          `DESCRIPTION:Lease ${leaseUidBase} (${provLabel}) · Alarms at 365, 180, 90, and 30 days.`,
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P365D", "DESCRIPTION:12-month Lease Rollover & Renewal Window", "END:VALARM",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P180D", "DESCRIPTION:180-day Lease Rollover Window", "END:VALARM",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P90D", "DESCRIPTION:90-day Lease Expiration Reminder", "END:VALARM",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P30D", "DESCRIPTION:30-day Final Lease Critical Date & 60-day Deposit Clock Prep", "END:VALARM",
+          "END:VEVENT",
+        );
+      }
     }
 
-    if (role !== "tenant") {
-      lines.push(
-        "BEGIN:VEVENT",
-        "UID:tx-protest-20260528@factlot.com",
-        "DTSTART;VALUE=DATE:20260528",
-        "SUMMARY:Texas Tax Code §41.44 Statutory Property Tax Protest Deadline (Harris County)",
-        "DESCRIPTION:Later of May 15 or 30 days after notice delivered. Verified via FactLot rules_tx_property_tax_protest_deadline.",
-        "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P30D", "DESCRIPTION:30 days until TX §41.44 protest deadline", "END:VALARM",
-        "END:VEVENT",
-      );
+    // F20 Fix: Export actual per-property statutory protest deadlines from tax cases (never hardcode 2026-05-28 as "Verified"!)
+    if (role !== "tenant" && opts.appPool) {
+      const taxRows = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+        const res = await db.query<{ id: string; property_name: string; notice_delivered_date: string; protest_deadline: string }>(
+          "SELECT id, property_name, notice_delivered_date, protest_deadline FROM app.tax_protest_cases WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 25",
+        );
+        return res.rows;
+      }).catch(() => []);
+      for (const tc of taxRows) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(tc.protest_deadline)) {
+          const dt = tc.protest_deadline.replace(/-/g, "");
+          lines.push(
+            "BEGIN:VEVENT",
+            `UID:tx-protest-${safeIcsText(tc.id)}-${dt}@factlot.com`,
+            `DTSTART;VALUE=DATE:${dt}`,
+            `SUMMARY:TX §41.44 Tax Protest Deadline — ${safeIcsText(tc.property_name)}`,
+            `DESCRIPTION:Calculated from notice date ${safeIcsText(tc.notice_delivered_date)} via rules_tx_property_tax_protest_deadline (Tex. Tax Code §41.44).`,
+            "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-P14D", "DESCRIPTION:14 days until TX §41.44 protest deadline", "END:VALARM",
+            "END:VEVENT",
+          );
+        }
+      }
     }
 
     lines.push("END:VCALENDAR");
@@ -1257,96 +1724,128 @@ export function createFlowRoutes(opts: {
   });
 
   r.get("/export/rent-roll.csv", async (c) => {
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
-      kind: "owner",
-      firebaseProjectId: opts.firebaseProjectId,
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm"],
+      surfaceLabel: "Building Rent Roll CSV",
     });
-    if (!ctx.isDemo && ctx.role === "tenant") {
-      return c.json({ ok: false, error: "Forbidden: tenants cannot export multi-tenant building rent rolls." }, 403);
-    }
+    if (!check.ok) return c.json(check.body, check.status);
+
     const ownerWs = await loadWorkspaceState<{
       leases?: Array<Record<string, unknown>>;
       properties?: Array<Record<string, unknown>>;
     }>(opts.appPool, ctx.orgId, "owner", () => ({ leases: [], properties: [] }));
-    const propById = new Map((ownerWs.properties || []).map((p) => [String(p.id), String(p.name || "Houston Asset")]));
+    const propById = new Map((ownerWs.properties || []).map((p) => [String(p.id), String(p.name || "Houston Property")]));
     const headers = [
       "Lease Record ID", "Property", "Suite", "Tenant", "Lease Type",
-      "Leased SF", "Monthly Base Rent ($)", "Annual Base Rent ($)", "Expiration Date", "Open Balance ($)",
+      "Area Basis", "Leased SF", "Monthly Base Rent ($)", "Annual Base Rent ($)",
+      "Commencement", "Rent Commencement", "Expiration Date", "Security Deposit ($)",
+      "Open Balance ($)", "Provenance Label",
     ];
     const rows = (ownerWs.leases || []).map((l) => {
       const mRent = Number(l.base_rent_cents_mo ?? l.monthly_base_rent_cents ?? 0) / 100;
+      const dep = Number(l.security_deposit_cents ?? 0) / 100;
       const openCents =
         l.billed_ytd_cents !== undefined
           ? Math.max(0, Number(l.billed_ytd_cents || 0) - Number(l.collected_ytd_cents || 0))
           : Number(l.delinquency_cents || 0);
       return [
         l.lease_record_id || l.id,
-        l.property_name || propById.get(String(l.property_id)) || "Houston Asset",
-        l.suite_label || l.suite || "Suite A",
+        l.property_name || propById.get(String(l.property_id)) || "Houston Property",
+        l.suite_label || l.suite || "",
         l.tenant_name,
         l.lease_type || "NNN",
+        l.area_basis || "rentable",
         l.rentable_sf ?? l.leased_sf ?? 0,
         mRent.toFixed(2),
         (mRent * 12).toFixed(2),
+        l.commencement_on || "",
+        l.rent_commencement_on || "",
         l.expiration_on || l.end_date || "",
+        dep.toFixed(2),
         (openCents / 100).toFixed(2),
+        l.source_ref || "Reported",
       ].map(csvCell).join(",");
     });
     c.header("content-type", "text/csv; charset=utf-8");
-    c.header("content-disposition", 'attachment; filename="factlot-certified-rent-roll.csv"');
+    c.header("content-disposition", 'attachment; filename="factlot-rent-roll.csv"');
     return c.body([headers.map(csvCell).join(","), ...rows].join("\r\n"));
   });
 
   // =========================================================================
-  // 8. CLEANUP ENDPOINTS (RLS-scoped for E2E test hygiene)
+  // 8. 4-YEAR COMPLIANT ARCHIVAL ENDPOINTS (22 TAC §535.2(h), F4)
   // =========================================================================
 
   r.delete("/approvals/:id", async (c) => {
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, { allowDemoWrites: opts.allowDemoWrites, allowedRoles: ["owner"], actionLabel: "archive approval record" });
+    if (!check.ok) return c.json(check.body, check.status);
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, { kind: "owner", firebaseProjectId: opts.firebaseProjectId });
     if (!opts.appPool) return c.json({ ok: false }, 503);
-    const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query("DELETE FROM app.owner_approval_items WHERE id = $1 RETURNING id", [id]);
+    const retainUntil = fourYearsFromNowIso();
+    const arch = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const res = await db.query(
+        "UPDATE app.owner_approval_items SET archived_at = now(), archived_by = $2, retention_until = $3::timestamptz WHERE id = $1 AND archived_at IS NULL RETURNING id",
+        [id, ctx.email ?? ctx.role, retainUntil],
+      );
       return res.rows[0];
     });
-    if (!del) return c.json({ ok: false, error: "Not found" }, 404);
-    return c.json({ ok: true, id });
+    if (!arch) return c.json({ ok: false, error: "Not found" }, 404);
+    return c.json({ ok: true, id, archived: true, retention_until: retainUntil });
   });
 
   r.delete("/disputes/:id", async (c) => {
+    const ctx = await resolveCtx(c, "owner");
+    const check = guardMutation(ctx, { allowDemoWrites: opts.allowDemoWrites, allowedRoles: ["owner"], actionLabel: "archive dispute record" });
+    if (!check.ok) return c.json(check.body, check.status);
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, { kind: "owner", firebaseProjectId: opts.firebaseProjectId });
     if (!opts.appPool) return c.json({ ok: false }, 503);
-    const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query("DELETE FROM app.expense_disputes WHERE id = $1 RETURNING id", [id]);
+    const retainUntil = fourYearsFromNowIso();
+    const arch = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const res = await db.query(
+        "UPDATE app.expense_disputes SET archived_at = now(), archived_by = $2, retention_until = $3::timestamptz WHERE id = $1 AND archived_at IS NULL RETURNING id",
+        [id, ctx.email ?? ctx.role, retainUntil],
+      );
       return res.rows[0];
     });
-    if (!del) return c.json({ ok: false, error: "Not found" }, 404);
-    return c.json({ ok: true, id });
+    if (!arch) return c.json({ ok: false, error: "Not found" }, 404);
+    return c.json({ ok: true, id, archived: true, retention_until: retainUntil });
   });
 
   r.delete("/tenant/requirements/:id", async (c) => {
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, { allowDemoWrites: opts.allowDemoWrites, allowedRoles: ["broker"], actionLabel: "archive tenant requirement" });
+    if (!check.ok) return c.json(check.body, check.status);
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, { kind: "broker", firebaseProjectId: opts.firebaseProjectId });
     if (!opts.appPool) return c.json({ ok: false }, 503);
-    const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query("DELETE FROM app.tenant_space_requirements WHERE id = $1 RETURNING id", [id]);
+    const retainUntil = fourYearsFromNowIso();
+    const arch = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const res = await db.query(
+        "UPDATE app.tenant_space_requirements SET archived_at = now(), archived_by = $2, retention_until = $3::timestamptz WHERE id = $1 AND archived_at IS NULL RETURNING id",
+        [id, ctx.email ?? ctx.role, retainUntil],
+      );
       return res.rows[0];
     });
-    if (!del) return c.json({ ok: false, error: "Not found" }, 404);
-    return c.json({ ok: true, id });
+    if (!arch) return c.json({ ok: false, error: "Not found" }, 404);
+    return c.json({ ok: true, id, archived: true, retention_until: retainUntil });
   });
 
   r.delete("/broker/om-releases/:id", async (c) => {
+    const ctx = await resolveCtx(c, "broker");
+    const check = guardMutation(ctx, { allowDemoWrites: opts.allowDemoWrites, allowedRoles: ["broker"], actionLabel: "archive offering release log" });
+    if (!check.ok) return c.json(check.body, check.status);
     const id = c.req.param("id");
-    const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, { kind: "broker", firebaseProjectId: opts.firebaseProjectId });
     if (!opts.appPool) return c.json({ ok: false }, 503);
-    const del = await withOrg(opts.appPool, ctx.orgId, async (db) => {
-      const res = await db.query("DELETE FROM app.broker_om_releases WHERE id = $1 RETURNING id", [id]);
+    const retainUntil = fourYearsFromNowIso();
+    const arch = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+      const res = await db.query(
+        "UPDATE app.broker_om_releases SET archived_at = now(), archived_by = $2, archive_reason = '4-year retention (22 TAC §535.2(h))', retention_until = $3::timestamptz WHERE id = $1 AND archived_at IS NULL RETURNING id",
+        [id, ctx.email ?? ctx.role, retainUntil],
+      );
       return res.rows[0];
     });
-    if (!del) return c.json({ ok: false, error: "Not found" }, 404);
-    return c.json({ ok: true, id });
+    if (!arch) return c.json({ ok: false, error: "Not found" }, 404);
+    return c.json({ ok: true, id, archived: true, retention_until: retainUntil });
   });
 
   return r;

@@ -8,6 +8,8 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { withOrg, type DbPool } from "@factlot-platform/db";
+import type { AuthContext } from "./auth.ts";
+import { guardMutation } from "./rbac-policy.ts";
 import { resolveWorkspaceContext } from "./workspace-store.ts";
 
 const ALLOWED_TYPES = new Set([
@@ -42,6 +44,8 @@ export interface MediaRouteDeps {
   appPool: DbPool | null;
   mediaBucket?: string;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
 }
 
 export function createMediaRoutes(deps: MediaRouteDeps) {
@@ -50,12 +54,18 @@ export function createMediaRoutes(deps: MediaRouteDeps) {
 
   /** Upload a property photo (JPG/PNG/WebP) or Offering Memorandum PDF to GCS. */
   r.post("/upload", async (c) => {
-    if (!bucket) return c.json({ ok: false, error: "MEDIA_BUCKET not configured" }, 503);
-
     const ctx = await resolveWorkspaceContext(c.req.raw, deps.appPool, {
       kind: "broker",
       firebaseProjectId: deps.firebaseProjectId,
+      testBypassAuth: deps.testBypassAuth,
     });
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: deps.allowDemoWrites,
+      allowedRoles: ["broker", "agent", "assistant", "owner", "pm", "tax_consultant"],
+      actionLabel: "upload workspace media",
+    });
+    if (!guard.ok) return c.json(guard.body, guard.status);
+    if (!bucket) return c.json({ ok: false, error: "MEDIA_BUCKET not configured" }, 503);
 
     let filename = "upload.bin";
     let contentType = "";

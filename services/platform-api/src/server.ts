@@ -18,6 +18,7 @@ import { createOwnerRoutes } from "./routes-owner.ts";
 import { createStakeholderRoutes } from "./routes-stakeholders.ts";
 import { createFlowRoutes } from "./routes-flows.ts";
 import { createGrowthRoutes } from "./routes-growth.ts";
+import { createPacketRoutes } from "./routes-packets.ts";
 
 export interface PlatformServerOpts {
   appPool?: DbPool | null;
@@ -25,6 +26,7 @@ export interface PlatformServerOpts {
   firebaseProjectId?: string;
   custodyServiceUrl?: string;
   testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
   mockSiteOrg?: PublicOrg;
   mockSiteListings?: PublicListing[];
 }
@@ -92,19 +94,92 @@ export function createPlatformApp(opts: PlatformServerOpts = {}) {
   });
   app.get("/healthz", (c) => c.redirect("/health", 307));
 
-  app.route("/api/v1/auth", createAuthRoutes({ appPool, firebaseProjectId: opts.firebaseProjectId }));
-  app.route("/api/v1/media", createMediaRoutes({ appPool, firebaseProjectId: opts.firebaseProjectId }));
-  app.route("/api/v1/broker", createBrokerRoutes({ appPool, sitePool, firebaseProjectId: opts.firebaseProjectId, getAuth }));
-  app.route("/api/v1/owner", createOwnerRoutes({ appPool, custodyServiceUrl: opts.custodyServiceUrl, firebaseProjectId: opts.firebaseProjectId, getAuth }));
-  app.route("/api/v1/stakeholders", createStakeholderRoutes({ appPool, sitePool, firebaseProjectId: opts.firebaseProjectId }));
-  app.route("/api/v1/flows", createFlowRoutes({ appPool, firebaseProjectId: opts.firebaseProjectId }));
-  app.route("/api/v1/growth", createGrowthRoutes({ appPool, firebaseProjectId: opts.firebaseProjectId }));
+  const allowDemoWrites = Boolean(opts.allowDemoWrites);
+
+  app.route(
+    "/api/v1/auth",
+    createAuthRoutes({
+      appPool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
+  app.route(
+    "/api/v1/media",
+    createMediaRoutes({
+      appPool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
+  app.route(
+    "/api/v1/broker",
+    createBrokerRoutes({
+      appPool,
+      sitePool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+      getAuth,
+    }),
+  );
+  app.route(
+    "/api/v1/owner",
+    createOwnerRoutes({
+      appPool,
+      custodyServiceUrl: opts.custodyServiceUrl,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+      getAuth,
+    }),
+  );
+  app.route(
+    "/api/v1/stakeholders",
+    createStakeholderRoutes({
+      appPool,
+      sitePool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
+  app.route(
+    "/api/v1/flows",
+    createFlowRoutes({
+      appPool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
+  app.route(
+    "/api/v1/growth",
+    createGrowthRoutes({
+      appPool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
+  app.route(
+    "/api/v1/packets",
+    createPacketRoutes({
+      appPool,
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+      allowDemoWrites,
+    }),
+  );
 
   // Custom-domain SSR brokerage websites (explicit `/site` prefix OR Host-header root dispatch)
   const siteRoutes = createPublicSiteRoutes({
     sitePool,
     mockOrg: opts.mockSiteOrg,
     mockListings: opts.mockSiteListings,
+    allowDemoWrites,
   });
   app.route("/site", siteRoutes);
   app.route("/", siteRoutes);

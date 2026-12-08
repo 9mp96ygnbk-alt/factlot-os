@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateCopyGuard, computeDraftFlags } from "./index.ts";
+import { evaluateCopyGuard, computeDraftFlags, TREC_BPO_CMA_STATEMENT } from "./index.ts";
 
 describe("Role-Aware Compliance Guardrails", () => {
   it("blocks valuation opinion in client-facing brokerage copy", () => {
@@ -10,6 +10,21 @@ describe("Role-Aware Compliance Guardrails", () => {
     });
     assert.equal(res.allowed, false);
     assert.ok(res.issues.some((i) => i.code === "VALUATION_CLAIM" && i.severity === "block"));
+  });
+
+  it("allows a lawful Texas BPO or CMA under 22 TAC §535.17 when TREC's verbatim disclaimer is included, while still blocking appraisal claims", () => {
+    const lawfulBpo = evaluateCopyGuard(
+      `Broker Price Opinion (BPO) and Comparative Market Analysis (CMA): Estimated sale price range $14,800,000–$15,400,000 based on reported industrial sale comparables and calc.direct_cap@1. ${TREC_BPO_CMA_STATEMENT}`,
+      { role: "broker", surface: "packet_envelope" },
+    );
+    assert.equal(lawfulBpo.allowed, true);
+    assert.equal(lawfulBpo.requiredNotice, TREC_BPO_CMA_STATEMENT);
+
+    const illegalAppraisal = evaluateCopyGuard(
+      `Our appraisal and opinion of market value is $15,400,000. ${TREC_BPO_CMA_STATEMENT}`,
+      { role: "broker", surface: "packet_envelope" },
+    );
+    assert.equal(illegalAppraisal.allowed, false);
   });
 
   it("allows owner desk benchmark prose with statutory notice while blocking tax protest advice", () => {

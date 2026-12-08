@@ -7,9 +7,17 @@
  */
 import type { StakeholderRole } from "@factlot-platform/contracts";
 
+/**
+ * Verbatim TREC mandatory disclaimer required in >= 12-point type on any written
+ * Broker Price Opinion (BPO) or Comparative Market Analysis (CMA) under 22 TAC §535.17(c).
+ */
+export const TREC_BPO_CMA_STATEMENT =
+  "This represents an estimated sale price for this property. It is not the same as the opinion of value in an appraisal developed by a licensed appraiser under the Uniform Standards of Professional Appraisal Practice.";
+
 export const STATUTORY_NOTICES = {
+  trecBpoCma: TREC_BPO_CMA_STATEMENT,
   texasBenchmark:
-    "Public-record benchmark and deterministic arithmetic only. Not an appraisal, opinion of market value, broker price opinion, or legal/tax advice.",
+    "Public-record benchmark and deterministic arithmetic only. Not an appraisal, opinion of market value, or legal/tax advice.",
   texasTaxProtest:
     "Information and statutory arithmetic only under Texas Tax Code. FactLot is not a property tax consultant (Texas Occ. Code Ch. 1152) and does not file protests or represent owners.",
   brokerageCopy:
@@ -21,10 +29,11 @@ export type CopySurface =
   | "broker_client_copy"
   | "broker_internal"
   | "owner_desk"
-  | "custody_exchange";
+  | "custody_exchange"
+  | "packet_envelope";
 
-const VALUATION_PATTERNS: RegExp[] = [
-  /\b(?:opinion of (?:market )?value|broker price opinion|bpo\b|fair market value is)\b/i,
+const ALWAYS_BLOCKED_VALUATION_PATTERNS: RegExp[] = [
+  /\b(?:opinion of (?:market )?value|fair market value is)\b/i,
   /\b(?:this|the|our)\s+(?:appraisal|valuation)\b/i,
   /\b(?:worth|valued at)\s+\$?\d/i,
   /\b(?:over-?assessed|under-?assessed|over-?valued|under-?valued)\b/i,
@@ -32,6 +41,8 @@ const VALUATION_PATTERNS: RegExp[] = [
   // Spanish equivalents
   /\b(?:opinión de valor|avalúo|valor de mercado es|sobrevalorad[oa]|subvalorad[oa]|retorno garantizado)\b/i,
 ];
+
+const BPO_WITHOUT_TREC_NOTICE_PATTERN = /\b(?:broker price opinion|bpo\b)\b/i;
 
 const TAX_ADVICE_PATTERNS: RegExp[] = [
   /\b(?:you should|we recommend|we advise)\s+(?:protest|appeal|file|contest|challenge|deduct|defer|execute a 1031)\b/i,
@@ -73,14 +84,22 @@ export function normalizeText(input: string): string {
  */
 export function evaluateCopyGuard(
   text: string,
-  opts: { role: StakeholderRole; surface: CopySurface; isTexasTax?: boolean },
+  opts: { role: StakeholderRole; surface: CopySurface; isTexasTax?: boolean; hasTrecBpoNotice?: boolean },
 ): GuardResult {
-  const norm = normalizeText(text);
+  const rawNorm = normalizeText(text);
+  const hasVerbatimTrecBpo =
+    Boolean(opts.hasTrecBpoNotice) || rawNorm.includes(TREC_BPO_CMA_STATEMENT);
+  // Strip the verbatim TREC 22 TAC §535.17(c) disclaimer before checking patterns,
+  // because the statutory disclaimer itself contains "opinion of value in an appraisal".
+  const norm = rawNorm.split(TREC_BPO_CMA_STATEMENT).join(" ");
+
   const issues: GuardIssue[] = [];
   const strictBrokerSurface =
-    opts.surface === "public_listing" || opts.surface === "broker_client_copy";
+    opts.surface === "public_listing" ||
+    opts.surface === "broker_client_copy" ||
+    opts.surface === "packet_envelope";
 
-  for (const re of VALUATION_PATTERNS) {
+  for (const re of ALWAYS_BLOCKED_VALUATION_PATTERNS) {
     const m = re.exec(norm);
     if (m) {
       issues.push({
@@ -88,6 +107,25 @@ export function evaluateCopyGuard(
         match: m[0],
         severity: strictBrokerSurface ? "block" : "warn",
         message: "Avoid stating an appraisal or opinion of value; cite public-record figures or arithmetic inputs instead.",
+      });
+    }
+  }
+
+  const bpoMatch = BPO_WITHOUT_TREC_NOTICE_PATTERN.exec(norm);
+  if (bpoMatch) {
+    const allowLawfulBpo =
+      hasVerbatimTrecBpo &&
+      opts.surface !== "public_listing" &&
+      (opts.role === "broker" || opts.role === "agent" || opts.role === "assistant");
+    if (!allowLawfulBpo) {
+      issues.push({
+        code: "VALUATION_CLAIM",
+        match: bpoMatch[0],
+        severity: strictBrokerSurface ? "block" : "warn",
+        message:
+          opts.surface === "public_listing"
+            ? "Do not advertise a Broker Price Opinion (BPO) on a public listing."
+            : "Under 22 TAC §535.17, a written Broker Price Opinion (BPO) or CMA requires TREC's verbatim mandatory disclaimer.",
       });
     }
   }
@@ -121,9 +159,11 @@ export function evaluateCopyGuard(
   const blocked = issues.some((i) => i.severity === "block");
   const requiredNotice = opts.isTexasTax
     ? STATUTORY_NOTICES.texasTaxProtest
-    : opts.surface === "owner_desk" || opts.surface === "broker_internal"
-      ? STATUTORY_NOTICES.texasBenchmark
-      : STATUTORY_NOTICES.brokerageCopy;
+    : hasVerbatimTrecBpo
+      ? STATUTORY_NOTICES.trecBpoCma
+      : opts.surface === "owner_desk" || opts.surface === "broker_internal"
+        ? STATUTORY_NOTICES.texasBenchmark
+        : STATUTORY_NOTICES.brokerageCopy;
 
   return { allowed: !blocked, issues, requiredNotice };
 }

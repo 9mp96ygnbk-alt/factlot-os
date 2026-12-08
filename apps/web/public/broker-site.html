@@ -496,7 +496,7 @@
       <div class="adv-card">
         <div class="adv-num">03 / CAPITAL</div>
         <h3>Investment Sales</h3>
-        <p>Certified rent rolls, cryptographic tenant estoppels, and audit-grade offering memorandums that compress buyer &amp; lender due diligence from weeks to days.</p>
+        <p>Sealed FactLot Packets — rent rolls, tenant-confirmed estoppels, and NDA-gated Offering Packets with honest provenance labels that compress buyer &amp; lender due diligence.</p>
       </div>
       <div class="adv-card">
         <div class="adv-num">04 / ASSET OS</div>
@@ -594,8 +594,8 @@
       <div class="foot-trec">
         <div>
           <strong>Texas Real Estate Commission Notices:</strong>
-          <a href="https://www.trec.texas.gov/forms/information-about-brokerage-services" target="_blank" rel="noopener">Information About Brokerage Services (IABS)</a> &middot;
-          <a href="https://www.trec.texas.gov/forms/consumer-protection-notice" target="_blank" rel="noopener">TREC Consumer Protection Notice</a>
+          <a id="foot-iabs-link" href="https://www.trec.texas.gov/forms/information-about-brokerage-services" target="_blank" rel="noopener" style="font-size:10.5pt;font-weight:600">Texas Real Estate Commission Information About Brokerage Services</a> &middot;
+          <a id="foot-cpn-link" href="https://www.trec.texas.gov/forms/consumer-protection-notice" target="_blank" rel="noopener" style="font-size:10.5pt;font-weight:600">Texas Real Estate Commission Consumer Protection Notice</a>
         </div>
         <div>Figures shown are as stated in cited source documents or public records; verify independently. Not an appraisal or legal/tax advice.</div>
       </div>
@@ -648,9 +648,9 @@
             <input name="investor_name" placeholder="Principal / Buyer Name *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
             <input name="investor_firm" placeholder="Capital Group / Fund *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
             <input name="investor_email" type="email" placeholder="Work Email *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
-            <input name="offer_price_dollars" type="number" placeholder="Offer Price ($) *" value="16500000" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
-            <input name="earnest_money_dollars" type="number" placeholder="Earnest Money ($)" value="250000" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
-            <input name="financing_type" placeholder="Financing (e.g. All-Cash / 65% LTV)" value="Senior Debt (65% LTV)" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="offer_price_dollars" type="number" min="1" placeholder="Offer Price ($) *" required style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="earnest_money_dollars" type="number" min="0" placeholder="Earnest Money ($)" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
+            <input name="financing_type" placeholder="Financing (e.g. All-Cash / 65% LTV)" style="padding:0.6rem;border-radius:8px;border:1px solid rgba(15,23,42,0.18);font-size:0.84rem" />
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
             <span id="m-loi-status" style="font-size:0.8rem;color:var(--verified);font-weight:600"></span>
@@ -791,12 +791,12 @@
         image: "/images/prop-bayport.jpg",
         agentName: "Jordan Vance",
         agentLicense: "TX #9001234",
-        description: "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and verified FactLot estoppel package ready for lender review."
+        description: "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and tenant-confirmed FactLot Estoppel Packet ready for lender reliance."
       }
     ];
 
     function escHtml(s) {
-      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
     function renderTeam(agents = []) {
@@ -904,7 +904,7 @@
             <img src="${escHtml(safeUrl(o.image, "/images/prop-industrial.jpg"))}" alt="${escHtml(o.name)}" loading="lazy" />
             <div class="prop-badges">
               <span class="pbadge">${escHtml(o.badge)}</span>
-              <span class="pbadge-verified">&#10003; ${escHtml(o.recordId)}</span>
+              ${o.recordId ? `<span class="pbadge-verified">&#10003; ${escHtml(o.recordId)}</span>` : ""}
             </div>
           </div>
           <div class="prop-body">
@@ -1010,14 +1010,14 @@
             listing_id: o.id || undefined,
             listing_slug: o.slug || undefined,
             listing_name: o.name || "Houston Commercial Offering",
-            parcel_record_id: o.recordId || "par_GKAQ9YCGEMN95",
+            parcel_record_id: o.recordId || undefined,
             offer_type: o.listingType === "for_lease" || o.listingType === "lease" ? "lease" : "acquisition",
             investor_name: fd.get("investor_name"),
             investor_firm: fd.get("investor_firm"),
             investor_email: fd.get("investor_email"),
-            offer_price_dollars: Number(fd.get("offer_price_dollars") || 0),
-            earnest_money_dollars: Number(fd.get("earnest_money_dollars") || 250000),
-            financing_type: fd.get("financing_type"),
+            offer_price_dollars: fd.get("offer_price_dollars") ? Number(fd.get("offer_price_dollars")) : undefined,
+            earnest_money_dollars: fd.get("earnest_money_dollars") ? Number(fd.get("earnest_money_dollars")) : undefined,
+            financing_type: fd.get("financing_type") || undefined,
           }),
         });
         const j = await r.json();
@@ -1204,6 +1204,10 @@
           }
           const cDock = document.getElementById("ai-concierge-dock");
           if (cDock && j.firm.concierge_enabled === false) cDock.style.display = "none";
+          const iabsEl = document.getElementById("foot-iabs-link");
+          if (iabsEl && /^https:\/\//i.test(String(j.firm.trec_iabs_url || ""))) iabsEl.href = j.firm.trec_iabs_url;
+          const cpnEl = document.getElementById("foot-cpn-link");
+          if (cpnEl && /^https:\/\//i.test(String(j.firm.trec_cpn_url || ""))) cpnEl.href = j.firm.trec_cpn_url;
         }
         if (j.firm && !qs.get("firm") && !qs.get("domain") && !qs.get("theme")) {
           document.getElementById("dock-firm").value = j.firm.name;

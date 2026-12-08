@@ -12,10 +12,13 @@ import {
   factlotDigest,
   isValidRecordId,
 } from "@factlot-platform/contracts";
+import { addDays, exchange1031 } from "@factlot/calc";
 import { computeDraftFlags, evaluateCopyGuard } from "@factlot-platform/guardrails";
 import type { AuthContext } from "./auth.ts";
+import { guardMutation, guardWorkspaceRead, redactBrokerWorkspaceForRole } from "./rbac-policy.ts";
 import {
   DEMO_BROKER_ORG_ID,
+  isDemoOrgId,
   loadWorkspaceState,
   resolveWorkspaceContext,
   saveWorkspaceState,
@@ -118,7 +121,9 @@ export interface BrokerWebsiteListing {
   badge: string;
   price_main: string;
   price_sub: string;
+  rent_basis?: string | null;
   sf: string;
+  area_basis?: "rentable" | "usable" | "gross";
   spec2_val: string;
   spec2_lbl: string;
   spec3_val: string;
@@ -133,8 +138,20 @@ export interface BrokerWebsiteListing {
   agent_id: string;
   agent_name: string;
   agent_license: string;
-  status: "published" | "draft";
+  listing_agreement?: {
+    signed: boolean;
+    starts_on?: string | null;
+    expires_on?: string | null;
+    commission_pct?: number | null;
+    cooperating_pct?: number | null;
+    protection_days?: number | null;
+    override_reason?: string | null;
+  };
+  entered_fields?: string[];
+  status: "published" | "draft" | "archived";
   published_at: string | null;
+  archived_at?: string | null;
+  retention_until?: string | null;
   created_at: string;
 }
 
@@ -149,19 +166,141 @@ export interface BrokerInboundLead {
   listing_slug: string | null;
   agent_id?: string | null;
   agent_name?: string | null;
+  archived_at?: string | null;
+  retention_until?: string | null;
   created_at: string;
 }
+
+export type BrokerDealStage =
+  | "prospecting"
+  | "pitch_sent"
+  | "touring"
+  | "loi_negotiation"
+  | "contract"
+  | "feasibility"
+  | "closing"
+  | "closed";
+
+export const BROKER_DEAL_STAGES: readonly BrokerDealStage[] = [
+  "prospecting",
+  "pitch_sent",
+  "touring",
+  "loi_negotiation",
+  "contract",
+  "feasibility",
+  "closing",
+  "closed",
+] as const;
 
 export interface BrokerDealItem {
   id: string;
   title: string;
   submarket: string;
   asset_class: string;
+  deal_side?: "sale_seller" | "sale_buyer" | "lease_landlord" | "lease_tenant";
   volume: number;
   fee: number;
-  stage: "prospecting" | "touring" | "contract" | "closed";
+  stage: BrokerDealStage;
   record_id: string;
   trec: string;
+  iabs_delivered_at?: string | null;
+  representation_agreement?: {
+    signed: boolean;
+    starts_on?: string | null;
+    expires_on?: string | null;
+    protection_days?: number | null;
+    commission_pct?: number | null;
+    installments?: string | null;
+  } | null;
+  intermediary?: {
+    active: boolean;
+    written_consent_on?: string | null;
+    seller_landlord_associate?: string | null;
+    buyer_tenant_associate?: string | null;
+    appointments_notice_on?: string | null;
+  } | null;
+  cooperating_broker?: {
+    firm_name: string;
+    broker_name?: string | null;
+    trec_license?: string | null;
+    email?: string | null;
+    coop_fee_pct?: number | null;
+  } | null;
+  contract_dates?: {
+    effective_on?: string | null;
+    earnest_money_dollars?: number | null;
+    feasibility_days?: number | null;
+    feasibility_ends_on?: string | null;
+    title_objection_due_on?: string | null;
+    survey_due_on?: string | null;
+    estoppel_due_on?: string | null;
+    target_close_on?: string | null;
+    closed_on?: string | null;
+  } | null;
+  escrow_party?: {
+    title_company?: string | null;
+    escrow_officer?: string | null;
+    escrow_email?: string | null;
+    gf_number?: string | null;
+  } | null;
+  houston_diligence?: {
+    deed_restrictions_checked?: boolean;
+    fema_flood_zone?: string | null;
+    detention_verified?: boolean;
+    mud_pid_tirz_disclosed?: boolean;
+    phase1_esa_ordered_on?: string | null;
+    alta_survey_received?: boolean;
+    title_commitment_reviewed?: boolean;
+    estoppels_confirmed?: boolean;
+    sndas_executed?: boolean;
+    tdlr_tabs_registered?: boolean;
+  } | null;
+  exchange_1031?: {
+    active: boolean;
+    relinquished_close_on?: string | null;
+    identification_45_day_due_on?: string | null;
+    completion_180_day_due_on?: string | null;
+    formula?: string | null;
+  } | null;
+  commission_schedule?: {
+    formula_kind: "sale_pct" | "lease_pct" | "fixed";
+    rate_pct?: number | null;
+    coop_share_pct?: number | null;
+    lease_split?: "50_signing_50_commencement" | "100_signing" | null;
+    ch62_lien_notice_due_on?: string | null;
+  } | null;
+  archived_at?: string | null;
+  retention_until?: string | null;
+  created_at: string;
+}
+
+export interface BrokerComparableItem {
+  id: string;
+  comp_kind: "sale" | "lease";
+  parcel_record_id: string | null;
+  property_name: string;
+  address: string;
+  submarket: string;
+  county: string;
+  asset_class: string;
+  area_sf: number | null;
+  area_basis: "rentable" | "usable" | "gross";
+  transaction_date: string | null;
+  sale_price_dollars: number | null;
+  price_psf_dollars: number | null;
+  cap_rate_pct: number | null;
+  annual_rent_psf_dollars: number | null;
+  rent_basis: string | null;
+  ti_allowance_psf_dollars: number | null;
+  free_rent_months: number | null;
+  term_months: number | null;
+  buyer_or_tenant: string | null;
+  seller_or_landlord: string | null;
+  provenance_label: "reported" | "checked_by_person" | "extracted";
+  source_citation: string;
+  checked_by_name: string | null;
+  notes: string | null;
+  archived_at?: string | null;
   created_at: string;
 }
 
@@ -267,9 +406,11 @@ function createInitialBrokerWorkspace() {
       asset_class: "industrial",
       listing_type: "for_lease",
       badge: "For Lease · Class-A Industrial",
-      price_main: "$10.50 / SF NNN",
-      price_sub: "Est. NNN $2.85 / SF · Available Immediately",
-      sf: "100,000 SF",
+      price_main: "$10.50 / SF / yr NNN",
+      price_sub: "Est. NNN $2.85 / SF / yr · Available Immediately (Reported)",
+      rent_basis: "$/SF/yr NNN",
+      sf: "100,000 Rentable SF",
+      area_basis: "rentable",
       spec2_val: "32' Clear",
       spec2_lbl: "Clear Height",
       spec3_val: "24 Dock High",
@@ -281,6 +422,7 @@ function createInitialBrokerWorkspace() {
       agent_id: "ag_1",
       agent_name: "Jordan Vance",
       agent_license: "TX #9001234",
+      listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-28T15:00:00Z",
       created_at: "2026-11-28T15:00:00Z",
@@ -294,9 +436,11 @@ function createInitialBrokerWorkspace() {
       asset_class: "office",
       listing_type: "for_lease",
       badge: "For Lease · Class-A Office",
-      price_main: "$34.00 / SF FSG",
-      price_sub: "Full Service Gross · Divisible to 8,500 SF",
-      sf: "64,500 SF",
+      price_main: "$34.00 / SF / yr FSG",
+      price_sub: "Full Service Gross · Divisible to 8,500 Rentable SF (Reported)",
+      rent_basis: "$/SF/yr FSG",
+      sf: "64,500 Rentable SF",
+      area_basis: "rentable",
       spec2_val: "LEED Gold",
       spec2_lbl: "Certification",
       spec3_val: "4.0 / 1,000",
@@ -308,6 +452,7 @@ function createInitialBrokerWorkspace() {
       agent_id: "ag_2",
       agent_name: "Elena Castellanos",
       agent_license: "TX #741920",
+      listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-29T15:00:00Z",
       created_at: "2026-11-29T15:00:00Z",
@@ -320,10 +465,12 @@ function createInitialBrokerWorkspace() {
       address: "3815 Westheimer Rd · Houston, TX 77027",
       asset_class: "retail",
       listing_type: "for_lease",
-      badge: "For Lease · Luxury Retail",
-      price_main: "$58.00 / SF NNN",
-      price_sub: "Est. NNN $14.20 / SF · Patio & Valet Ready",
-      sf: "28,400 SF",
+      badge: "For Lease · Urban Retail",
+      price_main: "$58.00 / SF / yr NNN",
+      price_sub: "Est. NNN $14.20 / SF / yr · Patio & Valet Ready (Reported)",
+      rent_basis: "$/SF/yr NNN",
+      sf: "28,400 Rentable SF",
+      area_basis: "rentable",
       spec2_val: "52,400 VPD",
       spec2_lbl: "Traffic Count",
       spec3_val: "$198K AHHI",
@@ -335,6 +482,7 @@ function createInitialBrokerWorkspace() {
       agent_id: "ag_3",
       agent_name: "Marcus Holloway",
       agent_license: "TX #812445",
+      listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 4.0, cooperating_pct: 2.0, protection_days: 180 },
       status: "published",
       published_at: "2026-11-30T15:00:00Z",
       created_at: "2026-11-30T15:00:00Z",
@@ -349,8 +497,10 @@ function createInitialBrokerWorkspace() {
       listing_type: "for_sale",
       badge: "Investment Sale · Single-Tenant NNN",
       price_main: "$29,400,000",
-      price_sub: "6.25% Stated Cap · 7.4-Year WALT",
-      sf: "215,000 SF",
+      price_sub: "6.25% Stated Cap · 7.4-Year WALT · Reported Asking Price",
+      rent_basis: "Sale Price (USD)",
+      sf: "215,000 Gross SF",
+      area_basis: "gross",
       spec2_val: "36' Clear",
       spec2_lbl: "Clear Height",
       spec3_val: "2023 Built",
@@ -358,10 +508,11 @@ function createInitialBrokerWorkspace() {
       record_id: "par_GKAQ9YCGEMN95",
       image: "/images/prop-bayport.jpg",
       description:
-        "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and verified FactLot estoppel package ready for lender review.",
+        "Stabilized institutional industrial investment 100% leased to an investment-grade global logistics operator with 3.25% annual escalations, zero landlord roof/structure obligations, and tenant-confirmed Estoppel Packet ready for lender reliance.",
       agent_id: "ag_1",
       agent_name: "Jordan Vance",
       agent_license: "TX #9001234",
+      listing_agreement: { signed: true, starts_on: "2026-11-01", expires_on: "2027-10-31", commission_pct: 2.0, cooperating_pct: 1.0, protection_days: 180 },
       status: "published",
       published_at: "2026-12-01T15:00:00Z",
       created_at: "2026-12-01T15:00:00Z",
@@ -481,21 +632,136 @@ function createInitialBrokerWorkspace() {
   const activity: BrokerActivityEntry[] = [
     {
       id: "act_1",
-      time: "Verified",
+      time: "Published",
       action_text: "Published Portway Logistics Center to bayoucommercial.com",
-      badge: "Verified",
+      badge: "Sealed on FactLot",
       badge_class: "green",
     },
     {
       id: "act_2",
       time: "Synced",
       action_text: "Synced 5-yr HCAD roll for par_GKAQ9YCGEMN95",
-      badge: "FactLot AI",
+      badge: "Public Record",
       badge_class: "gold",
     },
   ];
 
-  return { firm, agents, listings, inquiries, deals, drafts, activity };
+  const comparables: BrokerComparableItem[] = [
+    {
+      id: "cmp_sale_1",
+      comp_kind: "sale",
+      parcel_record_id: "par_GKAQ9YCGEMN95",
+      property_name: "Barbours Cut Cross-Dock II",
+      address: "1910 Sens Rd, La Porte, TX 77571",
+      submarket: "Port / Ship Channel",
+      county: "Harris",
+      asset_class: "industrial",
+      area_sf: 112000,
+      area_basis: "gross",
+      transaction_date: "2026-09-18",
+      sale_price_dollars: 15904000,
+      price_psf_dollars: 142.0,
+      cap_rate_pct: 6.15,
+      annual_rent_psf_dollars: null,
+      rent_basis: null,
+      ti_allowance_psf_dollars: null,
+      free_rent_months: null,
+      term_months: null,
+      buyer_or_tenant: "Gulf Industrial REIT",
+      seller_or_landlord: "Ship Channel Development Partners",
+      provenance_label: "reported",
+      source_citation: "Reported closing abstract per seller's broker (Texas non-disclosure)",
+      checked_by_name: null,
+      notes: "32' clear rear-load tilt-wall, 100% NNN leased at closing.",
+      created_at: "2026-10-01T12:00:00Z",
+    },
+    {
+      id: "cmp_sale_2",
+      comp_kind: "sale",
+      parcel_record_id: null,
+      property_name: "Pasadena Beltway Distribution",
+      address: "5400 E Sam Houston Pkwy S, Pasadena, TX 77505",
+      submarket: "Port / Ship Channel",
+      county: "Harris",
+      asset_class: "industrial",
+      area_sf: 95000,
+      area_basis: "gross",
+      transaction_date: "2026-08-05",
+      sale_price_dollars: 13110000,
+      price_psf_dollars: 138.0,
+      cap_rate_pct: 6.35,
+      annual_rent_psf_dollars: null,
+      rent_basis: null,
+      ti_allowance_psf_dollars: null,
+      free_rent_months: null,
+      term_months: null,
+      buyer_or_tenant: "Sunbelt Logistics Fund IV",
+      seller_or_landlord: "Beltway Industrial LP",
+      provenance_label: "reported",
+      source_citation: "Reported trade sheet per buyer's broker (Texas non-disclosure)",
+      checked_by_name: null,
+      notes: "30' clear height, heavy power, immediate Beltway 8 access.",
+      created_at: "2026-09-02T12:00:00Z",
+    },
+    {
+      id: "cmp_lease_1",
+      comp_kind: "lease",
+      parcel_record_id: null,
+      property_name: "Bayport Intermodal Bldg C",
+      address: "11400 Bay Area Blvd, Pasadena, TX 77507",
+      submarket: "Port / Ship Channel",
+      county: "Harris",
+      asset_class: "industrial",
+      area_sf: 88000,
+      area_basis: "rentable",
+      transaction_date: "2026-10-12",
+      sale_price_dollars: null,
+      price_psf_dollars: null,
+      cap_rate_pct: null,
+      annual_rent_psf_dollars: 10.25,
+      rent_basis: "$/SF/yr NNN",
+      ti_allowance_psf_dollars: 6.5,
+      free_rent_months: 3,
+      term_months: 60,
+      buyer_or_tenant: "Coastal Container Drayaage LLC",
+      seller_or_landlord: "Bayport Industrial Owner LP",
+      provenance_label: "checked_by_person",
+      source_citation: "Executed lease abstract checked by Jordan Vance",
+      checked_by_name: "Jordan Vance",
+      notes: "3.25% annual escalations, $2.78/SF/yr NNN opex.",
+      created_at: "2026-10-18T12:00:00Z",
+    },
+    {
+      id: "cmp_lease_2",
+      comp_kind: "lease",
+      parcel_record_id: "par_Q106ZGVANQN68",
+      property_name: "Memorial Katy Corporate Center",
+      address: "14800 Katy Freeway, Houston, TX 77079",
+      submarket: "Energy Corridor",
+      county: "Harris",
+      asset_class: "office",
+      area_sf: 42000,
+      area_basis: "rentable",
+      transaction_date: "2026-09-29",
+      sale_price_dollars: null,
+      price_psf_dollars: null,
+      cap_rate_pct: null,
+      annual_rent_psf_dollars: 33.5,
+      rent_basis: "$/SF/yr FSG",
+      ti_allowance_psf_dollars: 65.0,
+      free_rent_months: 8,
+      term_months: 84,
+      buyer_or_tenant: "Upstream Energy Engineering Inc.",
+      seller_or_landlord: "Katy Corridor Office REIT",
+      provenance_label: "reported",
+      source_citation: "Reported tenant-rep comp survey Q4 2026",
+      checked_by_name: null,
+      notes: "2027 base year expense stop, 4.0/1,000 structured garage.",
+      created_at: "2026-10-05T12:00:00Z",
+    },
+  ];
+
+  return { firm, agents, listings, inquiries, deals, drafts, activity, comparables };
 }
 
 function slugify(text: string): string {
@@ -576,13 +842,22 @@ function createInitialBrokerWorkspaceForOrg(ctx: WorkspaceRequestContext) {
     deals: [] as BrokerDealItem[],
     drafts: [] as BrokerAiDraft[],
     activity,
+    comparables: [] as BrokerComparableItem[],
   };
+}
+
+function fourYearsFromNowIso(): string {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() + 4);
+  return d.toISOString();
 }
 
 export function createBrokerRoutes(opts: {
   appPool: DbPool | null;
   sitePool?: DbPool | null;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
   getAuth: (c: { req: { raw: Request } }) => Promise<AuthContext | null>;
 }) {
   const r = new Hono();
@@ -591,10 +866,14 @@ export function createBrokerRoutes(opts: {
     const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
       kind: "broker",
       firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
     });
     const ws = await loadWorkspaceState(opts.appPool, ctx.orgId, "broker", () =>
       createInitialBrokerWorkspaceForOrg(ctx),
     );
+    if (!Array.isArray((ws as { comparables?: unknown }).comparables)) {
+      (ws as { comparables: BrokerComparableItem[] }).comparables = [];
+    }
     return { ctx, ws };
   }
 
@@ -646,9 +925,10 @@ export function createBrokerRoutes(opts: {
         const orgId = String(site.org_id);
         const slug = String(site.slug ?? "bayou-commercial");
         const domainStatus = String(site.domain_status ?? "active");
-        let ws = site.workspace_state as ReturnType<typeof createInitialBrokerWorkspace> | null;
-        if (!ws || !ws.firm) {
-          ws =
+        const rawWs = site.workspace_state as ReturnType<typeof createInitialBrokerWorkspace> | null;
+        let resolvedWs: ReturnType<typeof createInitialBrokerWorkspace>;
+        if (!rawWs || !rawWs.firm) {
+          resolvedWs =
             orgId === DEMO_BROKER_ORG_ID
               ? createInitialBrokerWorkspace()
               : {
@@ -675,12 +955,18 @@ export function createBrokerRoutes(opts: {
                   deals: [],
                   drafts: [],
                   activity: [],
+                  comparables: [],
                 };
           if (opts.appPool && orgId === DEMO_BROKER_ORG_ID) {
-            await saveWorkspaceState(opts.appPool, orgId, "broker", ws).catch(() => {});
+            await saveWorkspaceState(opts.appPool, orgId, "broker", resolvedWs).catch(() => {});
           }
+        } else {
+          resolvedWs = {
+            ...rawWs,
+            comparables: Array.isArray(rawWs.comparables) ? rawWs.comparables : [],
+          };
         }
-        return { orgId, slug, domainStatus, ws, baseUrl };
+        return { orgId, slug, domainStatus, ws: resolvedWs, baseUrl };
       }
     }
     const { ws } = await loadBrokerWs(c);
@@ -783,7 +1069,9 @@ export function createBrokerRoutes(opts: {
         agent_card_url: `/api/v1/broker/public-site/agent.json?slug=${encodeURIComponent(slug)}`,
         sitemap_url: `/api/v1/broker/public-site/sitemap.xml?slug=${encodeURIComponent(slug)}`,
       },
-      listings: (ws.listings || []).filter((l) => l.status === "published"),
+      listings: (ws.listings || [])
+        .filter((l) => l.status === "published" && !l.archived_at)
+        .map(({ listing_agreement: _la, entered_fields: _ef, archived_at: _aa, retention_until: _ru, ...publicListing }) => publicListing),
       agents: (ws.agents || [])
         .filter((a) => a.active && a.show_on_website)
         .map((a) => ({
@@ -916,6 +1204,23 @@ export function createBrokerRoutes(opts: {
         );
         targetOrgId = siteRes.rows[0]?.site?.org_id ?? DEMO_BROKER_ORG_ID;
       }
+      if (isDemoOrgId(targetOrgId) && !opts.allowDemoWrites) {
+        const checkCtx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
+          kind: "broker",
+          firebaseProjectId: opts.firebaseProjectId,
+          testBypassAuth: opts.testBypassAuth,
+        });
+        if (checkCtx.isDemo) {
+          return c.json(
+            {
+              ok: false,
+              code: "DEMO_READ_ONLY",
+              error: "Live demo is read-only. Create your brokerage workspace to capture live website leads.",
+            },
+            403,
+          );
+        }
+      }
       if (opts.appPool && targetOrgId === DEMO_BROKER_ORG_ID) {
         await loadWorkspaceState(opts.appPool, DEMO_BROKER_ORG_ID, "broker", createInitialBrokerWorkspace);
       }
@@ -934,6 +1239,16 @@ export function createBrokerRoutes(opts: {
     }
 
     const { ctx, ws } = await loadBrokerWs(c);
+    if (ctx.isDemo && !opts.allowDemoWrites) {
+      return c.json(
+        {
+          ok: false,
+          code: "DEMO_READ_ONLY",
+          error: "Live demo is read-only. Sign in or create a free brokerage workspace to test lead mutations.",
+        },
+        403,
+      );
+    }
     ws.inquiries.unshift(lead);
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
     await recordAnalyticsEvent(c, {
@@ -949,6 +1264,11 @@ export function createBrokerRoutes(opts: {
   /** Live Visitor & AI-Agent Analytics + SEO Readiness Audit (RLS-isolated per brokerage). */
   r.get("/workspace/analytics", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Brokerage Analytics",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
     const days = Math.min(90, Math.max(7, Number(c.req.query("days") ?? 30)));
     const slug = ctx.org?.slug ?? "bayou-commercial";
     const domainStatus = ctx.org?.domain_status ?? "active";
@@ -1058,7 +1378,9 @@ export function createBrokerRoutes(opts: {
       botMap.set(name, cur);
     }
 
-    // Agent performance attribution
+    // Agent performance attribution (redact colleague cap_progress_pct for non-managing roles!)
+    const canSeeAllCaps = hasPermission(ctx.role, "crm.commissions.manage");
+    const callerEmailLower = (ctx.email ?? "").trim().toLowerCase();
     const agentPerf = (ws.agents || []).map((a) => {
       const assignedListings = (ws.listings || []).filter((l) => l.agent_id === a.id);
       const assignedSlugs = new Set(assignedListings.map((l) => l.slug));
@@ -1068,6 +1390,7 @@ export function createBrokerRoutes(opts: {
       const leads = (ws.inquiries || []).filter(
         (ld) => ld.agent_id === a.id || (ld.listing_slug && assignedSlugs.has(ld.listing_slug)),
       ).length;
+      const isSelf = callerEmailLower.length > 0 && a.email.trim().toLowerCase() === callerEmailLower;
       return {
         agent_id: a.id,
         name: a.name,
@@ -1075,7 +1398,12 @@ export function createBrokerRoutes(opts: {
         listings_count: assignedListings.length,
         views,
         leads,
-        cap_progress_pct: a.annual_cap_dollars > 0 ? Math.min(100, Math.round((a.ytd_house_dollars / a.annual_cap_dollars) * 100)) : 100,
+        cap_progress_pct:
+          canSeeAllCaps || isSelf
+            ? a.annual_cap_dollars > 0
+              ? Math.min(100, Math.round((a.ytd_house_dollars / a.annual_cap_dollars) * 100))
+              : 100
+            : null,
       };
     });
 
@@ -1116,53 +1444,82 @@ export function createBrokerRoutes(opts: {
     });
   });
 
-  /** Full Broker Back-End Admin Workspace (firm settings, published + draft listings, agents, leads, deals, drafts, activity, incoming owner mandates & investor LOIs). */
+  /** Full Broker Back-End Admin Workspace (RBAC-isolated + intra-firm split redaction for non-managing brokers). */
   r.get("/workspace", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
-    let incomingMandates: unknown[] = [];
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Broker Deal OS",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    let incomingMandates: Array<Record<string, unknown>> = [];
     let investorLois: unknown[] = [];
+    let dbComparables: BrokerComparableItem[] = [];
     if (opts.appPool) {
       await withOrg(opts.appPool, ctx.orgId, async (db) => {
-        const [mRes, lRes] = await Promise.all([
-          db.query("SELECT * FROM app.list_incoming_mandates($1)", [ctx.orgId]),
-          db.query("SELECT * FROM app.investor_lois ORDER BY created_at DESC LIMIT 30"),
+        const [mRes, lRes, cRes] = await Promise.all([
+          db.query<Record<string, unknown>>("SELECT * FROM app.list_incoming_mandates($1)", [ctx.orgId]),
+          db.query("SELECT * FROM app.investor_lois WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 30"),
+          db.query<Record<string, unknown>>("SELECT * FROM app.broker_comparables WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 100"),
         ]);
         incomingMandates = mRes.rows;
         investorLois = lRes.rows;
+        dbComparables = cRes.rows.map(mapDbCompRow);
       }).catch(() => {});
     }
-    return c.json({
+    const activeListings = (ws.listings || []).filter((l) => !l.archived_at && l.status !== "archived");
+    const activeInquiries = (ws.inquiries || []).filter((x) => !x.archived_at);
+    const activeDeals = (ws.deals || []).filter((d) => !d.archived_at);
+    const seenCompIds = new Set(dbComparables.map((x) => x.id));
+    const activeComparables = [
+      ...dbComparables,
+      ...(((ws as { comparables?: BrokerComparableItem[] }).comparables || []).filter((cp) => !cp.archived_at && !seenCompIds.has(cp.id))),
+    ];
+
+    const payload = {
       ok: true,
       org_id: ctx.orgId,
+      role: ctx.role,
       slug: ctx.org?.slug ?? "bayou-commercial",
       is_demo: ctx.isDemo,
       domain_status: ctx.org?.domain_status ?? "active",
       persisted: Boolean(opts.appPool),
       firm: ws.firm,
-      listings: ws.listings,
-      agents: ws.agents,
-      inquiries: ws.inquiries,
-      deals: ws.deals,
+      listings: activeListings as unknown as Array<Record<string, unknown>>,
+      agents: ws.agents as unknown as Array<Record<string, unknown>>,
+      inquiries: activeInquiries,
+      deals: activeDeals as unknown as Array<Record<string, unknown>>,
+      comparables: activeComparables,
       drafts: ws.drafts,
       activity: ws.activity,
       incoming_mandates: incomingMandates,
       investor_lois: investorLois,
       stats: {
-        published_listings: ws.listings.filter((l) => l.status === "published").length,
-        draft_listings: ws.listings.filter((l) => l.status === "draft").length,
+        published_listings: activeListings.filter((l) => l.status === "published").length,
+        draft_listings: activeListings.filter((l) => l.status === "draft").length,
         active_agents: ws.agents.filter((a) => a.active).length,
         public_agents: ws.agents.filter((a) => a.active && a.show_on_website).length,
-        inbound_leads: ws.inquiries.length,
+        inbound_leads: activeInquiries.length,
         pending_drafts: ws.drafts.filter((d) => d.status === "pending").length,
         incoming_mandates: incomingMandates.filter((m) => (m as { status?: string }).status === "active").length,
         open_lois: investorLois.filter((l) => (l as { status?: string }).status === "submitted").length,
+        comparables_count: activeComparables.length,
       },
-    });
+    };
+    return c.json(redactBrokerWorkspaceForRole(payload, ctx));
   });
 
-  /** Accept an incoming Owner Mandate from app.owner_mandates -> creates a REAL persisted Deal in Broker Kanban. */
+  /** Accept an incoming Owner Listing Agreement / Mandate -> creates a persisted Deal in Broker Kanban. */
   r.post("/workspace/mandates/:id/accept", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "accept Owner listing agreement",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
     let mandateRow: Record<string, unknown> | null = null;
     if (opts.appPool && /^[0-9a-f-]{36}$/i.test(id)) {
@@ -1175,59 +1532,76 @@ export function createBrokerRoutes(opts: {
       });
     }
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    const title = String(mandateRow?.title ?? mandateRow?.property_name ?? b.title ?? "Owner Mandate").trim();
+    const title = String(mandateRow?.title ?? mandateRow?.property_name ?? b.title ?? "").trim();
+    if (!title) return c.json({ ok: false, error: "Mandate not found or missing title" }, 404);
     const mandateType = String(mandateRow?.mandate_type ?? b.mandate_type ?? "Investment Disposition");
     const rowVol = mandateRow?.volume_cents ? Math.round(Number(mandateRow.volume_cents) / 100) : null;
     const rowFee = mandateRow?.fee_cents ? Math.round(Number(mandateRow.fee_cents) / 100) : null;
-    const volume = Math.max(0, Number(rowVol ?? b.volume ?? 16800000));
-    const fee = Math.max(0, Number(rowFee ?? b.fee ?? Math.round(volume * 0.025)));
+    const volume = Math.max(0, Number(rowVol ?? b.volume ?? 0));
+    const fee = Math.max(0, Number(rowFee ?? b.fee ?? 0));
     const deal: BrokerDealItem = {
       id: `d_mnd_${Date.now().toString(36)}`,
       title: title.includes("—") ? title : `${title} — ${mandateType}`,
       submarket: String(mandateRow?.submarket ?? b.submarket ?? "Greater Houston"),
-      asset_class: String(mandateRow?.asset_class ?? b.asset_class ?? "Industrial"),
+      asset_class: String(mandateRow?.asset_class ?? b.asset_class ?? "Commercial"),
+      deal_side: mandateType.toLowerCase().includes("leas") ? "lease_landlord" : "sale_seller",
       volume,
       fee,
       stage: "prospecting",
-      record_id: String(mandateRow?.record_id ?? b.record_id ?? "par_GKAQ9YCGEMN95"),
-      trec: "Owner-Shared Exclusive Mandate",
+      record_id: String(mandateRow?.record_id ?? b.record_id ?? "").trim(),
+      trec: "Seller/Landlord Exclusive Listing Agreement",
+      representation_agreement: {
+        signed: true,
+        starts_on: typeof mandateRow?.starts_on === "string" ? mandateRow.starts_on : new Date().toISOString().slice(0, 10),
+        expires_on: typeof mandateRow?.expires_on === "string" ? mandateRow.expires_on : null,
+      },
       created_at: new Date().toISOString(),
     };
     ws.deals.unshift(deal);
     ws.activity.unshift({
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `Accepted Owner OS mandate into Deal Pipeline: ${deal.title}`,
-      badge: "Mandate Accepted",
+      action_text: `Accepted Owner listing agreement into Deal Pipeline: ${deal.title}`,
+      badge: "Agreement Accepted",
       badge_class: "green",
     });
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
     return c.json({ ok: true, deal, mandate_id: id }, 201);
   });
 
-  /** Convert an Inbound Website Lead into a REAL persisted Deal in Broker Kanban. */
+  /** Convert an Inbound Website Lead into a persisted Deal in Broker Kanban (zero invented volume/fee/parcel!). */
   r.post("/workspace/leads/:id/convert", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "convert website lead into deal",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const lead = ws.inquiries.find((x) => x.id === id);
+    const lead = ws.inquiries.find((x) => x.id === id && !x.archived_at);
     if (!lead) return c.json({ ok: false, error: "Lead not found" }, 404);
+    const matchedListing = lead.listing_slug ? ws.listings.find((l) => l.slug === lead.listing_slug) : undefined;
+    const isSale = lead.interest.toLowerCase().includes("sale") || matchedListing?.listing_type === "for_sale";
     const deal: BrokerDealItem = {
       id: `d_ld_${Date.now().toString(36)}`,
       title: `${lead.company || lead.name} — ${lead.interest}`,
-      submarket: "Greater Houston",
-      asset_class: lead.interest.toLowerCase().includes("sale") ? "Investment Sale" : "Leasing",
-      volume: 6500000,
-      fee: 195000,
+      submarket: matchedListing?.submarket || "Greater Houston",
+      asset_class: matchedListing?.asset_class || (isSale ? "Investment Sale" : "Leasing"),
+      deal_side: isSale ? "sale_buyer" : "lease_tenant",
+      volume: 0,
+      fee: 0,
       stage: "prospecting",
-      record_id: "par_GKAQ9YCGEMN95",
-      trec: "Website Inquiry Lead",
+      record_id: matchedListing?.record_id || "",
+      trec: "Inbound Lead · Deliver IABS 1-2 & Written Rep Agreement (§1101.806)",
       created_at: new Date().toISOString(),
     };
     ws.deals.unshift(deal);
     ws.activity.unshift({
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `Converted website lead (${lead.name} · ${lead.company}) into active Deal`,
+      action_text: `Converted website lead (${lead.name} · ${lead.company}) into Prospecting Deal`,
       badge: "Lead -> Deal",
       badge_class: "green",
     });
@@ -1235,9 +1609,15 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, deal, lead_id: id }, 201);
   });
 
-  /** Live Custom-Domain DNS Verification Check (CNAME or TXT). */
+  /** Live Custom-Domain DNS Verification Check (Managing Broker only). */
   r.post("/workspace/domain/verify", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.settings.manage",
+      actionLabel: "verify custom brokerage domain",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
     const b = (await c.req.json().catch(() => ({}))) as { domain?: string };
     const hostname = String(b.domain ?? ws.firm.domain ?? "")
       .trim()
@@ -1296,32 +1676,136 @@ export function createBrokerRoutes(opts: {
     });
   });
 
-  /** Create a new deal in the live Broker Pipeline Kanban. */
+  /** Create a new deal in the live Broker Pipeline Kanban (full Houston CRE lifecycle: rep agreement, intermediary, TXR-1801 dates, 1031 clock, Ch. 62 lien). */
   r.post("/workspace/deals", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "create brokerage deal",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const title = String(b.title ?? "").trim();
     if (!title) return c.json({ ok: false, error: "title is required" }, 400);
-    const stage = (["prospecting", "touring", "contract", "closed"].includes(String(b.stage))
+    const stage = ((BROKER_DEAL_STAGES as readonly string[]).includes(String(b.stage))
       ? String(b.stage)
-      : "prospecting") as BrokerDealItem["stage"];
+      : "prospecting") as BrokerDealStage;
+    const dealSide = (["sale_seller", "sale_buyer", "lease_landlord", "lease_tenant"].includes(String(b.deal_side))
+      ? String(b.deal_side)
+      : "lease_landlord") as NonNullable<BrokerDealItem["deal_side"]>;
+
+    const volume = Math.max(0, Number(b.volume ?? 0));
+    const commPct = b.commission_pct !== undefined && Number(b.commission_pct) >= 0 ? Number(b.commission_pct) : null;
+    const fee =
+      b.fee !== undefined && Number(b.fee) >= 0
+        ? Number(b.fee)
+        : commPct !== null && volume > 0
+          ? Math.round((volume * commPct) / 100)
+          : 0;
+
+    // F17: Deterministic 1031 Exchange 45/180-day deadlines when relinquished closing date is attached!
+    let exchange1031Info: BrokerDealItem["exchange_1031"] = null;
+    if (typeof b.exchange_1031_relinquished_close_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.exchange_1031_relinquished_close_on)) {
+      const closeDt = b.exchange_1031_relinquished_close_on;
+      try {
+        const calc1031 = exchange1031({
+          relinquished_transfer_date: closeDt,
+          relinquished: { sale_price: Math.max(1, volume || 1_000_000), selling_expenses: 0, debt_relieved: 0 },
+          cash_received_at_sale: 0,
+        });
+        const v1031 = calc1031.value as unknown as Record<string, unknown>;
+        exchange1031Info = {
+          active: true,
+          relinquished_close_on: closeDt,
+          identification_45_day_due_on: String(v1031.identification_deadline ?? addDays(closeDt, 45)),
+          completion_180_day_due_on: String(v1031.exchange_period_deadline ?? addDays(closeDt, 180)),
+          formula: `${calc1031.formula.id}@${calc1031.formula.version}`,
+        };
+      } catch {
+        exchange1031Info = {
+          active: true,
+          relinquished_close_on: closeDt,
+          identification_45_day_due_on: addDays(closeDt, 45),
+          completion_180_day_due_on: addDays(closeDt, 180),
+          formula: "calc.exchange_1031@1",
+        };
+      }
+    }
+
+    const effectiveOn = typeof b.effective_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.effective_on) ? b.effective_on : null;
+    const feasDays = b.feasibility_days !== undefined && Number(b.feasibility_days) > 0 ? Number(b.feasibility_days) : null;
+    const targetCloseOn = typeof b.target_close_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.target_close_on) ? b.target_close_on : null;
+
     const deal: BrokerDealItem = {
       id: `d_${Date.now().toString(36)}`,
       title,
       submarket: String(b.submarket ?? "Greater Houston").trim() || "Greater Houston",
-      asset_class: String(b.asset_class ?? "Industrial").trim() || "Industrial",
-      volume: Math.max(0, Number(b.volume ?? 0)),
-      fee: Math.max(0, Number(b.fee ?? 0)),
+      asset_class: String(b.asset_class ?? "Commercial").trim() || "Commercial",
+      deal_side: dealSide,
+      volume,
+      fee,
       stage,
-      record_id: String(b.record_id ?? "par_GKAQ9YCGEMN95").trim() || "par_GKAQ9YCGEMN95",
-      trec: String(b.trec ?? "Exclusive Mandate").trim(),
+      // ZERO fallback to demo par_GKAQ9YCGEMN95! (F1)
+      record_id: String(b.record_id ?? "").trim(),
+      trec: String(b.trec ?? (dealSide.startsWith("sale") ? "Seller/Buyer Brokerage" : "Landlord/Tenant Brokerage")).trim(),
+      iabs_delivered_at: b.iabs_delivered ? new Date().toISOString() : null,
+      representation_agreement:
+        b.representation_agreement && typeof b.representation_agreement === "object"
+          ? (b.representation_agreement as BrokerDealItem["representation_agreement"])
+          : b.representation_agreement_signed !== undefined
+            ? {
+                signed: Boolean(b.representation_agreement_signed),
+                commission_pct: commPct,
+                installments: dealSide.startsWith("lease") ? "50% at execution, 50% at rent commencement" : "100% at closing",
+              }
+            : null,
+      intermediary:
+        b.intermediary && typeof b.intermediary === "object"
+          ? (b.intermediary as BrokerDealItem["intermediary"])
+          : null,
+      cooperating_broker:
+        b.cooperating_broker && typeof b.cooperating_broker === "object"
+          ? (b.cooperating_broker as BrokerDealItem["cooperating_broker"])
+          : null,
+      contract_dates:
+        effectiveOn || feasDays || targetCloseOn
+          ? {
+              effective_on: effectiveOn,
+              earnest_money_dollars: b.earnest_money_dollars !== undefined ? Number(b.earnest_money_dollars) : null,
+              feasibility_days: feasDays,
+              feasibility_ends_on: effectiveOn && feasDays ? addDays(effectiveOn, feasDays) : null,
+              target_close_on: targetCloseOn,
+            }
+          : null,
+      escrow_party:
+        b.escrow_party && typeof b.escrow_party === "object"
+          ? (b.escrow_party as BrokerDealItem["escrow_party"])
+          : null,
+      houston_diligence:
+        b.houston_diligence && typeof b.houston_diligence === "object"
+          ? (b.houston_diligence as BrokerDealItem["houston_diligence"])
+          : null,
+      exchange_1031: exchange1031Info,
+      commission_schedule:
+        commPct !== null || targetCloseOn
+          ? {
+              formula_kind: dealSide.startsWith("lease") ? "lease_pct" : commPct !== null ? "sale_pct" : "fixed",
+              rate_pct: commPct,
+              coop_share_pct: b.coop_share_pct !== undefined ? Number(b.coop_share_pct) : null,
+              lease_split: dealSide.startsWith("lease") ? "50_signing_50_commencement" : null,
+              // F12: Texas Property Code Ch. 62 Broker's Lien notice reminder before closing!
+              ch62_lien_notice_due_on: targetCloseOn ? addDays(targetCloseOn, -3) : null,
+            }
+          : null,
       created_at: new Date().toISOString(),
     };
     ws.deals.unshift(deal);
     ws.activity.unshift({
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `Created mandate: ${deal.title} (${deal.record_id})`,
+      action_text: `Created deal: ${deal.title}${deal.record_id ? ` (${deal.record_id})` : ""}`,
       badge: "New Deal",
       badge_class: "green",
     });
@@ -1329,15 +1813,22 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, deal }, 201);
   });
 
-  /** Advance or update a deal stage in the Broker Pipeline Kanban. */
+  /** Advance or update a deal (stages, contract dates, title/escrow, Houston diligence, 1031 clock, intermediary, cooperating broker). */
   r.patch("/workspace/deals/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "update brokerage deal",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const deal = ws.deals.find((d) => d.id === id);
+    const deal = ws.deals.find((d) => d.id === id && !d.archived_at);
     if (!deal) return c.json({ ok: false, error: "Deal not found" }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    if (["prospecting", "touring", "contract", "closed"].includes(String(b.stage))) {
-      deal.stage = String(b.stage) as BrokerDealItem["stage"];
+    if ((BROKER_DEAL_STAGES as readonly string[]).includes(String(b.stage))) {
+      deal.stage = String(b.stage) as BrokerDealStage;
       ws.activity.unshift({
         id: `act_${Date.now().toString(36)}`,
         time: new Date().toISOString().slice(11, 16) + " UTC",
@@ -1346,24 +1837,92 @@ export function createBrokerRoutes(opts: {
         badge_class: "gold",
       });
     }
+    if (typeof b.volume === "number" && Number.isFinite(b.volume) && b.volume >= 0) deal.volume = b.volume;
+    if (typeof b.fee === "number" && Number.isFinite(b.fee) && b.fee >= 0) deal.fee = b.fee;
+    if (typeof b.record_id === "string") deal.record_id = b.record_id.trim();
+    if (b.representation_agreement && typeof b.representation_agreement === "object") {
+      deal.representation_agreement = { ...(deal.representation_agreement ?? { signed: false }), ...(b.representation_agreement as Record<string, unknown>) };
+    }
+    if (b.intermediary && typeof b.intermediary === "object") {
+      deal.intermediary = { ...(deal.intermediary ?? { active: false }), ...(b.intermediary as Record<string, unknown>) };
+    }
+    if (b.cooperating_broker && typeof b.cooperating_broker === "object") {
+      deal.cooperating_broker = b.cooperating_broker as BrokerDealItem["cooperating_broker"];
+    }
+    if (b.contract_dates && typeof b.contract_dates === "object") {
+      const incomingDates = b.contract_dates as Record<string, unknown>;
+      const merged = { ...(deal.contract_dates ?? {}), ...incomingDates } as NonNullable<BrokerDealItem["contract_dates"]>;
+      if (
+        merged.effective_on &&
+        merged.feasibility_days !== null &&
+        merged.feasibility_days !== undefined &&
+        Number(merged.feasibility_days) > 0 &&
+        (incomingDates.effective_on !== undefined || incomingDates.feasibility_days !== undefined || !merged.feasibility_ends_on)
+      ) {
+        merged.feasibility_ends_on = addDays(merged.effective_on, Number(merged.feasibility_days));
+      }
+      if (merged.target_close_on && /^\d{4}-\d{2}-\d{2}$/.test(merged.target_close_on)) {
+        deal.commission_schedule = {
+          ...(deal.commission_schedule ?? {
+            formula_kind: (deal.deal_side ?? "").startsWith("lease") ? "lease_pct" : "sale_pct",
+          }),
+          ch62_lien_notice_due_on: addDays(merged.target_close_on, -3),
+        };
+      }
+      deal.contract_dates = merged;
+    }
+    if (b.escrow_party && typeof b.escrow_party === "object") {
+      deal.escrow_party = { ...(deal.escrow_party ?? {}), ...(b.escrow_party as Record<string, unknown>) };
+    }
+    if (b.houston_diligence && typeof b.houston_diligence === "object") {
+      deal.houston_diligence = { ...(deal.houston_diligence ?? {}), ...(b.houston_diligence as Record<string, unknown>) };
+    }
+    if (b.commission_schedule && typeof b.commission_schedule === "object") {
+      deal.commission_schedule = b.commission_schedule as BrokerDealItem["commission_schedule"];
+    }
+    if (typeof b.exchange_1031_relinquished_close_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.exchange_1031_relinquished_close_on)) {
+      const closeDt = b.exchange_1031_relinquished_close_on;
+      deal.exchange_1031 = {
+        active: true,
+        relinquished_close_on: closeDt,
+        identification_45_day_due_on: addDays(closeDt, 45),
+        completion_180_day_due_on: addDays(closeDt, 180),
+        formula: "calc.exchange_1031@1",
+      };
+    }
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
     return c.json({ ok: true, deal });
   });
 
-  /** Delete a deal from the Broker Pipeline. */
+  /** Archive a deal for 4 years (22 TAC §535.2(h), F4 — Managing Broker only, never hard-deleted!). */
   r.delete("/workspace/deals/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker"],
+      actionLabel: "archive brokerage deal record",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const idx = ws.deals.findIndex((d) => d.id === id);
-    if (idx === -1) return c.json({ ok: false, error: "Deal not found" }, 404);
-    const [removed] = ws.deals.splice(idx, 1);
+    const target = ws.deals.find((d) => d.id === id && !d.archived_at);
+    if (!target) return c.json({ ok: false, error: "Deal not found" }, 404);
+    target.archived_at = new Date().toISOString();
+    target.retention_until = fourYearsFromNowIso();
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
-    return c.json({ ok: true, removed });
+    return c.json({ ok: true, archived: true, retention_until: target.retention_until, removed: target });
   });
 
-  /** Submit a Draft-First AI Agent Proposal into the Approval Queue (with untruncated guardrail risk scanning). */
+  /** Submit a Draft-First AI Assistant Proposal into the Approval Queue (with untruncated guardrail risk scanning). */
   r.post("/workspace/drafts", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.agent.draft",
+      actionLabel: "queue AI assistant draft",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       title?: string;
       kind?: string;
@@ -1382,8 +1941,8 @@ export function createBrokerRoutes(opts: {
       id: `dr_${Date.now().toString(36)}`,
       title,
       kind: String(b.kind ?? "new_deal"),
-      record_id: String(b.record_id ?? "par_GKAQ9YCGEMN95"),
-      summary: summary || "Prepared by FactLot autonomous AI agent for 1-click managing broker approval.",
+      record_id: String(b.record_id ?? "").trim(),
+      summary: summary || "Prepared by FactLot AI assistant for Managing Broker review.",
       flags,
       status: "pending",
     };
@@ -1391,7 +1950,7 @@ export function createBrokerRoutes(opts: {
     ws.activity.unshift({
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `AI Agent queued draft for approval: ${draft.title} (${flags.length} flags)`,
+      action_text: `AI Assistant queued draft for approval: ${draft.title} (${flags.length} flags)`,
       badge: "AI Draft",
       badge_class: flags.length ? "warn" : "gold",
     });
@@ -1399,9 +1958,16 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, draft }, 201);
   });
 
-  /** Approve or dismiss an AI Agent Draft (Draft-First Autonomy — executes real side effects on approve!). */
+  /** Approve or dismiss an AI Assistant Draft (Managing Broker `crm.agent.approve` ONLY!). */
   r.post("/workspace/drafts/:id/decide", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.agent.approve",
+      actionLabel: "approve or reject AI assistant draft",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
     const draft = ws.drafts.find((d) => d.id === id);
     if (!draft) return c.json({ ok: false, error: "Draft not found" }, 404);
@@ -1416,12 +1982,12 @@ export function createBrokerRoutes(opts: {
           id: `d_ai_${Date.now().toString(36)}`,
           title: draft.title.replace(/^Create Deal:\s*/i, ""),
           submarket: "Greater Houston",
-          asset_class: "Industrial",
-          volume: 12000000,
-          fee: 360000,
+          asset_class: "Commercial",
+          volume: 0,
+          fee: 0,
           stage: "prospecting",
-          record_id: draft.record_id || "par_GKAQ9YCGEMN95",
-          trec: "AI Draft Approved",
+          record_id: draft.record_id || "",
+          trec: "AI Draft Approved by Managing Broker",
           created_at: new Date().toISOString(),
         };
         ws.deals.unshift(createdDeal);
@@ -1439,20 +2005,35 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, draft, executed_effect: executedEffect });
   });
 
-  /** Archive/delete an inbound website lead. */
+  /** Archive an inbound website lead (4-year retention, Managing Broker only). */
   r.delete("/workspace/inquiries/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker"],
+      actionLabel: "archive inbound lead record",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const idx = ws.inquiries.findIndex((x) => x.id === id);
-    if (idx === -1) return c.json({ ok: false, error: "Lead not found" }, 404);
-    const [removed] = ws.inquiries.splice(idx, 1);
+    const target = ws.inquiries.find((x) => x.id === id && !x.archived_at);
+    if (!target) return c.json({ ok: false, error: "Lead not found" }, 404);
+    target.archived_at = new Date().toISOString();
+    target.retention_until = fourYearsFromNowIso();
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
-    return c.json({ ok: true, removed });
+    return c.json({ ok: true, archived: true, retention_until: target.retention_until, removed: target });
   });
 
-  /** Update Brokerage Firm Profile, Custom Domain, Theme & TREC Compliance Settings. */
+  /** Update Brokerage Firm Profile, Custom Domain, Theme & TREC Compliance Settings (Managing Broker ONLY). */
   r.patch("/workspace/firm", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.settings.manage",
+      actionLabel: "update firm settings",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as Partial<BrokerFirmProfile>;
     if (typeof b.name === "string" && b.name.trim()) ws.firm.name = b.name.trim();
     if (typeof b.domain === "string" && b.domain.trim()) {
@@ -1494,9 +2075,21 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, firm: ws.firm });
   });
 
-  /** Add a new commercial property listing (enforces FactLot copy compliance guardrails) & optionally publish live immediately. */
+  /**
+   * Add a commercial property listing (F1 & F2 Fix):
+   *  - ZERO invented defaults ("50,000 SF", "32' Clear", "par_GKAQ9YCGEMN95", or "Verified" stamps on user-typed pricing!)
+   *  - Defaults to `status: "draft"`; publishing live (`status: "published"`) requires Managing Broker (`crm.listings.publish`)
+   *    AND a signed listing agreement (or audited broker `publish_override_reason`) per 22 TAC §§535.2, 535.155 & Occ. Code §1101.806!
+   */
   r.post("/workspace/listings", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.listings.draft",
+      actionLabel: "create property listing",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const name = String(b.name ?? "").trim();
     const address = String(b.address ?? "").trim();
@@ -1504,7 +2097,7 @@ export function createBrokerRoutes(opts: {
 
     const description = String(b.description ?? "").trim();
     const copyCheck = evaluateCopyGuard(`${name}\n${description}`, {
-      role: "broker",
+      role: ctx.role,
       surface: "public_listing",
     });
     if (!copyCheck.allowed) {
@@ -1514,73 +2107,196 @@ export function createBrokerRoutes(opts: {
       );
     }
 
+    const requestedStatus = String(b.status) === "published" ? "published" : "draft";
+    const agreementObj =
+      b.listing_agreement && typeof b.listing_agreement === "object"
+        ? (b.listing_agreement as Record<string, unknown>)
+        : {};
+    const agreementSigned = Boolean(b.agreement_signed ?? b.listing_agreement_signed ?? agreementObj.signed);
+    const overrideReason = String(b.publish_override_reason ?? agreementObj.override_reason ?? "").trim() || null;
+
+    if (requestedStatus === "published") {
+      if (!hasPermission(ctx.role, "crm.listings.publish")) {
+        return c.json(
+          {
+            ok: false,
+            code: "PUBLISH_SUPERVISOR_REQUIRED",
+            error: "Forbidden: only a Managing Broker may publish listings live (22 TAC §§535.2, 535.155). Submit with status 'draft' instead.",
+          },
+          403,
+        );
+      }
+      if (ws.firm.require_listing_agreement && !agreementSigned && !overrideReason) {
+        return c.json(
+          {
+            ok: false,
+            code: "LISTING_AGREEMENT_REQUIRED",
+            error:
+              "Firm policy & Tex. Occ. Code §1101.806 require a signed listing agreement (`agreement_signed: true`) or an audited Managing Broker `publish_override_reason` before publishing live.",
+          },
+          422,
+        );
+      }
+    }
+
+    const enteredFields = Object.keys(b).filter((k) => b[k] !== undefined && b[k] !== "");
     const assetClass = (["industrial", "office", "retail"].includes(String(b.asset_class))
       ? String(b.asset_class)
       : "industrial") as "industrial" | "office" | "retail";
     const listingType = (String(b.listing_type) === "for_sale" ? "for_sale" : "for_lease") as "for_lease" | "for_sale";
-    const status = (String(b.status) === "draft" ? "draft" : "published") as "published" | "draft";
     const assignedAgent = ws.agents.find((a) => a.id === String(b.agent_id)) ?? ws.agents[0];
-    const classLabel = assetClass === "office" ? "Class-A Office" : assetClass === "retail" ? "Luxury Retail" : "Class-A Industrial";
-    const typeLabel = listingType === "for_sale" ? "Investment Sale" : "For Lease";
+    const typeLabel = listingType === "for_sale" ? "For Sale" : "For Lease";
+    const classLabel = assetClass === "office" ? "Office" : assetClass === "retail" ? "Retail" : "Industrial";
     const rawImage = String(b.image ?? "").trim();
     const safeImage =
       rawImage.startsWith("/images/") || rawImage.startsWith("/api/v1/media/") || rawImage.startsWith("https://")
         ? rawImage
         : defaultListingImage(assetClass, listingType);
     const rawOm = String(b.om_pdf_url ?? "").trim();
-    const safeOm =
-      rawOm.startsWith("/api/v1/media/") || rawOm.startsWith("https://") ? rawOm : null;
+    const safeOm = rawOm.startsWith("/api/v1/media/") || rawOm.startsWith("https://") ? rawOm : null;
+    const areaBasis = (["rentable", "usable", "gross"].includes(String(b.area_basis))
+      ? String(b.area_basis)
+      : "rentable") as "rentable" | "usable" | "gross";
 
+    // ZERO invented "50,000 SF", "32' Clear", "par_GKAQ9YCGEMN95", or "Verified FactLot Public-Record Provenance"!
     const created: BrokerWebsiteListing = {
       id: `lst_${Date.now().toString(36)}`,
       slug: `${slugify(name)}-${Date.now().toString(36).slice(-3)}`,
       name,
-      submarket: String(b.submarket ?? "Greater Houston").trim() || "Greater Houston",
+      submarket: String(b.submarket ?? "").trim() || "Greater Houston",
       address,
       asset_class: assetClass,
       listing_type: listingType,
-      badge: `${typeLabel} · ${classLabel}`,
-      price_main: String(b.price_main ?? "Contact for Pricing").trim() || "Contact for Pricing",
-      price_sub: String(b.price_sub ?? "Verified FactLot Public-Record Provenance").trim(),
-      sf: String(b.sf ?? "50,000 SF").trim() || "50,000 SF",
-      spec2_val: String(b.spec2_val ?? (assetClass === "industrial" ? "32' Clear" : "Class A")).trim(),
-      spec2_lbl: String(b.spec2_lbl ?? (assetClass === "industrial" ? "Clear Height" : "Grade")).trim(),
-      spec3_val: String(b.spec3_val ?? (assetClass === "industrial" ? "Dock High" : "4.0 / 1,000")).trim(),
-      spec3_lbl: String(b.spec3_lbl ?? (assetClass === "industrial" ? "Loading" : "Parking")).trim(),
-      record_id: String(b.record_id ?? "par_GKAQ9YCGEMN95").trim() || "par_GKAQ9YCGEMN95",
+      badge: String(b.badge ?? `${typeLabel} · ${classLabel}`).trim(),
+      price_main: String(b.price_main ?? "").trim() || "Contact Broker for Terms",
+      price_sub:
+        String(b.price_sub ?? "").trim() ||
+        (listingType === "for_sale"
+          ? "Reported Asking Price · Seller's Broker"
+          : "Reported Asking Terms · Landlord's Broker"),
+      rent_basis: typeof b.rent_basis === "string" && b.rent_basis.trim() ? b.rent_basis.trim() : null,
+      sf: String(b.sf ?? "").trim(),
+      area_basis: areaBasis,
+      spec2_val: String(b.spec2_val ?? "").trim(),
+      spec2_lbl: String(b.spec2_lbl ?? "").trim(),
+      spec3_val: String(b.spec3_val ?? "").trim(),
+      spec3_lbl: String(b.spec3_lbl ?? "").trim(),
+      record_id: String(b.record_id ?? "").trim(),
       image: safeImage,
       om_pdf_url: safeOm,
       seo_title: typeof b.seo_title === "string" && b.seo_title.trim() ? b.seo_title.trim() : null,
       seo_description: typeof b.seo_description === "string" && b.seo_description.trim() ? b.seo_description.trim() : null,
       target_keywords: typeof b.target_keywords === "string" && b.target_keywords.trim() ? b.target_keywords.trim() : null,
-      description:
-        description ||
-        "Institutional Houston commercial offering backed by verified Harris County public-record provenance and FactLot underwriting.",
+      description,
       agent_id: assignedAgent?.id ?? "ag_principal",
       agent_name: assignedAgent?.name ?? ws.firm.name,
       agent_license: assignedAgent?.license_number ?? ws.firm.trec_broker_license,
-      status,
-      published_at: status === "published" ? new Date().toISOString() : null,
+      listing_agreement: {
+        signed: agreementSigned,
+        starts_on: typeof (b.agreement_starts_on ?? agreementObj.starts_on) === "string" ? String(b.agreement_starts_on ?? agreementObj.starts_on) : null,
+        expires_on: typeof (b.agreement_expires_on ?? agreementObj.expires_on) === "string" ? String(b.agreement_expires_on ?? agreementObj.expires_on) : null,
+        commission_pct: (b.commission_pct ?? agreementObj.commission_pct) !== undefined ? Number(b.commission_pct ?? agreementObj.commission_pct) : null,
+        cooperating_pct: (b.cooperating_pct ?? agreementObj.cooperating_pct) !== undefined ? Number(b.cooperating_pct ?? agreementObj.cooperating_pct) : null,
+        protection_days: (b.protection_days ?? agreementObj.protection_days) !== undefined ? Number(b.protection_days ?? agreementObj.protection_days) : null,
+        override_reason: overrideReason,
+      },
+      entered_fields: enteredFields,
+      status: requestedStatus,
+      published_at: requestedStatus === "published" ? new Date().toISOString() : null,
       created_at: new Date().toISOString(),
     };
     ws.listings.unshift(created);
+    if (requestedStatus === "published" && overrideReason) {
+      ws.activity.unshift({
+        id: `act_${Date.now().toString(36)}`,
+        time: new Date().toISOString().slice(11, 16) + " UTC",
+        action_text: `Published listing "${created.name}" with Managing Broker override: ${overrideReason}`,
+        badge: "Publish Override",
+        badge_class: "warn",
+      });
+    }
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
     return c.json({ ok: true, listing: created }, 201);
   });
 
-  /** Publish, unpublish, or edit an existing property listing. */
+  /** Publish, unpublish, or edit an existing property listing (enforces Managing Broker + signed listing agreement gate on publish!). */
   r.patch("/workspace/listings/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
     const id = c.req.param("id");
-    const item = ws.listings.find((l) => l.id === id);
+    const item = ws.listings.find((l) => l.id === id && !l.archived_at);
     if (!item) return c.json({ ok: false, error: "Listing not found" }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    if (b.status === "published" || b.status === "draft") {
-      item.status = b.status;
-      if (b.status === "published" && !item.published_at) item.published_at = new Date().toISOString();
+
+    const wantsPublish = b.status === "published" || (item.status === "published" && b.status !== "draft");
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: wantsPublish ? "crm.listings.publish" : "crm.listings.draft",
+      actionLabel: wantsPublish ? "publish or edit live listing" : "edit draft listing",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    if (b.listing_agreement && typeof b.listing_agreement === "object") {
+      item.listing_agreement = {
+        ...(item.listing_agreement ?? { signed: false }),
+        ...(b.listing_agreement as Record<string, unknown>),
+      };
     }
+    if (typeof b.agreement_signed === "boolean" || typeof b.listing_agreement_signed === "boolean") {
+      const signedFlag = Boolean(b.agreement_signed ?? b.listing_agreement_signed);
+      item.listing_agreement = { ...(item.listing_agreement ?? { signed: false }), signed: signedFlag };
+    }
+    if (typeof b.publish_override_reason === "string" && b.publish_override_reason.trim()) {
+      item.listing_agreement = {
+        ...(item.listing_agreement ?? { signed: false }),
+        override_reason: b.publish_override_reason.trim(),
+      };
+    }
+
+    if (typeof b.name === "string" && b.name.trim()) item.name = b.name.trim();
+    if (typeof b.address === "string" && b.address.trim()) item.address = b.address.trim();
+    if (typeof b.submarket === "string" && b.submarket.trim()) item.submarket = b.submarket.trim();
+    if (typeof b.description === "string") item.description = b.description.trim();
+    if (typeof b.spec2_val === "string") item.spec2_val = b.spec2_val.trim();
+    if (typeof b.spec2_lbl === "string") item.spec2_lbl = b.spec2_lbl.trim();
+    if (typeof b.spec3_val === "string") item.spec3_val = b.spec3_val.trim();
+    if (typeof b.spec3_lbl === "string") item.spec3_lbl = b.spec3_lbl.trim();
+
+    const copyCheck = evaluateCopyGuard(`${item.name}\n${item.description}`, {
+      role: ctx.role,
+      surface: "public_listing",
+    });
+    if (!copyCheck.allowed) {
+      return c.json(
+        { ok: false, error: "Listing copy blocked by Texas brokerage compliance guard", issues: copyCheck.issues },
+        422,
+      );
+    }
+
+    const resultingStatus = b.status === "draft" ? "draft" : b.status === "published" ? "published" : item.status;
+    if (resultingStatus === "published") {
+      const hasAgreement = Boolean(item.listing_agreement?.signed);
+      const hasOverride = Boolean(item.listing_agreement?.override_reason);
+      if (ws.firm.require_listing_agreement && !hasAgreement && !hasOverride) {
+        return c.json(
+          {
+            ok: false,
+            code: "LISTING_AGREEMENT_REQUIRED",
+            error:
+              "Firm policy & Tex. Occ. Code §1101.806 require a signed listing agreement (`agreement_signed: true`) or an audited Managing Broker `publish_override_reason` before publishing live.",
+          },
+          422,
+        );
+      }
+      item.status = "published";
+      if (!item.published_at) item.published_at = new Date().toISOString();
+    } else {
+      item.status = "draft";
+    }
+
     if (typeof b.price_main === "string" && b.price_main.trim()) item.price_main = b.price_main.trim();
-    if (typeof b.sf === "string" && b.sf.trim()) item.sf = b.sf.trim();
+    if (typeof b.price_sub === "string") item.price_sub = b.price_sub.trim();
+    if (typeof b.sf === "string") item.sf = b.sf.trim();
+    if (typeof b.record_id === "string") item.record_id = b.record_id.trim();
     if (typeof b.image === "string" && (b.image.startsWith("/images/") || b.image.startsWith("/api/v1/media/") || b.image.startsWith("https://"))) {
       item.image = b.image.trim();
     }
@@ -1599,20 +2315,256 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, listing: item });
   });
 
-  /** Delete a property listing from the brokerage CMS. */
+  /** Archive a property listing for 4 years (22 TAC §535.2(h), F4 — Managing Broker only). */
   r.delete("/workspace/listings/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.listings.publish",
+      actionLabel: "archive property listing",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const idx = ws.listings.findIndex((l) => l.id === id);
-    if (idx === -1) return c.json({ ok: false, error: "Listing not found" }, 404);
-    const [removed] = ws.listings.splice(idx, 1);
+    const target = ws.listings.find((l) => l.id === id && !l.archived_at);
+    if (!target) return c.json({ ok: false, error: "Listing not found" }, 404);
+    target.status = "archived";
+    target.archived_at = new Date().toISOString();
+    target.retention_until = fourYearsFromNowIso();
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
-    return c.json({ ok: true, removed });
+    return c.json({ ok: true, archived: true, retention_until: target.retention_until, removed: target });
   });
 
-  /** Add a new licensed Real Estate Agent / Team Member to the Brokerage Admin roster. */
+  // =========================================================================
+  // HOUSTON SALE & LEASE COMPARABLES VAULT (F16 & T37: TX Non-Disclosure Safe!)
+  // =========================================================================
+
+  function mapDbCompRow(row: Record<string, unknown>): BrokerComparableItem {
+    return {
+      id: String(row.id),
+      comp_kind: row.comp_kind === "lease" ? "lease" : "sale",
+      parcel_record_id: typeof row.parcel_record_id === "string" ? row.parcel_record_id : null,
+      property_name: String(row.property_name ?? ""),
+      address: String(row.address ?? ""),
+      submarket: String(row.submarket ?? "Greater Houston"),
+      county: String(row.county ?? "Harris"),
+      asset_class: String(row.asset_class ?? "industrial"),
+      area_sf: row.area_sf !== null && row.area_sf !== undefined ? Number(row.area_sf) : null,
+      area_basis: (["rentable", "usable", "gross"].includes(String(row.area_basis)) ? String(row.area_basis) : "gross") as BrokerComparableItem["area_basis"],
+      transaction_date: row.transaction_date ? String(row.transaction_date).slice(0, 10) : null,
+      sale_price_dollars: row.sale_price_cents !== null && row.sale_price_cents !== undefined ? Math.round(Number(row.sale_price_cents) / 100) : null,
+      price_psf_dollars: row.price_psf_cents !== null && row.price_psf_cents !== undefined ? Number((Number(row.price_psf_cents) / 100).toFixed(2)) : null,
+      cap_rate_pct: row.cap_rate_bps !== null && row.cap_rate_bps !== undefined ? Number((Number(row.cap_rate_bps) / 100).toFixed(2)) : null,
+      annual_rent_psf_dollars:
+        row.annual_rent_psf_cents !== null && row.annual_rent_psf_cents !== undefined
+          ? Number((Number(row.annual_rent_psf_cents) / 100).toFixed(2))
+          : null,
+      rent_basis: typeof row.rent_basis === "string" ? row.rent_basis : null,
+      ti_allowance_psf_dollars:
+        row.ti_allowance_psf_cents !== null && row.ti_allowance_psf_cents !== undefined
+          ? Number((Number(row.ti_allowance_psf_cents) / 100).toFixed(2))
+          : null,
+      free_rent_months: row.free_rent_months !== null && row.free_rent_months !== undefined ? Number(row.free_rent_months) : null,
+      term_months: row.term_months !== null && row.term_months !== undefined ? Number(row.term_months) : null,
+      buyer_or_tenant: typeof row.buyer_or_tenant === "string" ? row.buyer_or_tenant : null,
+      seller_or_landlord: typeof row.seller_or_landlord === "string" ? row.seller_or_landlord : null,
+      provenance_label: (["reported", "checked_by_person", "extracted"].includes(String(row.provenance_label))
+        ? String(row.provenance_label)
+        : "reported") as BrokerComparableItem["provenance_label"],
+      source_citation: String(row.source_citation ?? ""),
+      checked_by_name: typeof row.checked_by_name === "string" ? row.checked_by_name : null,
+      notes: typeof row.notes === "string" ? row.notes : null,
+      archived_at: row.archived_at ? String(row.archived_at) : null,
+      created_at: String(row.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  r.get("/workspace/comparables", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Brokerage Comparables Vault",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+    const kindFilter = c.req.query("kind");
+    let dbComps: BrokerComparableItem[] = [];
+    if (opts.appPool) {
+      dbComps = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+        const q = await db.query<Record<string, unknown>>(
+          "SELECT * FROM app.broker_comparables WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 100",
+        );
+        return q.rows.map(mapDbCompRow);
+      }).catch(() => []);
+    }
+    const seenIds = new Set(dbComps.map((x) => x.id));
+    const wsComps = ((ws as { comparables?: BrokerComparableItem[] }).comparables || []).filter(
+      (cp) => !cp.archived_at && !seenIds.has(cp.id),
+    );
+    const list = [...dbComps, ...wsComps].filter((cp) => !kindFilter || cp.comp_kind === kindFilter);
+    return c.json({ ok: true, comparables: list });
+  });
+
+  r.post("/workspace/comparables", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "record sale or lease comparable",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const compKind = b.comp_kind === "sale" ? "sale" : b.comp_kind === "lease" ? "lease" : null;
+    const propName = String(b.property_name ?? "").trim();
+    const address = String(b.address ?? "").trim();
+    const sourceCitation = String(b.source_citation ?? "").trim();
+    if (!compKind || !propName || !address || !sourceCitation) {
+      return c.json({
+        ok: false,
+        error: "comp_kind ('sale' | 'lease'), property_name, address, and source_citation are required.",
+      }, 400);
+    }
+    if (String(b.provenance_label) === "public_record") {
+      return c.json({
+        ok: false,
+        error: "Texas is a non-disclosure state: sale and lease transaction comparables must be labelled 'reported', 'checked_by_person', or 'extracted', never 'public_record'.",
+      }, 422);
+    }
+    const provLabel = (["reported", "checked_by_person", "extracted"].includes(String(b.provenance_label))
+      ? String(b.provenance_label)
+      : "reported") as BrokerComparableItem["provenance_label"];
+    const areaSf = b.area_sf !== undefined && Number(b.area_sf) > 0 ? Math.round(Number(b.area_sf)) : null;
+    const salePrice = b.sale_price_dollars !== undefined && Number(b.sale_price_dollars) > 0 ? Number(b.sale_price_dollars) : null;
+
+    const comp: BrokerComparableItem = {
+      id: `cmp_${Date.now().toString(36)}`,
+      comp_kind: compKind,
+      parcel_record_id: typeof b.parcel_record_id === "string" && b.parcel_record_id.trim() ? b.parcel_record_id.trim() : null,
+      property_name: propName,
+      address,
+      submarket: String(b.submarket ?? "Greater Houston").trim() || "Greater Houston",
+      county: String(b.county ?? "Harris").trim() || "Harris",
+      asset_class: String(b.asset_class ?? "industrial").trim(),
+      area_sf: areaSf,
+      area_basis: (["rentable", "usable", "gross"].includes(String(b.area_basis))
+        ? String(b.area_basis)
+        : compKind === "sale"
+          ? "gross"
+          : "rentable") as BrokerComparableItem["area_basis"],
+      transaction_date: typeof b.transaction_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.transaction_date) ? b.transaction_date : null,
+      sale_price_dollars: salePrice,
+      price_psf_dollars:
+        b.price_psf_dollars !== undefined && Number(b.price_psf_dollars) > 0
+          ? Number(b.price_psf_dollars)
+          : salePrice && areaSf
+            ? Number((salePrice / areaSf).toFixed(2))
+            : null,
+      cap_rate_pct: b.cap_rate_pct !== undefined && Number(b.cap_rate_pct) > 0 ? Number(b.cap_rate_pct) : null,
+      annual_rent_psf_dollars:
+        b.annual_rent_psf_dollars !== undefined && Number(b.annual_rent_psf_dollars) > 0 ? Number(b.annual_rent_psf_dollars) : null,
+      rent_basis: typeof b.rent_basis === "string" && b.rent_basis.trim() ? b.rent_basis.trim() : null,
+      ti_allowance_psf_dollars:
+        b.ti_allowance_psf_dollars !== undefined && Number(b.ti_allowance_psf_dollars) >= 0 ? Number(b.ti_allowance_psf_dollars) : null,
+      free_rent_months:
+        b.free_rent_months !== undefined && Number(b.free_rent_months) >= 0 ? Number(b.free_rent_months) : null,
+      term_months: b.term_months !== undefined && Number(b.term_months) > 0 ? Number(b.term_months) : null,
+      buyer_or_tenant: typeof b.buyer_or_tenant === "string" && b.buyer_or_tenant.trim() ? b.buyer_or_tenant.trim() : null,
+      seller_or_landlord: typeof b.seller_or_landlord === "string" && b.seller_or_landlord.trim() ? b.seller_or_landlord.trim() : null,
+      provenance_label: provLabel,
+      source_citation: sourceCitation,
+      checked_by_name: provLabel === "checked_by_person" ? String(b.checked_by_name ?? ctx.displayName ?? "").trim() || null : null,
+      notes: typeof b.notes === "string" && b.notes.trim() ? b.notes.trim() : null,
+      created_at: new Date().toISOString(),
+    };
+    (ws as { comparables: BrokerComparableItem[] }).comparables.unshift(comp);
+    await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
+
+    if (opts.appPool) {
+      await withOrg(opts.appPool, ctx.orgId, async (db) => {
+        await db.query(
+          `INSERT INTO app.broker_comparables (
+             id, org_id, comp_kind, parcel_record_id, property_name, address, submarket, county,
+             asset_class, area_sf, area_basis, transaction_date, sale_price_cents, price_psf_cents,
+             cap_rate_bps, annual_rent_psf_cents, rent_basis, ti_allowance_psf_cents, free_rent_months,
+             term_months, buyer_or_tenant, seller_or_landlord, provenance_label, source_citation,
+             checked_by_name, notes, created_by
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            comp.id,
+            ctx.orgId,
+            comp.comp_kind,
+            comp.parcel_record_id,
+            comp.property_name,
+            comp.address,
+            comp.submarket,
+            comp.county,
+            comp.asset_class,
+            comp.area_sf,
+            comp.area_basis,
+            comp.transaction_date,
+            comp.sale_price_dollars !== null ? Math.round(comp.sale_price_dollars * 100) : null,
+            comp.price_psf_dollars !== null ? Math.round(comp.price_psf_dollars * 100) : null,
+            comp.cap_rate_pct !== null ? Math.round(comp.cap_rate_pct * 100) : null,
+            comp.annual_rent_psf_dollars !== null ? Math.round(comp.annual_rent_psf_dollars * 100) : null,
+            comp.rent_basis,
+            comp.ti_allowance_psf_dollars !== null ? Math.round(comp.ti_allowance_psf_dollars * 100) : null,
+            comp.free_rent_months,
+            comp.term_months,
+            comp.buyer_or_tenant,
+            comp.seller_or_landlord,
+            comp.provenance_label,
+            comp.source_citation,
+            comp.checked_by_name,
+            comp.notes,
+            ctx.userId,
+          ],
+        );
+      }).catch(() => {});
+    }
+
+    return c.json({ ok: true, comparable: comp }, 201);
+  });
+
+  r.delete("/workspace/comparables/:id", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      allowedRoles: ["broker"],
+      actionLabel: "archive comparable record",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const id = c.req.param("id");
+    const target = ((ws as { comparables?: BrokerComparableItem[] }).comparables || []).find((cp) => cp.id === id && !cp.archived_at);
+    let archivedInDb = false;
+    if (opts.appPool) {
+      archivedInDb = await withOrg(opts.appPool, ctx.orgId, async (db) => {
+        const upd = await db.query(
+          "UPDATE app.broker_comparables SET archived_at = now() WHERE id = $1 AND archived_at IS NULL RETURNING id",
+          [id],
+        );
+        return upd.rows.length > 0;
+      }).catch(() => false);
+    }
+    if (!target && !archivedInDb) return c.json({ ok: false, error: "Comparable not found" }, 404);
+    if (target) {
+      target.archived_at = new Date().toISOString();
+      await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
+    }
+    return c.json({ ok: true, archived: true, id });
+  });
+
+  /** Add a new licensed Sales Agent / Team Member to the Brokerage Admin roster (Managing Broker ONLY!). */
   r.post("/workspace/agents", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.commissions.manage",
+      actionLabel: "add sales agent to brokerage roster",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const name = String(b.name ?? "").trim();
     if (!name) return c.json({ ok: false, error: "name is required" }, 400);
@@ -1628,7 +2580,7 @@ export function createBrokerRoutes(opts: {
     const agent: BrokerAgent = {
       id: `ag_${Date.now().toString(36)}`,
       name,
-      title: String(b.title ?? "Senior Associate").trim() || "Senior Associate",
+      title: String(b.title ?? "Sales Agent").trim() || "Sales Agent",
       role,
       specialty: String(b.specialty ?? "Commercial Leasing & Sales").trim(),
       license_number: String(b.license_number ?? "TX #Pending").trim() || "TX #Pending",
@@ -1641,7 +2593,7 @@ export function createBrokerRoutes(opts: {
       ytd_house_dollars: Math.max(0, Number(b.ytd_house_dollars ?? 0)),
       bio:
         String(b.bio ?? "").trim() ||
-        "Licensed Greater Houston commercial real estate advisor focused on institutional agency and tenant representation.",
+        "Licensed Greater Houston commercial real estate sales agent focused on agency and tenant representation.",
       show_on_website: b.show_on_website !== false,
       active: true,
       created_at: new Date().toISOString(),
@@ -1651,12 +2603,19 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, agent }, 201);
   });
 
-  /** Full Edit for a team member (profile, photo, TREC license, split/cap, public website visibility). */
+  /** Full Edit for a team member (Managing Broker `crm.commissions.manage` ONLY!). */
   r.patch("/workspace/agents/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.commissions.manage",
+      actionLabel: "edit sales agent roster or commission split",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
     const ag = ws.agents.find((a) => a.id === id);
-    if (!ag) return c.json({ ok: false, error: "Agent not found" }, 404);
+    if (!ag) return c.json({ ok: false, error: "Sales agent not found" }, 404);
     const b = (await c.req.json().catch(() => ({}))) as Partial<BrokerAgent>;
     if (typeof b.name === "string" && b.name.trim()) ag.name = b.name.trim();
     if (typeof b.title === "string" && b.title.trim()) ag.title = b.title.trim();
@@ -1684,15 +2643,23 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, agent: ag });
   });
 
-  /** Remove an agent from the active brokerage roster. */
+  /** Deactivate a sales agent on the brokerage roster (Managing Broker ONLY, preserves historical deal records). */
   r.delete("/workspace/agents/:id", async (c) => {
     const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.commissions.manage",
+      actionLabel: "deactivate sales agent from brokerage roster",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const id = c.req.param("id");
-    const idx = ws.agents.findIndex((a) => a.id === id);
-    if (idx === -1) return c.json({ ok: false, error: "Agent not found" }, 404);
-    const [removed] = ws.agents.splice(idx, 1);
+    const ag = ws.agents.find((a) => a.id === id);
+    if (!ag) return c.json({ ok: false, error: "Sales agent not found" }, 404);
+    ag.active = false;
+    ag.show_on_website = false;
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
-    return c.json({ ok: true, removed });
+    return c.json({ ok: true, deactivated: true, removed: ag });
   });
 
   async function requireAuth(c: { req: { raw: Request }; json: (b: unknown, s?: number) => Response }) {
@@ -1706,6 +2673,9 @@ export function createBrokerRoutes(opts: {
   r.get("/properties", async (c) => {
     const ctx = await requireAuth(c);
     if ("error" in ctx) return ctx.error;
+    if (!hasPermission(ctx.auth.role, "crm.deals.read") && !hasPermission(ctx.auth.role, "owner.portfolio.read")) {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
     const rows = await withOrg(ctx.pool, ctx.auth.orgId, async (db) => {
       const res = await db.query(
         "SELECT * FROM app.properties WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 100",
@@ -1942,6 +2912,9 @@ export function createBrokerRoutes(opts: {
   r.get("/agent/drafts", async (c) => {
     const ctx = await requireAuth(c);
     if ("error" in ctx) return ctx.error;
+    if (!hasPermission(ctx.auth.role, "crm.agent.draft") && !hasPermission(ctx.auth.role, "crm.agent.approve")) {
+      return c.json({ ok: false, error: "Forbidden" }, 403);
+    }
     const rows = await withOrg(ctx.pool, ctx.auth.orgId, async (db) => {
       return (await db.query("SELECT * FROM app.agent_drafts ORDER BY created_at DESC LIMIT 50")).rows;
     });

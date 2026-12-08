@@ -1,0 +1,46 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+        ]
+      },
+      {
+        "source": "/packet.html",
+        "headers": [
+          { "key": "X-Frame-Options", "value": "DENY" },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none';"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      { "source": "/api/v1/**", "run": { "serviceId": "factlot-platform-api", "region": "us-east1" } },
+      { "source": "/site/**", "run": { "serviceId": "factlot-platform-api", "region": "us-east1" } },
+      { "source": "/mcp", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/mcp/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/a2a", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/agent/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/tools/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/.well-known/agent.json", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/openapi.json", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/llms.txt", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/app", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
+      { "source": "/app/**", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
+      { "source": "/registry", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
+      { "source": "/registry/**", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
+      { "source": "/exchange", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
+      { "source": "/exchange/**", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
+      { "source": "/p/**", "destination": "/packet.html" },
+      { "source": "**", "destination": "/index.html" }
+    ]
+  }
+}

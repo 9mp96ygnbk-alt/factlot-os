@@ -5,13 +5,16 @@
 import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { withOrg, type DbPool } from "@factlot-platform/db";
-import { verifyFirebaseToken } from "./auth.ts";
+import { verifyFirebaseToken, type AuthContext } from "./auth.ts";
+import { guardMutation } from "./rbac-policy.ts";
 import { DEMO_BROKER_ORG_ID, listUserOrgsFromDb, resolveWorkspaceContext } from "./workspace-store.ts";
 import { recordCorporateDomainSignup } from "./routes-growth.ts";
 
 export interface AuthRouteDeps {
   appPool: DbPool | null;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
 }
 
 export function createAuthRoutes(deps: AuthRouteDeps) {
@@ -86,6 +89,26 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
         ],
       );
       const workspace = res.rows[0]?.result;
+      // Auto-register the founding principal on an Owner organization's authorized signers roster
+      if (workspace?.org_id && workspace?.role === "owner" && claims.email) {
+        const ownerOrgId = String(workspace.org_id);
+        const principalName = displayName || claims.email.split("@")[0] || "Managing Principal";
+        await withOrg(deps.appPool, ownerOrgId, async (client) => {
+          const existing = await client.query(
+            "SELECT id FROM app.owner_authorized_signers WHERE lower(email) = lower($1) LIMIT 1",
+            [claims.email],
+          );
+          if (existing.rows.length === 0) {
+            await client.query(
+              `INSERT INTO app.owner_authorized_signers (
+                 id, org_id, full_name, title, email, single_approval_limit_cents,
+                 can_certify_packages, can_approve_capex, can_appoint_tax_agent, active
+               ) VALUES ($1, $2::uuid, $3, 'Managing Principal', $4, 5000000, true, true, true, true)`,
+              [`sig_${randomBytes(5).toString("hex")}`, ownerOrgId, principalName, claims.email],
+            );
+          }
+        }).catch(() => {});
+      }
       // Non-blocking PQL account graphing + 2+ agent founder alert trigger on corporate signups
       if (claims.email && !claims.email.endsWith("@factlot-test.example")) {
         await recordCorporateDomainSignup(deps.appPool, DEMO_BROKER_ORG_ID, claims.email, orgName || null).catch(() => {});
@@ -97,13 +120,14 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
     }
   });
 
-  /** List team invites for the active workspace. */
+  /** List team invites for the active workspace (Managing Broker / Owner only). */
   r.get("/invites", async (c) => {
     const ctx = await resolveWorkspaceContext(c.req.raw, deps.appPool, {
       kind: "broker",
       firebaseProjectId: deps.firebaseProjectId,
+      testBypassAuth: deps.testBypassAuth,
     });
-    if (!deps.appPool || ctx.isDemo) {
+    if (!deps.appPool || ctx.isDemo || (ctx.role !== "broker" && ctx.role !== "owner")) {
       return c.json({ ok: true, invites: [] });
     }
     const rows = await withOrg(deps.appPool, ctx.orgId, async (client) => {
@@ -123,12 +147,15 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
     const ctx = await resolveWorkspaceContext(c.req.raw, deps.appPool, {
       kind: "broker",
       firebaseProjectId: deps.firebaseProjectId,
+      testBypassAuth: deps.testBypassAuth,
     });
+    const guard = guardMutation(ctx, {
+      allowDemoWrites: deps.allowDemoWrites,
+      allowedRoles: ["broker", "owner"],
+      actionLabel: "invite team members",
+    });
+    if (!guard.ok) return c.json(guard.body, guard.status);
     if (!deps.appPool) return c.json({ ok: false, error: "Database not connected" }, 503);
-
-    if (!ctx.isDemo && ctx.role !== "broker" && ctx.role !== "owner") {
-      return c.json({ ok: false, error: "Forbidden: only a Managing Broker or Owner may invite team members." }, 403);
-    }
 
     const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const email = String(b.email ?? "").trim().toLowerCase();

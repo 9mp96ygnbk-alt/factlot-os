@@ -16,6 +16,7 @@ import { camReconciliation, walt } from "@factlot/calc";
 import { runToolAsync, leafHash, merkleRoot } from "@factlot/tools";
 import { STATUTORY_NOTICES } from "@factlot-platform/guardrails";
 import type { AuthContext } from "./auth.ts";
+import { guardMutation, guardWorkspaceRead } from "./rbac-policy.ts";
 import {
   DEMO_BROKER_ORG_ID,
   DEMO_OWNER_ORG_ID,
@@ -35,12 +36,17 @@ export interface OwnerProperty {
   submarket: string;
   asset_class: string;
   building_sf: number;
+  area_basis?: "gross" | "rentable";
   occupied_sf: number;
+  appraised_value_cents?: number | null;
+  reported_market_value_cents?: number | null;
+  value_basis?: "cad_appraised_roll" | "reported_estimate" | "unreported";
   market_value_cents: number;
   debt_balance_cents: number;
   annual_opex_cents: number;
   tax_rate_pct: number;
-  tax_status: "Monitoring 2026" | "Notice Review" | "Protest Filed" | "Certified";
+  tax_status: "Monitoring 2026" | "Notice Review" | "Protest Filed" | "Settled";
+  entered_fields?: string[];
   hcad_live?: {
     apn: string | null;
     county_name: string | null;
@@ -55,19 +61,38 @@ export interface OwnerLease {
   lease_record_id: string;
   property_id: string;
   tenant_name: string;
+  tenant_email?: string | null;
   suite_label: string;
   rentable_sf: number;
+  area_basis?: "rentable" | "usable" | "gross";
   lease_type: "NNN" | "FSG" | "Modified Gross";
   commencement_on: string;
+  rent_commencement_on?: string | null;
+  occupancy_on?: string | null;
   expiration_on: string;
   next_option_notice_on: string | null;
+  renewal_options?: string | null;
+  opex_base_year?: number | null;
+  expense_stop_psf_cents?: number | null;
+  guarantor_name?: string | null;
   base_rent_cents_mo: number;
   security_deposit_cents: number;
   billed_ytd_cents: number;
   collected_ytd_cents: number;
   pro_rata_share_bps: number;
   cam_cap_pct_bps: number;
+  provenance_label?: "reported" | "checked_by_person" | "extracted";
+  checked_by_name?: string | null;
   source_ref: string;
+  entered_fields?: string[];
+  post_signing?: {
+    ti_allowance_cents?: number | null;
+    tdlr_tabs_required?: boolean;
+    tdlr_tabs_number?: string | null;
+    ras_inspection_on?: string | null;
+    commencement_memo_signed_on?: string | null;
+    deposit_refund_due_on?: string | null;
+  };
   status: "active" | "notice" | "expiring_soon";
 }
 
@@ -245,7 +270,9 @@ function createInitialWorkspace(): WorkspaceState {
         collected_ytd_cents: 135400000,
         pro_rata_share_bps: 3448,
         cam_cap_pct_bps: 500,
-        source_ref: "Abstract p.3 · Verified",
+        provenance_label: "checked_by_person",
+        checked_by_name: "Claire Beaumont, Managing Director",
+        source_ref: "Lease Abstract p.3 · Checked against signed lease",
         status: "expiring_soon",
       },
       {
@@ -295,8 +322,8 @@ function createInitialWorkspace(): WorkspaceState {
         kind: "rent_roll",
         property_id: "prop_portway",
         property_name: "Portway Logistics Center — Bldg A",
-        title: "Q4 2026 Certified Rent Roll — Portway Logistics",
-        counterparty: "Senior Debt Lender / Title Desk",
+        title: "Q4 2026 Rent Roll Packet — Portway Logistics",
+        counterparty: "Senior Debt Lender / Title Counsel",
         merkle_root: "sha256:9f84b2c1d7e04a8c3f6215e9d4a0b8c7e1f234567890abcdef1234567890abcd",
         package_digest: "sha256:4a12e8f9c3b7105d8e2390a1f4c6b7e8d90123456789abcdef0123456789cdef",
         fact_count: 14,
@@ -327,24 +354,27 @@ export function createOwnerRoutes(opts: {
   custodyServiceUrl?: string;
   recordPublicUrl?: string;
   firebaseProjectId?: string;
+  testBypassAuth?: AuthContext;
+  allowDemoWrites?: boolean;
   getAuth: (c: { req: { raw: Request } }) => Promise<AuthContext | null>;
 }) {
   const r = new Hono();
   const custodyUrl = (
     opts.custodyServiceUrl ??
     process.env.CUSTODY_SERVICE_URL ??
-    process.env.CUSTODY_API_URL ?? "https://factlot.com/custody"
+    "https://factlot.com/custody"
   ).replace(/\/+$/, "");
   const recordUrl = (
     opts.recordPublicUrl ??
     process.env.RECORD_PUBLIC_URL ??
-    process.env.RECORD_PUBLIC_API_URL ?? "https://factlot.com/app"
+    "https://factlot.com/app"
   ).replace(/\/+$/, "");
 
   async function loadOwnerWs(c: { req: { raw: Request } }) {
     const ctx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
       kind: "owner",
       firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
     });
     const workspace = await loadWorkspaceState(opts.appPool, ctx.orgId, "owner", () =>
       createInitialOwnerWorkspaceForOrg(ctx),
@@ -453,23 +483,43 @@ export function createOwnerRoutes(opts: {
     }
     const rollover = [...rolloverMap.values()].sort((a, b) => a.year - b.year);
 
-    // Enrich each property with live lease rollups
+    // Enrich each property with explicit leased vs. occupied rollups and CAD appraised vs. reported value basis (T21, T22, T24, T25)
     const properties = workspace.properties.map((p) => {
       const pLeases = workspace.leases.filter((l) => l.property_id === p.id);
-      const leasedSf = pLeases.reduce((s, l) => s + l.rentable_sf, 0);
-      const effectiveOccupied = Math.min(p.building_sf, Math.max(p.occupied_sf, leasedSf));
+      const leasedRentableSf = pLeases.reduce((s, l) => s + l.rentable_sf, 0);
+      const physicalOccupiedSf = p.occupied_sf > 0 ? Math.min(p.building_sf || p.occupied_sf, p.occupied_sf) : leasedRentableSf;
       const pMonthlyRent = pLeases.reduce((s, l) => s + l.base_rent_cents_mo, 0);
       const pAnnualNoi = pMonthlyRent * 12 - Math.round(p.annual_opex_cents * 0.38);
-      const ltvPct = p.market_value_cents > 0 ? Number(((p.debt_balance_cents / p.market_value_cents) * 100).toFixed(1)) : 0;
-      const capRatePct = p.market_value_cents > 0 ? Number(((pAnnualNoi / p.market_value_cents) * 100).toFixed(2)) : 0;
+      const cadAppraisedCents =
+        p.hcad_live?.latest_value != null
+          ? Math.round(Number(p.hcad_live.latest_value) * 100)
+          : p.appraised_value_cents ?? null;
+      const effectiveValCents = p.reported_market_value_cents ?? p.market_value_cents ?? cadAppraisedCents ?? 0;
+      const valueBasis =
+        p.reported_market_value_cents != null
+          ? "reported_estimate"
+          : cadAppraisedCents != null || p.value_basis === "cad_appraised_roll"
+            ? "cad_appraised_roll"
+            : p.market_value_cents > 0
+              ? "reported_estimate"
+              : "unreported";
+      const ltvPct = effectiveValCents > 0 ? Number(((p.debt_balance_cents / effectiveValCents) * 100).toFixed(1)) : 0;
+      const capRatePct = effectiveValCents > 0 ? Number(((pAnnualNoi / effectiveValCents) * 100).toFixed(2)) : 0;
       return {
         ...p,
-        occupied_sf: effectiveOccupied,
-        occupancy_pct: p.building_sf > 0 ? Number(((effectiveOccupied / p.building_sf) * 100).toFixed(1)) : 0,
+        area_basis: p.area_basis ?? "gross",
+        leased_rentable_sf: leasedRentableSf,
+        leased_pct: p.building_sf > 0 ? Number(((Math.min(p.building_sf, leasedRentableSf) / p.building_sf) * 100).toFixed(1)) : 0,
+        occupied_sf: physicalOccupiedSf,
+        occupancy_pct: p.building_sf > 0 ? Number(((physicalOccupiedSf / p.building_sf) * 100).toFixed(1)) : 0,
+        appraised_value_cents: cadAppraisedCents,
+        market_value_cents: effectiveValCents,
+        value_basis: valueBasis,
         active_leases: pLeases.length,
         monthly_base_rent_cents: pMonthlyRent,
         annual_noi_cents: pAnnualNoi,
         ltv_pct: ltvPct,
+        implied_yield_on_basis_pct: capRatePct,
         implied_cap_rate_pct: capRatePct,
       };
     });
@@ -522,47 +572,90 @@ export function createOwnerRoutes(opts: {
 
   r.get("/workspace", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm"],
+      surfaceLabel: "Owner Asset OS",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const updated = await hydrateHcadIfStale(workspace);
-    if (updated) await saveWorkspaceState(opts.appPool, ctx.orgId, "owner", workspace);
+    if (updated && !ctx.isDemo) await saveWorkspaceState(opts.appPool, ctx.orgId, "owner", workspace);
     return c.json(buildWorkspaceResponse(workspace, ctx));
   });
 
   r.post("/workspace/claim", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "owner.portfolio.write",
+      actionLabel: "add property to Owner portfolio",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       record_id?: string;
       name?: string;
       address?: string;
       asset_class?: string;
       building_sf?: number;
+      occupied_sf?: number;
       market_value_dollars?: number;
+      debt_balance_dollars?: number;
+      annual_opex_dollars?: number;
+      tax_rate_pct?: number;
     };
     const rid = (b.record_id ?? "").trim();
     if (!rid) return c.json({ ok: false, error: "record_id is required" }, 400);
 
-    const existing = workspace.properties.find((p) => p.parcel_record_id === rid && p.address === b.address);
+    const existing = workspace.properties.find((p) => p.parcel_record_id === rid && (!b.address || p.address === b.address));
     if (existing) return c.json({ ok: true, already_claimed: true, workspace: buildWorkspaceResponse(workspace, ctx) });
 
     const live = await fetchLiveHcadParcel(rid);
     const liveP = live?.parcel;
-    const latestRoll = live?.hcad_live?.latest_value ?? b.market_value_dollars ?? 8500000;
-    const sf = Number(liveP?.building_area_sf || b.building_sf || 45000);
+    const enteredFields = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined && (b as Record<string, unknown>)[k] !== "");
+
+    // ZERO invented $8.5M market value, ZERO invented 45,000 SF, ZERO invented 92% occupancy or 55% debt! (T21, F1)
+    const cadRollDollars = live?.hcad_live?.latest_value != null ? Number(live.hcad_live.latest_value) : null;
+    const reportedValDollars =
+      b.market_value_dollars !== undefined && Number(b.market_value_dollars) > 0 ? Number(b.market_value_dollars) : null;
+    const sf =
+      b.building_sf !== undefined && Number(b.building_sf) > 0
+        ? Math.round(Number(b.building_sf))
+        : liveP?.building_area_sf && Number(liveP.building_area_sf) > 0
+          ? Math.round(Number(liveP.building_area_sf))
+          : 0;
+    const occSf =
+      b.occupied_sf !== undefined && Number(b.occupied_sf) >= 0 ? Math.round(Number(b.occupied_sf)) : 0;
+    const appraisedCents = cadRollDollars !== null ? Math.round(cadRollDollars * 100) : null;
+    const reportedCents = reportedValDollars !== null ? Math.round(reportedValDollars * 100) : null;
+
     const newProp: OwnerProperty = {
       id: `prop_${Date.now()}`,
       parcel_record_id: rid,
-      name: b.name || liveP?.address || `Claimed Asset (${rid})`,
-      address: b.address || liveP?.address || rid,
+      name: (b.name ?? "").trim() || liveP?.address || `Property (${rid})`,
+      address: (b.address ?? "").trim() || liveP?.address || "",
       city: liveP?.city ? `${liveP.city}, TX` : "Houston, TX",
       county: liveP?.county_name || "Harris",
-      submarket: `${liveP?.county_name || "Harris"} County`,
-      asset_class: (b.asset_class || liveP?.property_type || "Commercial").replace(/_/g, " "),
-      building_sf: Math.max(1000, sf),
-      occupied_sf: Math.round(Math.max(1000, sf) * 0.92),
-      market_value_cents: Math.round(Number(latestRoll) * 100),
-      debt_balance_cents: Math.round(Number(latestRoll) * 55),
-      annual_opex_cents: Math.round(Math.max(1000, sf) * 425),
-      tax_rate_pct: 2.31,
+      submarket: liveP?.county_name ? `${liveP.county_name} County` : "Greater Houston",
+      asset_class: ((b.asset_class ?? "").trim() || liveP?.property_type || "Commercial").replace(/_/g, " "),
+      building_sf: sf,
+      area_basis: "gross",
+      occupied_sf: occSf,
+      appraised_value_cents: appraisedCents,
+      reported_market_value_cents: reportedCents,
+      value_basis: reportedCents !== null ? "reported_estimate" : appraisedCents !== null ? "cad_appraised_roll" : "unreported",
+      market_value_cents: reportedCents ?? appraisedCents ?? 0,
+      debt_balance_cents:
+        b.debt_balance_dollars !== undefined && Number(b.debt_balance_dollars) >= 0
+          ? Math.round(Number(b.debt_balance_dollars) * 100)
+          : 0,
+      annual_opex_cents:
+        b.annual_opex_dollars !== undefined && Number(b.annual_opex_dollars) >= 0
+          ? Math.round(Number(b.annual_opex_dollars) * 100)
+          : 0,
+      tax_rate_pct: b.tax_rate_pct !== undefined && Number(b.tax_rate_pct) >= 0 ? Number(b.tax_rate_pct) : 0,
       tax_status: "Monitoring 2026",
+      entered_fields: enteredFields,
       hcad_live: live?.hcad_live,
     };
     workspace.properties.unshift(newProp);
@@ -572,42 +665,131 @@ export function createOwnerRoutes(opts: {
 
   r.post("/workspace/leases", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "owner.rent_ledger.write",
+      actionLabel: "add lease to rent roll",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       property_id?: string;
       tenant_name?: string;
+      tenant_email?: string;
       suite_label?: string;
       rentable_sf?: number;
+      area_basis?: "rentable" | "usable" | "gross";
       lease_type?: "NNN" | "FSG" | "Modified Gross";
       commencement_on?: string;
+      rent_commencement_on?: string;
+      occupancy_on?: string;
       expiration_on?: string;
+      next_option_notice_on?: string;
+      renewal_options?: string;
+      opex_base_year?: number;
+      expense_stop_psf_dollars?: number;
+      guarantor_name?: string;
       monthly_rent_dollars?: number;
+      security_deposit_dollars?: number;
+      billed_ytd_dollars?: number;
+      collected_ytd_dollars?: number;
       cam_cap_pct?: number;
+      ti_allowance_dollars?: number;
+      checked_by_name?: string;
+      source_citation?: string;
     };
-    const prop = workspace.properties.find((p) => p.id === b.property_id) ?? workspace.properties[0];
-    if (!prop) return c.json({ ok: false, error: "Claim or add a property first" }, 400);
+    const prop = b.property_id
+      ? workspace.properties.find((p) => p.id === b.property_id)
+      : workspace.properties[0];
+    if (!prop) return c.json({ ok: false, error: "Select a valid property_id first" }, 400);
+
     const tenant = (b.tenant_name ?? "").trim();
     if (!tenant) return c.json({ ok: false, error: "tenant_name is required" }, 400);
 
-    const sf = Math.max(500, Number(b.rentable_sf || 12000));
-    const monthlyCents = Math.round(Math.max(500, Number(b.monthly_rent_dollars || 24000)) * 100);
+    const sf = Number(b.rentable_sf);
+    if (!Number.isFinite(sf) || sf <= 0) {
+      return c.json({ ok: false, error: "Positive rentable_sf is required (blank fields are never filled with defaults)." }, 400);
+    }
+    if (b.monthly_rent_dollars === undefined || b.monthly_rent_dollars === null || Number(b.monthly_rent_dollars) < 0 || !Number.isFinite(Number(b.monthly_rent_dollars))) {
+      return c.json({ ok: false, error: "Explicit monthly_rent_dollars (>= 0) is required." }, 400);
+    }
+    const commencementOn = String(b.commencement_on ?? "").trim();
+    const expirationOn = String(b.expiration_on ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(commencementOn) || !/^\d{4}-\d{2}-\d{2}$/.test(expirationOn)) {
+      return c.json({ ok: false, error: "commencement_on and expiration_on (YYYY-MM-DD) are required." }, 400);
+    }
+    if (expirationOn < commencementOn) {
+      return c.json({ ok: false, error: "expiration_on cannot precede commencement_on." }, 400);
+    }
+
+    const enteredFields = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined && (b as Record<string, unknown>)[k] !== "");
+    const monthlyCents = Math.round(Number(b.monthly_rent_dollars) * 100);
+    const depositCents =
+      b.security_deposit_dollars !== undefined && Number.isFinite(Number(b.security_deposit_dollars))
+        ? Math.max(0, Math.round(Number(b.security_deposit_dollars) * 100))
+        : 0;
+    const billedCents =
+      b.billed_ytd_dollars !== undefined && Number.isFinite(Number(b.billed_ytd_dollars))
+        ? Math.max(0, Math.round(Number(b.billed_ytd_dollars) * 100))
+        : 0;
+    const collectedCents =
+      b.collected_ytd_dollars !== undefined && Number.isFinite(Number(b.collected_ytd_dollars))
+        ? Math.max(0, Math.round(Number(b.collected_ytd_dollars) * 100))
+        : 0;
+    const tiCents =
+      b.ti_allowance_dollars !== undefined && Number.isFinite(Number(b.ti_allowance_dollars))
+        ? Math.max(0, Math.round(Number(b.ti_allowance_dollars) * 100))
+        : null;
+
+    const checkedBy = (b.checked_by_name ?? "").trim() || null;
+    const citation = (b.source_citation ?? "").trim();
+    const provenanceLabel = checkedBy && citation ? "checked_by_person" : "reported";
+    const sourceRef =
+      checkedBy && citation
+        ? `Checked by ${checkedBy} against ${citation}`
+        : citation
+          ? `Reported (${citation})`
+          : `Reported by ${ctx.displayName || ctx.role}`;
+
     const newLease: OwnerLease = {
       id: `l_${Date.now()}`,
       lease_record_id: mintRecordId("lease"),
       property_id: prop.id,
       tenant_name: tenant,
-      suite_label: (b.suite_label || "Suite 200").trim(),
-      rentable_sf: sf,
-      lease_type: b.lease_type || "NNN",
-      commencement_on: b.commencement_on || "2026-01-01",
-      expiration_on: b.expiration_on || "2031-12-31",
-      next_option_notice_on: "2031-03-31",
+      tenant_email: (b.tenant_email ?? "").trim().toLowerCase() || null,
+      suite_label: (b.suite_label ?? "").trim(),
+      rentable_sf: Math.round(sf),
+      area_basis: b.area_basis && ["rentable", "usable", "gross"].includes(b.area_basis) ? b.area_basis : "rentable",
+      lease_type: b.lease_type && ["NNN", "FSG", "Modified Gross"].includes(b.lease_type) ? b.lease_type : "NNN",
+      commencement_on: commencementOn,
+      rent_commencement_on: b.rent_commencement_on && /^\d{4}-\d{2}-\d{2}$/.test(b.rent_commencement_on) ? b.rent_commencement_on : null,
+      occupancy_on: b.occupancy_on && /^\d{4}-\d{2}-\d{2}$/.test(b.occupancy_on) ? b.occupancy_on : null,
+      expiration_on: expirationOn,
+      next_option_notice_on:
+        b.next_option_notice_on && /^\d{4}-\d{2}-\d{2}$/.test(b.next_option_notice_on) ? b.next_option_notice_on : null,
+      renewal_options: (b.renewal_options ?? "").trim() || null,
+      opex_base_year: b.opex_base_year ? Number(b.opex_base_year) : null,
+      expense_stop_psf_cents:
+        b.expense_stop_psf_dollars !== undefined ? Math.round(Number(b.expense_stop_psf_dollars) * 100) : null,
+      guarantor_name: (b.guarantor_name ?? "").trim() || null,
       base_rent_cents_mo: monthlyCents,
-      security_deposit_cents: monthlyCents * 2,
-      billed_ytd_cents: monthlyCents * 12,
-      collected_ytd_cents: monthlyCents * 12,
-      pro_rata_share_bps: Math.min(10000, Math.round((sf / Math.max(1, prop.building_sf)) * 10000)),
-      cam_cap_pct_bps: Math.round(Number(b.cam_cap_pct ?? 5) * 100),
-      source_ref: "Owner OS Entry · Verified",
+      security_deposit_cents: depositCents,
+      billed_ytd_cents: billedCents,
+      collected_ytd_cents: collectedCents,
+      pro_rata_share_bps: prop.building_sf > 0 ? Math.min(10000, Math.round((sf / prop.building_sf) * 10000)) : 0,
+      cam_cap_pct_bps: b.cam_cap_pct !== undefined ? Math.round(Number(b.cam_cap_pct) * 100) : 0,
+      provenance_label: provenanceLabel,
+      checked_by_name: checkedBy,
+      source_ref: sourceRef,
+      entered_fields: enteredFields,
+      post_signing: {
+        ti_allowance_cents: tiCents,
+        tdlr_tabs_required: Boolean(tiCents !== null && tiCents >= 5_000_000),
+        tdlr_tabs_number: null,
+        ras_inspection_on: null,
+        commencement_memo_signed_on: null,
+        deposit_refund_due_on: null,
+      },
       status: "active",
     };
     workspace.leases.unshift(newLease);
@@ -617,6 +799,13 @@ export function createOwnerRoutes(opts: {
 
   r.post("/workspace/payments", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "owner.rent_ledger.write",
+      actionLabel: "record lease payment",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as { lease_id?: string; amount_cents?: number };
     const lease = workspace.leases.find((l) => l.id === b.lease_id || l.lease_record_id === b.lease_id);
     if (!lease) return c.json({ ok: false, error: "Lease not found" }, 404);
@@ -696,17 +885,32 @@ export function createOwnerRoutes(opts: {
       peer_median_psf?: number;
       building_sf?: number;
     };
-    const taxYear = Number(b.tax_year ?? 2026);
-    const noticeDate = b.notice_delivered_date || "2026-04-28";
+    const assessed = Number(b.assessed_value);
+    if (!Number.isFinite(assessed) || assessed <= 0) {
+      return c.json(
+        {
+          ok: false,
+          code: "MISSING_ASSESSED_VALUE",
+          error: "Explicit positive assessed_value is required (FactLot never substitutes a default assessed value).",
+        },
+        400,
+      );
+    }
+    const taxYear = Number(b.tax_year ?? new Date().getUTCFullYear());
+    const noticeDate =
+      typeof b.notice_delivered_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.notice_delivered_date)
+        ? b.notice_delivered_date
+        : undefined;
     const outcome = await runToolAsync("rules_tx_property_tax_protest_deadline", {
       tax_year: taxYear,
-      notice_delivered_date: noticeDate,
+      ...(noticeDate ? { notice_delivered_date: noticeDate } : {}),
     });
-    const assessed = Number(b.assessed_value ?? 16800000);
-    const taxRate = Number(b.effective_tax_rate_pct ?? 2.34) / 100;
-    const estAnnualTax = Math.round(assessed * taxRate);
+    const hasTaxRate = b.effective_tax_rate_pct !== undefined && Number(b.effective_tax_rate_pct) > 0;
+    const taxRate = hasTaxRate ? Number(b.effective_tax_rate_pct) / 100 : null;
+    const estAnnualTax = taxRate !== null ? Math.round(assessed * taxRate) : null;
     const peerTarget = b.peer_median_psf && b.building_sf ? Math.round(b.peer_median_psf * b.building_sf) : null;
-    const potentialTaxDelta = peerTarget && assessed > peerTarget ? Math.round((assessed - peerTarget) * taxRate) : null;
+    const potentialTaxDelta =
+      peerTarget && taxRate !== null && assessed > peerTarget ? Math.round((assessed - peerTarget) * taxRate) : null;
 
     return c.json({
       ok: true,
@@ -718,33 +922,94 @@ export function createOwnerRoutes(opts: {
     });
   });
 
-  // ---- Certify RFC 6962 Merkle Custody Package from Owner Rent Roll / Estoppel ----
+  // ---- Seal RFC 6962 Merkle Packet (F11 Fix: Estoppels carry ONLY a single tenant's lease + deposit, never co-tenants!) ----
   r.post("/exchanges/certify", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "owner.rent_ledger.certify",
+      actionLabel: "seal rent roll or estoppel packet",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       property_id?: string;
+      lease_id?: string;
       kind?: "estoppel" | "rent_roll" | "expense_reconciliation";
       counterparty?: string;
+      counterparty_email?: string;
     };
     const prop = workspace.properties.find((p) => p.id === b.property_id) ?? workspace.properties[0];
     if (!prop) return c.json({ ok: false, error: "Property not found" }, 404);
     const propLeases = workspace.leases.filter((l) => l.property_id === prop.id);
     const kind = b.kind || "rent_roll";
-    const counterparty = (b.counterparty || "Buyer / Senior Lender Diligence Desk").trim();
     const asOf = new Date().toISOString().slice(0, 10);
 
-    const facts = [
-      { predicate: "parcel.record_id", subject: prop.name, value: prop.parcel_record_id, as_of: asOf },
-      { predicate: "building.area_sf", subject: prop.name, value: prop.building_sf, as_of: asOf },
-      { predicate: "portfolio.occupancy_sf", subject: prop.name, value: prop.occupied_sf, as_of: asOf },
-      ...propLeases.map((l) => ({
-        predicate: "lease.monthly_base_rent_cents",
-        subject: `${l.tenant_name} (${l.lease_record_id})`,
-        value: l.base_rent_cents_mo,
-        expiration: l.expiration_on,
-        source: l.source_ref,
-      })),
-    ];
+    let targetLease: OwnerLease | null = null;
+    if (kind === "estoppel") {
+      targetLease =
+        (b.lease_id
+          ? propLeases.find((l) => l.id === b.lease_id || l.lease_record_id === b.lease_id)
+          : undefined) ??
+        (b.counterparty
+          ? propLeases.find((l) => l.tenant_name.toLowerCase() === String(b.counterparty).trim().toLowerCase())
+          : undefined) ??
+        (propLeases.length === 1 ? (propLeases[0] ?? null) : null);
+      if (!targetLease) {
+        return c.json(
+          {
+            ok: false,
+            error: "An Estoppel Packet on a multi-tenant property requires an explicit lease_id (or matching tenant counterparty name).",
+          },
+          400,
+        );
+      }
+    }
+
+    const counterparty = (
+      b.counterparty ||
+      (targetLease ? targetLease.tenant_name : "Senior Lender / Buyer Diligence")
+    ).trim();
+
+    const facts =
+      kind === "estoppel" && targetLease
+        ? [
+            { predicate: "parcel.record_id", subject: prop.name, value: prop.parcel_record_id, label: "public_record", as_of: asOf },
+            { predicate: "lease.tenant_name", subject: targetLease.lease_record_id, value: targetLease.tenant_name, label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            { predicate: "lease.suite", subject: targetLease.lease_record_id, value: targetLease.suite_label, label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            { predicate: "lease.rentable_area_sf", subject: targetLease.lease_record_id, value: targetLease.rentable_sf, area_basis: targetLease.area_basis ?? "rentable", label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            { predicate: "lease.commencement_date", subject: targetLease.lease_record_id, value: targetLease.commencement_on, label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            ...(targetLease.rent_commencement_on
+              ? [{ predicate: "lease.rent_commencement_date", subject: targetLease.lease_record_id, value: targetLease.rent_commencement_on, label: targetLease.provenance_label ?? "reported", as_of: asOf }]
+              : []),
+            { predicate: "lease.expiration_date", subject: targetLease.lease_record_id, value: targetLease.expiration_on, label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            { predicate: "lease.monthly_base_rent_cents", subject: targetLease.lease_record_id, value: targetLease.base_rent_cents_mo, lease_type: targetLease.lease_type, label: targetLease.provenance_label ?? "reported", source: targetLease.source_ref, as_of: asOf },
+            { predicate: "lease.security_deposit_cents", subject: targetLease.lease_record_id, value: targetLease.security_deposit_cents, label: targetLease.provenance_label ?? "reported", as_of: asOf },
+            { predicate: "lease.open_balance_cents", subject: targetLease.lease_record_id, value: Math.max(0, targetLease.billed_ytd_cents - targetLease.collected_ytd_cents), label: "reported", as_of: asOf },
+            ...(targetLease.next_option_notice_on
+              ? [{ predicate: "lease.next_option_notice_date", subject: targetLease.lease_record_id, value: targetLease.next_option_notice_on, label: "reported", as_of: asOf }]
+              : []),
+          ]
+        : [
+            { predicate: "parcel.record_id", subject: prop.name, value: prop.parcel_record_id, label: "public_record", as_of: asOf },
+            ...(prop.building_sf > 0
+              ? [{ predicate: "building.gross_area_sf", subject: prop.name, value: prop.building_sf, area_basis: prop.area_basis ?? "gross", label: prop.hcad_live ? "public_record" : "reported", as_of: asOf }]
+              : []),
+            { predicate: "building.leased_rentable_sf", subject: prop.name, value: propLeases.reduce((s, l) => s + l.rentable_sf, 0), area_basis: "rentable", label: "calculated", as_of: asOf },
+            ...propLeases.map((l) => ({
+              predicate: "lease.monthly_base_rent_cents",
+              subject: `${l.tenant_name} (${l.lease_record_id})`,
+              value: l.base_rent_cents_mo,
+              rentable_sf: l.rentable_sf,
+              area_basis: l.area_basis ?? "rentable",
+              lease_type: l.lease_type,
+              expiration: l.expiration_on,
+              security_deposit_cents: l.security_deposit_cents,
+              label: l.provenance_label ?? "reported",
+              source: l.source_ref,
+              as_of: asOf,
+            })),
+          ];
 
     const leaves = facts.map((f) => leafHash(f));
     const root = merkleRoot(leaves);
@@ -762,7 +1027,12 @@ export function createOwnerRoutes(opts: {
       kind,
       property_id: prop.id,
       property_name: prop.name,
-      title: `${kind === "estoppel" ? "Tenant Estoppel" : kind === "expense_reconciliation" ? "CAM Reconciliation" : "Certified Rent Roll"} — ${prop.name}`,
+      title:
+        kind === "estoppel" && targetLease
+          ? `Estoppel Packet (For Tenant Confirmation) — ${targetLease.tenant_name} · ${prop.name}`
+          : kind === "expense_reconciliation"
+            ? `CAM Reconciliation Packet — ${prop.name}`
+            : `Rent Roll Packet — ${prop.name}`,
       counterparty,
       merkle_root: root,
       package_digest: digest,
@@ -773,16 +1043,15 @@ export function createOwnerRoutes(opts: {
     workspace.custody.unshift(item);
     await saveWorkspaceState(opts.appPool, ctx.orgId, "owner", workspace);
 
-    // Also persist to cross-stakeholder app.custody_exchanges so Tenant, Lender, Investor & Attorney desks can verify & rely live!
     const shareToken = `tok_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     if (opts.appPool) {
       await withOrg(opts.appPool, ctx.orgId, async (db) => {
         await db.query(
           `INSERT INTO app.custody_exchanges
             (id, org_id, property_id, property_name, parcel_record_id, kind, title,
-             counterparty_name, tenant_name, lease_record_id, facts, merkle_root,
+             counterparty_name, counterparty_email, tenant_name, lease_record_id, facts, merkle_root,
              package_digest, share_token, status)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,'sent_to_counterparty')
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,$14,$15,'sent_to_counterparty')
            ON CONFLICT (id) DO NOTHING`,
           [
             item.id,
@@ -793,8 +1062,9 @@ export function createOwnerRoutes(opts: {
             kind,
             item.title,
             counterparty,
-            propLeases[0]?.tenant_name ?? counterparty,
-            propLeases[0]?.lease_record_id ?? null,
+            (b.counterparty_email ?? targetLease?.tenant_email ?? "").trim().toLowerCase() || null,
+            targetLease ? targetLease.tenant_name : null,
+            targetLease ? targetLease.lease_record_id : null,
             JSON.stringify(facts),
             root,
             digest,
@@ -807,19 +1077,37 @@ export function createOwnerRoutes(opts: {
     return c.json({ ok: true, custody_package: { ...item, share_token: shareToken }, facts, workspace: buildWorkspaceResponse(workspace, ctx) }, 201);
   });
 
-  // ---- Cross-Stakeholder Bridge: Owner OS -> Broker Deal OS Mandate ----
+  // ---- Cross-Stakeholder Bridge: Owner OS -> Broker Deal OS Listing Agreement / Mandate (F7, T14) ----
   r.get("/mandates", async (c) => {
-    const { workspace } = await loadOwnerWs(c);
+    const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardWorkspaceRead(ctx, {
+      allowedRoles: ["owner", "pm"],
+      surfaceLabel: "Owner Listing Agreements",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
     return c.json({ ok: true, mandates: workspace.mandates });
   });
 
   r.post("/mandates/publish", async (c) => {
     const { ctx, workspace } = await loadOwnerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "owner.portfolio.write",
+      actionLabel: "issue listing agreement or brokerage mandate",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
     const b = (await c.req.json().catch(() => ({}))) as {
       property_id?: string;
       mandate_type?: "Leasing Exclusive" | "Investment Disposition" | "Refinance Advisory";
       target_volume?: number;
       fee_pct?: number;
+      cooperating_fee_pct?: number;
+      term_months?: number;
+      starts_on?: string;
+      expires_on?: string;
+      protection_days?: number;
+      signed_by_name?: string;
       target_brokerage?: string;
       notes?: string;
     };
@@ -830,7 +1118,14 @@ export function createOwnerRoutes(opts: {
     const enriched = ws.properties.find((p) => p.id === prop.id)!;
     const mandateType = b.mandate_type || "Investment Disposition";
     const volume = Number(b.target_volume || Math.round(prop.market_value_cents / 100));
-    const feePct = Number(b.fee_pct ?? (mandateType === "Leasing Exclusive" ? 4.0 : 2.0));
+    const explicitFeePct =
+      b.fee_pct !== undefined && Number.isFinite(Number(b.fee_pct)) && Number(b.fee_pct) >= 0
+        ? Number(b.fee_pct)
+        : null;
+    const explicitCoopPct =
+      b.cooperating_fee_pct !== undefined && Number.isFinite(Number(b.cooperating_fee_pct)) && Number(b.cooperating_fee_pct) >= 0
+        ? Number(b.cooperating_fee_pct)
+        : null;
     const mandate: OwnerBrokerMandate = {
       id: `mnd_${Date.now()}`,
       property_id: prop.id,
@@ -840,7 +1135,7 @@ export function createOwnerRoutes(opts: {
       asset_class: prop.asset_class,
       mandate_type: mandateType,
       volume,
-      fee: Math.round((volume * feePct) / 100),
+      fee: explicitFeePct !== null ? Math.round((volume * explicitFeePct) / 100) : 0,
       noi_annual: Math.round(enriched.annual_noi_cents / 100),
       walt_years: ws.summary.walt_area_years,
       stage: "prospecting",
@@ -857,12 +1152,22 @@ export function createOwnerRoutes(opts: {
           : ctx.isDemo
             ? DEMO_BROKER_ORG_ID
             : null;
+      const startsOn = typeof b.starts_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.starts_on) ? b.starts_on : null;
+      const expiresOn = typeof b.expires_on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.expires_on) ? b.expires_on : null;
+      const protectionDays =
+        b.protection_days !== undefined && Number.isInteger(Number(b.protection_days)) && Number(b.protection_days) >= 0
+          ? Number(b.protection_days)
+          : null;
+      const signedByName = typeof b.signed_by_name === "string" && b.signed_by_name.trim() ? b.signed_by_name.trim() : null;
       await withOrg(opts.appPool, ctx.orgId, async (client) => {
         await client.query(
           `INSERT INTO app.owner_mandates
             (org_id, broker_org_id, property_id, property_name, record_id, mandate_type, target_brokerage,
-             title, submarket, asset_class, owner_org_name, volume_cents, fee_cents, notes)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+             title, submarket, asset_class, owner_org_name, volume_cents, fee_cents,
+             starts_on, expires_on, protection_days, commission_pct, cooperating_pct,
+             agreement_signed_at, signed_by_name, notes)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+                   CASE WHEN $19::text IS NOT NULL THEN now() ELSE NULL END, $19, $20)`,
           [
             ctx.orgId,
             explicitBrokerOrgId,
@@ -870,13 +1175,19 @@ export function createOwnerRoutes(opts: {
             prop.name,
             prop.parcel_record_id,
             mandateType,
-            b.target_brokerage || "Bayou Commercial Partners",
+            b.target_brokerage ? String(b.target_brokerage).trim() : "",
             mandate.title,
             prop.submarket,
             prop.asset_class,
             workspace.orgName,
             Math.round(mandate.volume * 100),
             Math.round(mandate.fee * 100),
+            startsOn,
+            expiresOn,
+            protectionDays,
+            explicitFeePct,
+            explicitCoopPct,
+            signedByName,
             b.notes || null,
           ],
         );

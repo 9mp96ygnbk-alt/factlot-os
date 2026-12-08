@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';" />
+  <title>Sealed on FactLot — FactLot Packet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070a10;
+      --surface: #0f1522;
+      --surface-2: #151d2e;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --gold: #c8a96e;
+      --gold-bright: #e4c990;
+      --gold-soft: rgba(200, 169, 110, 0.12);
+      --emerald: #34d399;
+      --emerald-soft: rgba(52, 211, 153, 0.12);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.12);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.12);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.12);
+      --text: #f4f5f7;
+      --text-soft: #c4ccd9;
+      --muted: #8591a8;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 24px 88px; }
+    @media (max-width: 680px) { .wrap { padding: 18px 14px 64px; } }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 8px;
+      background: var(--gold-soft); border: 1px solid rgba(200, 169, 110, 0.35);
+      color: var(--gold-bright); font-family: "Newsreader", Georgia, serif;
+      font-size: 19px; font-weight: 600; display: grid; place-items: center;
+    }
+    .brand-title { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600;
+      border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+      cursor: pointer; text-decoration: none; transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--gold); }
+    .btn-gold { background: linear-gradient(135deg, #d7b97e, #b69252); color: #0a0d14; border-color: transparent; }
+    .btn-gold:hover { filter: brightness(1.07); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
+    .btn-rose { background: var(--rose-soft); color: #fda4af; border-color: rgba(251, 113, 133, 0.35); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px; margin-top: 18px;
+    }
+    .kicker {
+      font-family: "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--gold-bright);
+    }
+    h1 {
+      font-family: "Newsreader", Georgia, serif; font-size: 32px; font-weight: 500;
+      margin: 8px 0 10px; line-height: 1.18;
+    }
+    h2 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .mono { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    .pill-public_record { background: var(--emerald-soft); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.38); }
+    .pill-checked_by_person { background: var(--cyan-soft); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.38); }
+    .pill-calculated { background: var(--gold-soft); color: var(--gold-bright); border-color: rgba(200, 169, 110, 0.4); }
+    .pill-extracted { background: rgba(99, 102, 241, 0.14); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.38); }
+    .pill-reported { background: var(--amber-soft); color: #fcd34d; border-color: rgba(251, 191, 36, 0.38); }
+    .pill-inferred { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.38); }
+
+    .banner {
+      border-radius: 10px; padding: 14px 16px; margin-top: 16px; font-size: 13.5px;
+    }
+    .banner-warn { background: var(--amber-soft); border: 1px solid rgba(251, 191, 36, 0.4); color: #fde68a; }
+    .banner-danger { background: var(--rose-soft); border: 1px solid rgba(251, 113, 133, 0.45); color: #fecdd3; }
+    .banner-ok { background: var(--emerald-soft); border: 1px solid rgba(52, 211, 153, 0.4); color: #a7f3d0; }
+
+    /* Mandatory >= 12pt (16px) TREC 22 TAC §535.17(c) BPO/CMA Disclaimer Box */
+    .trec-bpo-box {
+      margin-top: 14px; padding: 14px 18px; border-radius: 10px;
+      background: rgba(200, 169, 110, 0.11); border: 1.5px solid rgba(200, 169, 110, 0.5);
+      font-size: 16.5px; /* strictly >= 12pt per 22 TAC §535.17(c) */
+      line-height: 1.5; color: #f8fafc; font-weight: 500;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th {
+      text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); padding: 11px 12px; border-bottom: 1px solid var(--border-strong);
+    }
+    td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+
+    .input-warning {
+      margin-top: 5px; display: inline-block; padding: 2px 8px; border-radius: 6px;
+      background: rgba(251, 191, 36, 0.13); border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a; font-size: 11.5px;
+    }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .field label { display: block; font-size: 11.5px; color: var(--text-soft); margin-bottom: 4px; font-weight: 500; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-strong);
+      background: var(--bg); color: var(--text); font-size: 13px; font-family: inherit;
+    }
+    .seal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+    .seal-kv { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; }
+    .seal-kv .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .seal-kv .val { font-family: "JetBrains Mono", monospace; font-size: 11.5px; word-break: break-all; margin-top: 4px; color: var(--text-soft); }
+
+    @media print {
+      body { background: #fff; color: #111; }
+      .card, .seal-kv { background: #fff; border-color: #ccc; color: #111; }
+      .no-print { display: none !important; }
+      .muted, th, .seal-kv .lbl { color: #444; }
+      .trec-bpo-box { background: #f8f5ee; border-color: #8a6d3b; color: #111; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="/demo/">
+        <div class="brand-mark">F</div>
+        <div>
+          <div class="brand-title">Sealed on FactLot</div>
+          <div class="brand-sub">Zero-Account Cryptographic CRE Fact Packet</div>
+        </div>
+      </a>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" id="btn-verify-browser">Verify Seal in Browser</button>
+        <button class="btn btn-sm" id="btn-simulate-tamper">Simulate 1-Char Tamper</button>
+        <button class="btn btn-sm" id="btn-download-json">Download .factlot-packet.json</button>
+        <button class="btn btn-sm" id="btn-print-pkt">Print / Save PDF</button>
+      </div>
+    </header>
+
+    <div id="loading-state" class="card">
+      <div class="kicker">Resolving Sealed Packet</div>
+      <p class="muted">Loading packet envelope and running browser WebCrypto RFC 6962 + Ed25519 verification...</p>
+    </div>
+
+    <div id="error-state" class="card" style="display:none"></div>
+
+    <main id="packet-root" style="display:none">
+      <div id="banners-slot"></div>
+
+      <!-- HEADER & PURPOSE CARD -->
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">
+          <div>
+            <div class="kicker" id="pkt-kicker">FACTLOT PACKET</div>
+            <h1 id="pkt-title">—</h1>
+            <div class="muted" id="pkt-meta">—</div>
+          </div>
+          <div style="text-align:right">
+            <span class="pill pill-calculated" id="pkt-version-pill">v1</span>
+            <span class="pill pill-public_record" id="pkt-status-pill">Sealed</span>
+            <div class="muted" style="margin-top:6px" id="pkt-recipient-meta"></div>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);font-weight:600">Stated Packet Purpose</div>
+          <div id="pkt-purpose" style="margin-top:5px;font-size:14px;color:var(--text-soft)"></div>
+          <div id="pkt-trec-bpo" class="trec-bpo-box" style="display:none"></div>
+        </div>
+
+        <div id="pkt-note-wrap" style="margin-top:14px;display:none">
+          <div style="font-size:11.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);font-weight:600">Sender Cover Note &amp; Attestation</div>
+          <div id="pkt-note" style="margin-top:4px;font-size:13.5px;color:var(--text)"></div>
+          <div id="pkt-attestation" class="muted" style="margin-top:5px;font-style:italic"></div>
+        </div>
+
+        <div id="pkt-label-summary" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"></div>
+      </section>
+
+      <!-- VERSION DIFF CARD (v1 -> v2+) -->
+      <section class="card" id="diff-card" style="display:none;border-color:rgba(200,169,110,0.45)">
+        <div class="kicker">Version Revision Diff</div>
+        <h2 id="diff-heading" style="margin-top:4px">What Changed in This Version</h2>
+        <div id="diff-body" style="margin-top:10px"></div>
+      </section>
+
+      <!-- INDEPENDENT IN-BROWSER WEBCRYPTO VERIFIER -->
+      <section class="card" id="verifier-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <div class="kicker">Independent Client-Side Verification (WebCrypto RFC 8785 + RFC 6962 + Ed25519)</div>
+            <h2 id="verify-headline" style="margin-top:4px">Checking cryptographic seal...</h2>
+          </div>
+          <span class="pill" id="verify-badge">Checking</span>
+        </div>
+        <div id="verify-detail" class="muted" style="margin-top:6px"></div>
+        <div class="seal-grid">
+          <div class="seal-kv"><div class="lbl">RFC 6962 Merkle Root</div><div class="val" id="seal-merkle">—</div></div>
+          <div class="seal-kv"><div class="lbl">Fact Package Digest (SHA-256)</div><div class="val" id="seal-pkg-digest">—</div></div>
+          <div class="seal-kv"><div class="lbl">Envelope Digest (SHA-256)</div><div class="val" id="seal-env-digest">—</div></div>
+          <div class="seal-kv"><div class="lbl">Signer Ed25519 Public Key</div><div class="val" id="seal-pubkey">—</div></div>
+        </div>
+      </section>
+
+      <!-- NDA GATE (WHEN LOCKED) -->
+      <section class="card" id="nda-card" style="display:none;border-color:rgba(251,191,36,0.45)">
+        <div class="kicker">Confidential Offering Packet &middot; Non-Disclosure Gate</div>
+        <h2 style="margin-top:4px">Accept Confidentiality Terms to Unlock Sealed Facts</h2>
+        <p class="muted">
+          The sender requires executed confidentiality / non-disclosure acceptance before revealing the underlying rent roll, NOI, or offering facts. No FactLot account is required.
+        </p>
+        <form id="nda-form" class="no-print">
+          <div class="form-grid">
+            <div class="field"><label>Your Full Legal Name *</label><input name="signer_name" required placeholder="e.g., Claire Sterling" /></div>
+            <div class="field"><label>Purchasing / Advisory Firm *</label><input name="signer_firm" required placeholder="e.g., Gulf Industrial REIT" /></div>
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:13px;color:var(--text-soft)">
+            <input type="checkbox" name="accepted" required style="margin-top:3px" />
+            <span>I agree to hold the confidential contents of this Offering Packet in strict confidence, not forward this recipient link without written permission, and evaluate each fact strictly according to its stated provenance badge.</span>
+          </label>
+          <div id="nda-msg" style="margin-top:10px;font-size:13px"></div>
+          <button type="submit" class="btn btn-gold" style="margin-top:12px">Accept NDA &amp; Unlock Sealed Packet</button>
+        </form>
+      </section>
+
+      <!-- HONEST FACT TABLE -->
+      <section class="card" id="facts-card" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <div class="kicker">Sealed Fact Ledger</div>
+            <h2 style="margin-top:3px">Facts, Provenance Labels &amp; Source Citations</h2>
+          </div>
+          <div class="muted">Every figure carries its honest provenance badge — user-reported inputs are never labeled "Verified".</div>
+        </div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:44px">#</th>
+                <th>Fact &amp; Subject</th>
+                <th>Stated Value</th>
+                <th>Provenance Badge</th>
+                <th>Cited Source / Formula</th>
+                <th class="no-print">Line Action</th>
+              </tr>
+            </thead>
+            <tbody id="facts-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- DETERMINISTIC CALCULATOR RECEIPTS -->
+      <section class="card" id="calc-card" style="display:none">
+        <div class="kicker">Deterministic Arithmetic Trace (@factlot/calc)</div>
+        <h2 style="margin-top:4px">Reproducible Calculation Receipts</h2>
+        <div id="calc-list" style="margin-top:10px;display:grid;gap:10px"></div>
+      </section>
+
+      <!-- TENANT ESTOPPEL CONFIRMATION RECEIPT (FOR LENDERS / BUYERS) -->
+      <section class="card" id="tenant-confirm-card" style="display:none;border-color:rgba(52,211,153,0.4)">
+        <div class="kicker">Counterparty Estoppel Status</div>
+        <h2 style="margin-top:4px">Tenant Confirmation &amp; Dispute Log</h2>
+        <div id="tenant-confirm-list" style="margin-top:10px;display:grid;gap:8px"></div>
+      </section>
+
+      <!-- RECIPIENT DECISION & RELIANCE BAR -->
+      <section class="card no-print" id="decision-card" style="display:none">
+        <div class="kicker">Recipient Response &middot; Zero Account Required</div>
+        <h2 id="decision-title" style="margin-top:4px">Record Your Decision or Formal Reliance</h2>
+        <div class="muted" id="decision-sub">Every action is cryptographically pinned to the current packet version.</div>
+
+        <!-- Optional 6-digit email verification -->
+        <div id="otp-strip" style="margin-top:12px;padding:10px 13px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div style="font-size:12.5px;color:var(--text-soft)" id="otp-status-lbl">Identity assurance: Link token active. Optionally verify your recipient email via 6-digit code.</div>
+          <div style="display:flex;gap:6px;align-items:center" id="otp-controls">
+            <button type="button" class="btn btn-sm" id="btn-send-otp">Send 6-Digit Email Code</button>
+            <input id="otp-code-input" placeholder="6-digit code" style="display:none;width:110px;padding:5px 8px;border-radius:6px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);font-size:12px" />
+            <button type="button" class="btn btn-emerald btn-sm" id="btn-verify-otp" style="display:none">Verify Code</button>
+          </div>
+        </div>
+
+        <div id="decision-forms" style="margin-top:14px"></div>
+        <div id="decision-feedback" style="margin-top:12px;font-size:13.5px"></div>
+      </section>
+
+      <!-- SCOPED THREAD & AUDIT TIMELINE -->
+      <section class="card" id="timeline-card">
+        <div class="kicker">Append-Only Packet Audit Log</div>
+        <h2 style="margin-top:4px">Version &amp; Thread Timeline</h2>
+        <div id="timeline-list" style="margin-top:12px;display:grid;gap:8px"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const TREC_BPO_TEXT =
+      "This represents an estimated sale price for this property. It is not the same as the opinion of value in an appraisal developed by a licensed appraiser under the Uniform Standards of Professional Appraisal Practice.";
+
+    const params = new URLSearchParams(window.location.search);
+    const pathParts = window.location.pathname.split("/").filter(Boolean);
+    const rawToken = params.get("t") || (pathParts[0] === "p" && pathParts[1] ? pathParts[1] : "");
+
+    let currentState = null;
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtVal(val, unit) {
+      if (typeof val === "number") {
+        if (unit === "USD") return "$" + val.toLocaleString("en-US");
+        if (unit === "USD/sf/yr") return "$" + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " / SF / yr";
+        if (unit && unit.toLowerCase().startsWith("sf")) return val.toLocaleString("en-US") + " " + unit;
+        return val.toLocaleString("en-US") + (unit ? " " + unit : "");
+      }
+      if (typeof val === "object" && val !== null) return JSON.stringify(val);
+      return String(val ?? "—") + (unit ? " (" + unit + ")" : "");
+    }
+
+    // =========================================================================
+    // PURE BROWSER WEBCRYPTO RFC 8785 + RFC 6962 MERKLE + ED25519 VERIFIER
+    // =========================================================================
+    function canonicalJson(v) {
+      if (v === null || typeof v === "boolean" || typeof v === "string") return JSON.stringify(v);
+      if (typeof v === "number") {
+        if (!Number.isFinite(v)) throw new Error("Non-finite number in canonical JSON");
+        return JSON.stringify(v);
+      }
+      if (Array.isArray(v)) return "[" + v.map(canonicalJson).join(",") + "]";
+      if (typeof v === "object") {
+        const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+        return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalJson(v[k])).join(",") + "}";
+      }
+      throw new Error("Unsupported type in canonicalJson");
+    }
+
+    async function sha256Bytes(uint8) {
+      const buf = await crypto.subtle.digest("SHA-256", uint8);
+      return new Uint8Array(buf);
+    }
+
+    function toHex(uint8) {
+      return Array.from(uint8).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function hexToBytes(hex) {
+      const out = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      return out;
+    }
+
+    function b64UrlToBytes(b64u) {
+      const pad = "=".repeat((4 - (b64u.length % 4)) % 4);
+      const b64 = (b64u + pad).replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function computeLeafHash(fact) {
+      const jsonBytes = new TextEncoder().encode(canonicalJson(fact));
+      const prefixed = new Uint8Array(1 + jsonBytes.length);
+      prefixed[0] = 0x00;
+      prefixed.set(jsonBytes, 1);
+      return toHex(await sha256Bytes(prefixed));
+    }
+
+    async function computeMerkleRoot(leafHexes) {
+      if (!leafHexes.length) return toHex(await sha256Bytes(new Uint8Array(0)));
+      async function tree(from, to) {
+        if (to - from === 1) return hexToBytes(leafHexes[from]);
+        let k = 1;
+        while (k * 2 < to - from) k *= 2;
+        const left = await tree(from, from + k);
+        const right = await tree(from + k, to);
+        const combined = new Uint8Array(1 + left.length + right.length);
+        combined[0] = 0x01;
+        combined.set(left, 1);
+        combined.set(right, 1 + left.length);
+        return await sha256Bytes(combined);
+      }
+      return toHex(await tree(0, leafHexes.length));
+    }
+
+    async function verifyEd25519(pubKeyB64u, sigB64u, messageStr) {
+      try {
+        const key = await crypto.subtle.importKey(
+          "raw",
+          b64UrlToBytes(pubKeyB64u),
+          { name: "Ed25519" },
+          false,
+          ["verify"],
+        );
+        return await crypto.subtle.verify(
+          { name: "Ed25519" },
+          key,
+          b64UrlToBytes(sigB64u),
+          new TextEncoder().encode(messageStr),
+        );
+      } catch {
+        return false;
+      }
+    }
+
+    async function runBrowserSealVerification(verObj, serverPubKey, simulateTamper = false) {
+      const headline = document.getElementById("verify-headline");
+      const badge = document.getElementById("verify-badge");
+      const detail = document.getElementById("verify-detail");
+
+      document.getElementById("seal-merkle").textContent = verObj.merkle_root || "—";
+      document.getElementById("seal-pkg-digest").textContent = verObj.package_digest || "—";
+      document.getElementById("seal-env-digest").textContent = verObj.envelope_digest || "—";
+      document.getElementById("seal-pubkey").textContent = serverPubKey || verObj.signature?.public_key || "—";
+
+      if (!verObj.fact_package || !verObj.envelope) {
+        headline.textContent = "Seal metadata loaded — unlock NDA to verify individual fact leaves in browser";
+        badge.className = "pill pill-reported";
+        badge.textContent = "NDA Locked";
+        detail.textContent = "Merkle root and SHA-256 digests are pinned above. Accept confidentiality terms below to download and verify every leaf hash in your browser.";
+        return;
+      }
+
+      const pkg = JSON.parse(JSON.stringify(verObj.fact_package));
+      const env = JSON.parse(JSON.stringify(verObj.envelope));
+      if (simulateTamper && Array.isArray(pkg.facts) && pkg.facts[0]) {
+        pkg.facts[0].value = typeof pkg.facts[0].value === "number" ? pkg.facts[0].value + 1 : String(pkg.facts[0].value) + " [TAMPERED]";
+      }
+
+      const leaves = [];
+      for (const f of pkg.facts || []) leaves.push(await computeLeafHash(f));
+      const recomputedRoot = await computeMerkleRoot(leaves);
+
+      const manifest = {
+        format: pkg.format,
+        version: pkg.version,
+        ...(pkg.title !== undefined ? { title: pkg.title } : {}),
+        ...(pkg.created_at !== undefined ? { created_at: pkg.created_at } : {}),
+        ...(pkg.created_by !== undefined ? { created_by: pkg.created_by } : {}),
+        documents: pkg.documents || [],
+        fact_count: (pkg.facts || []).length,
+        merkle_root: recomputedRoot,
+      };
+      const recomputedPkgDigest = toHex(await sha256Bytes(new TextEncoder().encode(canonicalJson(manifest))));
+      const recomputedEnvDigest = toHex(await sha256Bytes(new TextEncoder().encode(canonicalJson(env))));
+
+      const pubKey = serverPubKey || pkg.signature?.public_key;
+      const pkgSigOk = pkg.signature?.value
+        ? await verifyEd25519(pubKey, pkg.signature.value, "factlot.fact_package.v1:" + recomputedPkgDigest)
+        : false;
+      const envSig = verObj.signature?.envelope_signature;
+      const envSigOk = envSig?.value
+        ? await verifyEd25519(pubKey, envSig.value, (envSig.signing_prefix || "factlot.packet_envelope.v1:") + recomputedEnvDigest)
+        : false;
+
+      const rootMatches = recomputedRoot === verObj.merkle_root;
+      const pkgMatches = recomputedPkgDigest === verObj.package_digest;
+      const envMatches = recomputedEnvDigest === verObj.envelope_digest && env.fact_package_merkle_root === recomputedRoot;
+      const allValid = rootMatches && pkgMatches && envMatches && pkgSigOk && envSigOk;
+
+      if (allValid) {
+        headline.textContent = `Cryptographic Seal Verified in Browser (${leaves.length} SHA-256 Fact Leaves + Ed25519 Signature)`;
+        badge.className = "pill pill-public_record";
+        badge.textContent = "Seal Intact ✓";
+        detail.textContent =
+          "Your browser independently recomputed RFC 8785 canonical JSON, every RFC 6962 leaf hash, the Merkle tree root, the envelope digest, and both WebCrypto Ed25519 signatures. Not a single character has changed since sealing.";
+      } else {
+        headline.textContent = simulateTamper
+          ? "Tamper Detected! Simulated 1-Character Edit Broke Merkle Root & Ed25519 Signature"
+          : "Seal Mismatch — Packet Content Differs From Sealed Digest";
+        badge.className = "pill";
+        badge.style.background = "var(--rose-soft)";
+        badge.style.color = "#fda4af";
+        badge.textContent = "Tamper Detected ✕";
+        detail.textContent = `Recomputed Merkle root (${recomputedRoot.slice(0, 18)}...) != sealed root (${String(verObj.merkle_root).slice(0, 18)}...), and Ed25519 signature check returned FALSE.${simulateTamper ? " Click 'Verify Seal in Browser' to re-verify the untouched packet." : ""}`;
+      }
+    }
+
+    function renderDecisionControls(data) {
+      const pkt = data.packet;
+      const rcp = data.recipient;
+      const card = document.getElementById("decision-card");
+      const forms = document.getElementById("decision-forms");
+      if (data.nda_locked || pkt.status === "recalled") {
+        card.style.display = "none";
+        return;
+      }
+      card.style.display = "block";
+
+      if (rcp.email_verified) {
+        document.getElementById("otp-status-lbl").innerHTML = `<strong style="color:#6ee7b7">✓ Email Verified</strong> (${esc(rcp.recipient_email_masked)})`;
+        document.getElementById("otp-controls").style.display = "none";
+      }
+
+      if (data.is_demo_showcase) {
+        document.getElementById("decision-sub").innerHTML =
+          `This is a <strong>read-only live showcase packet</strong> so public visitors cannot vandalize shared demo records. Browser cryptographic verification above runs 100% live; <a href="/#exchange" style="color:var(--gold-bright);text-decoration:underline">sign in to FactLot Packets</a> to compose, seal, and act on your own packets.`;
+      }
+
+      const pType = pkt.packet_type;
+      let html = "";
+
+      if (pType === "offering_package") {
+        html = `
+          <form id="act-loi-form">
+            <div class="form-grid">
+              <div class="field"><label>Buyer / Signer Full Name *</label><input name="signer_name" value="${esc(rcp.recipient_name)}" required /></div>
+              <div class="field"><label>Purchasing Entity / Firm *</label><input name="signer_firm" value="${esc(rcp.recipient_firm || "")}" required /></div>
+              <div class="field">
+                <label>Offer Structure *</label>
+                <select name="offer_type" id="loi-offer-type">
+                  <option value="sale">Acquisition / Purchase LOI</option>
+                  <option value="lease">Commercial Lease LOI</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid" id="loi-sale-fields">
+              <div class="field"><label>Offer Price (USD) *</label><input name="offer_price_dollars" type="number" min="1" placeholder="Enter explicit offer price" /></div>
+              <div class="field"><label>Earnest Money (USD)</label><input name="earnest_money_dollars" type="number" min="0" placeholder="e.g. 250000" /></div>
+              <div class="field"><label>TXR-1801 Feasibility Period (Days) *</label><input name="feasibility_days" type="number" min="0" placeholder="e.g. 45" /></div>
+              <div class="field"><label>Closing Period After Feasibility (Days) *</label><input name="closing_days" type="number" min="1" placeholder="e.g. 30" /></div>
+              <div class="field"><label>Financing Terms</label><input name="financing_type" placeholder="All-cash / Conventional Debt / 1031 Exchange" /></div>
+            </div>
+            <div class="form-grid" id="loi-lease-fields" style="display:none">
+              <div class="field"><label>Proposed Premises (SF) *</label><input name="proposed_sf" type="number" min="1" placeholder="Enter explicit SF" /></div>
+              <div class="field"><label>Starting Base Rent ($/SF/yr) *</label><input name="annual_rent_psf" type="number" step="0.01" min="0.01" placeholder="e.g. 10.25" /></div>
+              <div class="field"><label>Lease Term (Months) *</label><input name="lease_term_months" type="number" min="1" placeholder="e.g. 84" /></div>
+              <div class="field"><label>TI Allowance ($/SF)</label><input name="ti_allowance_psf" type="number" step="0.01" min="0" /></div>
+              <div class="field"><label>Free Rent (Months)</label><input name="free_rent_months" type="number" step="0.5" min="0" /></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>Cooperating / Buyer Broker Name</label><input name="cooperating_broker_name" placeholder="Optional cooperating broker" /></div>
+              <div class="field"><label>Cooperating Brokerage Firm</label><input name="cooperating_broker_firm" placeholder="Optional brokerage firm" /></div>
+              <div class="field"><label>Cooperating Broker TREC License #</label><input name="cooperating_broker_trec_license" placeholder="e.g. TX #618420" /></div>
+            </div>
+            <div class="field" style="margin-top:10px"><label>Key Conditions / Notes</label><textarea name="notes" rows="2" placeholder="Pinned to Sealed Offering Packet v${pkt.current_version}"></textarea></div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button type="submit" class="btn btn-gold">Submit Version-Pinned LOI (v${pkt.current_version})</button>
+            </div>
+          </form>
+        `;
+      } else if (pType === "estoppel") {
+        const canConfirmEstoppel = rcp.recipient_role === "tenant";
+        const canRelyEstoppel = ["lender", "investor", "attorney", "owner", "broker"].includes(rcp.recipient_role);
+        html = `
+          <form id="act-estoppel-form">
+            <div class="form-grid">
+              <div class="field"><label>Signer Full Legal Name *</label><input name="signer_name" value="${esc(rcp.recipient_name)}" required /></div>
+              <div class="field"><label>Title / Capacity *</label><input name="signer_title" placeholder="e.g. Chief Financial Officer / VP Credit" required /></div>
+              <div class="field"><label>Firm / Entity</label><input name="signer_firm" value="${esc(rcp.recipient_firm || "")}" /></div>
+            </div>
+            ${
+              canConfirmEstoppel
+                ? `<div class="field" style="margin-top:10px">
+                     <label>Exception / Reservation of Rights Note (Required if an open CAM Reconciliation dispute exists)</label>
+                     <input name="exception_note" placeholder="Optional reservation of rights or CAM audit exception" />
+                   </div>`
+                : ""
+            }
+            <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+              ${canConfirmEstoppel ? `<button type="button" class="btn btn-emerald" data-est-act="confirmed">Confirm Estoppel as Tenant (Pin to v${pkt.current_version})</button>` : ""}
+              ${canRelyEstoppel ? `<button type="button" class="btn btn-gold" data-est-act="relied">Record Lender / Buyer Reliance (Pin to v${pkt.current_version})</button>` : ""}
+            </div>
+          </form>
+        `;
+      } else {
+        const primaryBtnLabel =
+          pType === "listing_pitch"
+            ? `Accept Listing Pitch (v${pkt.current_version})`
+            : pType === "tenant_comparison"
+              ? `Confirm Selected Space Proposal (v${pkt.current_version})`
+              : pType === "owner_review_tax"
+                ? `Authorize 2026 Tax Protest Filing (v${pkt.current_version})`
+                : `Confirm & Accept Packet (v${pkt.current_version})`;
+        html = `
+          <form id="act-generic-form">
+            <div class="form-grid">
+              <div class="field"><label>Signer Full Name *</label><input name="signer_name" value="${esc(rcp.recipient_name)}" required /></div>
+              <div class="field"><label>Firm / Entity</label><input name="signer_firm" value="${esc(rcp.recipient_firm || "")}" /></div>
+              ${
+                pType === "tenant_comparison"
+                  ? `<div class="field"><label>Selected Option *</label><input name="selected_option" placeholder="e.g. Rank #1 Proposal" required /></div>`
+                  : `<div class="field"><label>Note / Instruction</label><input name="notes" placeholder="Optional note attached to your receipt" /></div>`
+              }
+            </div>
+            <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+              <button type="button" class="btn btn-gold" data-gen-act="acted">${esc(primaryBtnLabel)}</button>
+              <button type="button" class="btn btn-emerald" data-gen-act="relied">Record Formal Reliance (v${pkt.current_version})</button>
+              <button type="button" class="btn btn-rose" data-gen-act="declined">Decline</button>
+            </div>
+          </form>
+        `;
+      }
+
+      if (pkt.forwarding_allowed) {
+        html += `
+          <details style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border)">
+            <summary style="cursor:pointer;font-size:13px;color:var(--gold-bright);font-weight:600">Forward Tracked Copy to Counsel / Advisor</summary>
+            <form id="forward-form" class="form-grid" style="margin-top:10px">
+              <div class="field"><label>Advisor Name *</label><input name="recipient_name" required placeholder="e.g. Jordan Hale, Esq." /></div>
+              <div class="field"><label>Advisor Email *</label><input name="recipient_email" type="email" required placeholder="jhale@counsel.example" /></div>
+              <div class="field"><label>Role</label><select name="recipient_role"><option value="attorney">Attorney</option><option value="lender">Lender</option><option value="tax_consultant">Tax Consultant</option><option value="pm">Property Manager</option></select></div>
+              <div class="field"><label>Firm</label><input name="recipient_firm" placeholder="Law / Advisory Firm" /></div>
+              <div style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-sm">Mint Forwarded Link</button></div>
+            </form>
+          </details>
+        `;
+      }
+
+      forms.innerHTML = html;
+
+      const offerSelect = document.getElementById("loi-offer-type");
+      if (offerSelect) {
+        offerSelect.addEventListener("change", () => {
+          const isLease = offerSelect.value === "lease";
+          document.getElementById("loi-sale-fields").style.display = isLease ? "none" : "grid";
+          document.getElementById("loi-lease-fields").style.display = isLease ? "grid" : "none";
+        });
+      }
+
+      const loiForm = document.getElementById("act-loi-form");
+      if (loiForm) {
+        loiForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(loiForm);
+          const offerType = fd.get("offer_type");
+          const body = {
+            action: "acted",
+            decision: "submit_loi",
+            signer_name: fd.get("signer_name"),
+            signer_firm: fd.get("signer_firm"),
+            offer_type: offerType,
+            offer_price_cents: fd.get("offer_price_dollars") ? Math.round(Number(fd.get("offer_price_dollars")) * 100) : undefined,
+            earnest_money_cents: fd.get("earnest_money_dollars") ? Math.round(Number(fd.get("earnest_money_dollars")) * 100) : undefined,
+            feasibility_days: fd.get("feasibility_days") !== "" ? Number(fd.get("feasibility_days")) : undefined,
+            closing_days: fd.get("closing_days") !== "" ? Number(fd.get("closing_days")) : undefined,
+            financing_type: fd.get("financing_type"),
+            proposed_sf: fd.get("proposed_sf") ? Number(fd.get("proposed_sf")) : undefined,
+            annual_rent_psf_cents: fd.get("annual_rent_psf") ? Math.round(Number(fd.get("annual_rent_psf")) * 100) : undefined,
+            lease_term_months: fd.get("lease_term_months") ? Number(fd.get("lease_term_months")) : undefined,
+            ti_allowance_psf_cents: fd.get("ti_allowance_psf") ? Math.round(Number(fd.get("ti_allowance_psf")) * 100) : undefined,
+            free_rent_months: fd.get("free_rent_months") ? Number(fd.get("free_rent_months")) : undefined,
+            cooperating_broker_name: fd.get("cooperating_broker_name"),
+            cooperating_broker_firm: fd.get("cooperating_broker_firm"),
+            cooperating_broker_trec_license: fd.get("cooperating_broker_trec_license"),
+            notes: fd.get("notes"),
+          };
+          await submitRecipientAction(body);
+        });
+      }
+
+      const estForm = document.getElementById("act-estoppel-form");
+      if (estForm) {
+        estForm.querySelectorAll("[data-est-act]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const fd = new FormData(estForm);
+            await submitRecipientAction({
+              action: btn.getAttribute("data-est-act"),
+              signer_name: fd.get("signer_name"),
+              signer_title: fd.get("signer_title"),
+              signer_firm: fd.get("signer_firm"),
+              exception_note: fd.get("exception_note"),
+            });
+          });
+        });
+      }
+
+      const genForm = document.getElementById("act-generic-form");
+      if (genForm) {
+        genForm.querySelectorAll("[data-gen-act]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const fd = new FormData(genForm);
+            await submitRecipientAction({
+              action: btn.getAttribute("data-gen-act"),
+              decision: pType === "listing_pitch" ? "accept_pitch" : pType === "tenant_comparison" ? "select_option" : "approve",
+              signer_name: fd.get("signer_name"),
+              signer_firm: fd.get("signer_firm"),
+              selected_option: fd.get("selected_option"),
+              notes: fd.get("notes"),
+            });
+          });
+        });
+      }
+
+      const fwForm = document.getElementById("forward-form");
+      if (fwForm) {
+        fwForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const fd = new FormData(fwForm);
+          const fb = document.getElementById("decision-feedback");
+          const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/forward`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(fd.entries())),
+          });
+          const j = await res.json();
+          if (!res.ok || !j.ok) {
+            fb.innerHTML = `<span style="color:#fda4af">${esc(j.error || "Forward failed")}</span>`;
+            return;
+          }
+          fb.innerHTML = `<div class="banner banner-ok">Forwarded link minted: <a href="${esc(j.share_url)}" style="color:#fff;text-decoration:underline">${esc(j.share_url)}</a></div>`;
+          await loadPacket();
+        });
+      }
+    }
+
+    async function submitRecipientAction(payload) {
+      const fb = document.getElementById("decision-feedback");
+      fb.textContent = "Recording cryptographic receipt...";
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/act`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.ok) {
+        fb.innerHTML = `<div class="banner banner-danger">${esc(j.error || "Action could not be recorded.")}</div>`;
+        return;
+      }
+      fb.innerHTML = `<div class="banner banner-ok">Recorded <strong>${esc(j.action)}</strong> pinned to version <strong>v${esc(j.version)}</strong>${j.created_loi_id ? ` (LOI ${esc(j.created_loi_id)})` : ""}${j.created_deal_id ? ` (Deal ${esc(j.created_deal_id)} created in Broker Deal OS)` : ""}.</div>`;
+      await loadPacket();
+    }
+
+    async function renderPacket(data) {
+      currentState = data;
+      document.getElementById("loading-state").style.display = "none";
+      document.getElementById("packet-root").style.display = "block";
+
+      const pkt = data.packet;
+      const rcp = data.recipient;
+      const ver = data.version;
+
+      document.title = `${pkt.title} — Sealed on FactLot (v${ver.version})`;
+
+      // Banners
+      const banners = [];
+      if (pkt.status === "recalled") {
+        banners.push(`<div class="banner banner-danger"><strong>Packet Recalled by Sender (${esc(pkt.recalled_by_name || pkt.org_name)}):</strong> ${esc(pkt.recall_reason || "Recalled")}. Historical seal hashes remain verifiable below, but new actions are disabled.</div>`);
+      }
+      if (rcp.reliance_superseded) {
+        banners.push(`<div class="banner banner-warn"><strong>Reliance Superseded:</strong> You recorded reliance on v${esc(rcp.relied_version)}, and v${esc(pkt.current_version)} has since been sealed. Review the Version Revision Diff below before re-confirming reliance.</div>`);
+      } else if (rcp.updated_since_last_open) {
+        banners.push(`<div class="banner banner-warn"><strong>Updated Since You Last Opened:</strong> Sender sealed v${esc(pkt.current_version)}. Inspect the exact line-item diff below.</div>`);
+      }
+      document.getElementById("banners-slot").innerHTML = banners.join("");
+
+      document.getElementById("pkt-kicker").textContent = `SEALED ON FACTLOT · ${String(pkt.packet_type).replace(/_/g, " ").toUpperCase()}`;
+      document.getElementById("pkt-title").textContent = pkt.title;
+      document.getElementById("pkt-meta").innerHTML =
+        `Issued by <strong>${esc(pkt.org_name)}</strong> &middot; Sealed by ${esc(ver.sealed_by_name)} (${esc(ver.sealed_by_role)}) &middot; Facts as of <span class="mono">${esc(ver.as_of_date)}</span>`;
+      document.getElementById("pkt-version-pill").textContent = `Version v${ver.version}`;
+      document.getElementById("pkt-status-pill").textContent = `Status: ${pkt.status}`;
+      document.getElementById("pkt-recipient-meta").innerHTML =
+        `Prepared for <strong>${esc(rcp.recipient_name)}</strong>${rcp.recipient_firm ? ` (${esc(rcp.recipient_firm)})` : ""}`;
+
+      // Purpose & verbatim >= 12pt TREC BPO statement whenever included on a broker/agent packet
+      if (String(ver.purpose_text).includes(TREC_BPO_TEXT)) {
+        const cleanPurpose = String(ver.purpose_text).replace(TREC_BPO_TEXT, "").trim();
+        document.getElementById("pkt-purpose").textContent = cleanPurpose || "Broker listing pitch and Comparative Market Analysis / Broker Price Opinion.";
+        const bpoEl = document.getElementById("pkt-trec-bpo");
+        bpoEl.style.display = "block";
+        bpoEl.innerHTML = `<div style="font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:var(--gold-bright);margin-bottom:4px">Mandatory TREC Disclosure (22 TAC §535.17(c))</div>${esc(TREC_BPO_TEXT)}`;
+      } else {
+        document.getElementById("pkt-purpose").textContent = ver.purpose_text;
+        document.getElementById("pkt-trec-bpo").style.display = "none";
+      }
+
+      if (!data.nda_locked && (ver.note || ver.attestation)) {
+        document.getElementById("pkt-note-wrap").style.display = "block";
+        document.getElementById("pkt-note").textContent = ver.note || "";
+        document.getElementById("pkt-attestation").textContent = ver.attestation || "";
+      } else {
+        document.getElementById("pkt-note-wrap").style.display = "none";
+      }
+
+      // Label summary chips
+      const LABEL_NAMES = {
+        public_record: "Public record",
+        checked_by_person: "Checked by a person",
+        calculated: "Calculated",
+        extracted: "Extracted",
+        reported: "Reported",
+        inferred: "Inferred",
+      };
+      const sumEl = document.getElementById("pkt-label-summary");
+      sumEl.innerHTML = Object.entries(ver.label_summary || {})
+        .filter(([, count]) => Number(count) > 0)
+        .map(([k, count]) => `<span class="pill pill-${esc(k)}">${Number(count)} ${esc(LABEL_NAMES[k] || k)}</span>`)
+        .join("");
+
+      // Diff card
+      const diffCard = document.getElementById("diff-card");
+      if (!data.nda_locked && ver.change_summary) {
+        const cs = ver.change_summary;
+        diffCard.style.display = "block";
+        document.getElementById("diff-heading").textContent = cs.summary_text || `Changes from v${cs.from_version} to v${cs.to_version}`;
+        const rows = [];
+        (cs.changed || []).forEach((c) => {
+          rows.push(`<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px">
+            <strong>${esc(c.label)}:</strong>
+            <span style="color:#fda4af;text-decoration:line-through">${esc(JSON.stringify(c.previous_value))}</span>
+            &rarr; <strong style="color:#6ee7b7">${esc(JSON.stringify(c.current_value))}</strong>
+            <span class="muted">(${esc(LABEL_NAMES[c.previous_honest_label] || c.previous_honest_label)} &rarr; ${esc(LABEL_NAMES[c.current_honest_label] || c.current_honest_label)})</span>
+          </div>`);
+        });
+        (cs.added || []).forEach((a) => {
+          rows.push(`<div style="padding:8px 11px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:6px"><strong>+ Added ${esc(a.label)}:</strong> ${esc(JSON.stringify(a.current_value))}</div>`);
+        });
+        document.getElementById("diff-body").innerHTML = rows.join("") || `<div class="muted">${esc(cs.summary_text)}</div>`;
+      } else {
+        diffCard.style.display = "none";
+      }
+
+      // Run live WebCrypto check!
+      await runBrowserSealVerification(ver, data.server_public_key, false);
+
+      // NDA Gate vs Facts Table
+      const ndaCard = document.getElementById("nda-card");
+      const factsCard = document.getElementById("facts-card");
+      if (data.nda_locked) {
+        ndaCard.style.display = "block";
+        factsCard.style.display = "none";
+      } else {
+        ndaCard.style.display = "none";
+        factsCard.style.display = "block";
+        const tbody = document.getElementById("facts-tbody");
+        tbody.innerHTML = (ver.fact_labels || [])
+          .map(
+            (f, idx) => `
+          <tr>
+            <td class="mono muted">#${idx + 1}</td>
+            <td>
+              <div style="font-weight:600;color:var(--text)">${esc(f.label)}</div>
+              <div class="mono muted" style="font-size:11px;margin-top:2px">${esc(f.subject)}</div>
+            </td>
+            <td style="font-weight:600;font-family:'JetBrains Mono',monospace;font-size:13px">${esc(fmtVal(f.value, f.unit))}</td>
+            <td>
+              <span class="pill pill-${esc(f.honest_label)}">${esc(f.badge_text)}</span>
+              ${f.verified_by ? `<div class="muted" style="font-size:11px;margin-top:4px">Checked by: ${esc(f.verified_by)}</div>` : ""}
+              ${f.input_warning ? `<div><span class="input-warning">&#9888; ${esc(f.input_warning)}</span></div>` : ""}
+            </td>
+            <td>
+              <div style="font-size:12.5px;color:var(--text-soft)">${esc(f.source_citation)}</div>
+              ${f.formula ? `<div class="mono muted" style="font-size:11px;margin-top:2px">Formula: ${esc(f.formula)}</div>` : ""}
+            </td>
+            <td class="no-print">
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                <button type="button" class="btn btn-sm" data-ask-idx="${idx}">Ask</button>
+                <button type="button" class="btn btn-rose btn-sm" data-dispute-idx="${idx}">Dispute</button>
+              </div>
+            </td>
+          </tr>`,
+          )
+          .join("");
+        tbody.querySelectorAll("[data-ask-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-ask-idx"));
+            const lbl = (ver.fact_labels || [])[idx]?.label || `Fact #${idx + 1}`;
+            window._askFact(idx, lbl);
+          });
+        });
+        tbody.querySelectorAll("[data-dispute-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-dispute-idx"));
+            const lbl = (ver.fact_labels || [])[idx]?.label || `Fact #${idx + 1}`;
+            window._disputeFact(idx, lbl);
+          });
+        });
+      }
+
+      // Calc receipts
+      const calcCard = document.getElementById("calc-card");
+      if (!data.nda_locked && Array.isArray(ver.calc_receipts) && ver.calc_receipts.length > 0) {
+        calcCard.style.display = "block";
+        document.getElementById("calc-list").innerHTML = ver.calc_receipts
+          .map(
+            (cr) => `
+          <details style="background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:11px 14px">
+            <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--gold-bright)">
+              ${esc(cr.calculator)} &middot; Deterministic Execution Receipt
+            </summary>
+            <pre class="mono" style="margin:10px 0 0;font-size:11.5px;overflow-x:auto;color:var(--text-soft)">${esc(JSON.stringify({ input: cr.input, result: cr.result, warnings: cr.warnings }, null, 2))}</pre>
+          </details>`,
+          )
+          .join("");
+      } else {
+        calcCard.style.display = "none";
+      }
+
+      // Tenant Estoppel Confirmations
+      const tcCard = document.getElementById("tenant-confirm-card");
+      if (!data.nda_locked && Array.isArray(data.tenant_confirmations) && data.tenant_confirmations.length > 0) {
+        tcCard.style.display = "block";
+        document.getElementById("tenant-confirm-list").innerHTML = data.tenant_confirmations
+          .map(
+            (tc) => `
+          <div style="padding:10px 13px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border)">
+            <span class="pill ${tc.event_kind === "confirmed" ? "pill-public_record" : "pill-reported"}">${esc(tc.event_kind.toUpperCase())} on v${esc(tc.version)}</span>
+            <strong style="margin-left:8px">${esc(tc.actor_name)}</strong>
+            <span class="muted" style="margin-left:8px">${esc(new Date(tc.created_at).toLocaleString())}</span>
+            ${tc.detail?.note || tc.detail?.reason ? `<div class="muted" style="margin-top:5px">${esc(tc.detail.note || tc.detail.reason)}</div>` : ""}
+          </div>`,
+          )
+          .join("");
+      } else {
+        tcCard.style.display = "none";
+      }
+
+      renderDecisionControls(data);
+
+      // Timeline
+      document.getElementById("timeline-list").innerHTML = (data.events || [])
+        .map(
+          (ev) => `
+        <div style="padding:9px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px">
+          <div>
+            <span class="mono" style="color:var(--gold-bright);text-transform:uppercase">${esc(ev.event_kind)}</span>
+            ${ev.version ? `<span class="muted mono"> (v${esc(ev.version)})</span>` : ""}
+            ${ev.fact_index !== null && ev.fact_index !== undefined ? `<span class="pill btn-sm">Fact #${Number(ev.fact_index) + 1}</span>` : ""}
+            &middot; <strong>${esc(ev.actor_name)}</strong>
+            ${ev.detail?.question ? `<div class="muted" style="margin-top:4px">Question: "${esc(ev.detail.question)}"</div>` : ""}
+            ${ev.detail?.answer ? `<div style="margin-top:4px;color:#6ee7b7">Sender Answer: "${esc(ev.detail.answer)}"</div>` : ""}
+            ${ev.detail?.reason ? `<div style="margin-top:4px;color:#fda4af">Reason: "${esc(ev.detail.reason)}"</div>` : ""}
+            ${ev.detail?.change_summary ? `<div class="muted" style="margin-top:4px">${esc(ev.detail.change_summary)}</div>` : ""}
+          </div>
+          <div class="muted mono">${esc(new Date(ev.created_at).toLocaleString())}</div>
+        </div>`,
+        )
+        .join("");
+    }
+
+    window._askFact = async (factIdx, label) => {
+      const q = window.prompt(`Ask sender a question about Fact #${factIdx + 1} (${label}):`);
+      if (!q || !q.trim()) return;
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fact_index: factIdx, question: q.trim() }),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.ok) {
+        window.alert(j.error || "Could not submit question.");
+        return;
+      }
+      await loadPacket();
+    };
+
+    window._disputeFact = async (factIdx, label) => {
+      const reason = window.prompt(`State the exact discrepancy & source citation for Fact #${factIdx + 1} (${label}):`);
+      if (!reason || !reason.trim()) return;
+      const signer = currentState?.recipient?.recipient_name || "Recipient";
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/act`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "disputed", signer_name: signer, fact_index: factIdx, reason: reason.trim() }),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.ok) {
+        window.alert(j.error || "Could not record dispute.");
+        return;
+      }
+      await loadPacket();
+    };
+
+    document.getElementById("nda-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const msg = document.getElementById("nda-msg");
+      msg.textContent = "Recording NDA acceptance...";
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/nda`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          signer_name: fd.get("signer_name"),
+          signer_firm: fd.get("signer_firm"),
+          accepted: fd.get("accepted") === "on",
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.ok) {
+        msg.innerHTML = `<span style="color:#fda4af">${esc(j.error || "NDA acceptance failed")}</span>`;
+        return;
+      }
+      await loadPacket();
+    });
+
+    document.getElementById("btn-print-pkt")?.addEventListener("click", () => window.print());
+
+    document.getElementById("btn-verify-browser").addEventListener("click", async () => {
+      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, false);
+    });
+
+    document.getElementById("btn-simulate-tamper").addEventListener("click", async () => {
+      if (currentState) await runBrowserSealVerification(currentState.version, currentState.server_public_key, true);
+    });
+
+    document.getElementById("btn-download-json").addEventListener("click", () => {
+      if (!currentState || currentState.nda_locked) {
+        window.alert("Accept NDA terms before downloading confidential packet JSON.");
+        return;
+      }
+      const bundle = {
+        format: "factlot.sealed_packet_bundle.v1",
+        packet: currentState.packet,
+        envelope: currentState.version.envelope,
+        envelope_digest: currentState.version.envelope_digest,
+        fact_package: currentState.version.fact_package,
+        signature: currentState.version.signature,
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentState.packet.id}-v${currentState.version.version}.factlot-packet.json`;
+      a.click();
+    });
+
+    document.getElementById("btn-send-otp").addEventListener("click", async () => {
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/send-code`, { method: "POST" });
+      const j = await res.json();
+      const lbl = document.getElementById("otp-status-lbl");
+      if (!res.ok || !j.ok) {
+        lbl.innerHTML = `<span style="color:#fda4af">${esc(j.error || "Could not send code")}</span>`;
+        return;
+      }
+      lbl.textContent = `6-digit code sent to ${j.recipient_email_masked}. Enter it to bind verified email identity:`;
+      document.getElementById("otp-code-input").style.display = "inline-block";
+      document.getElementById("btn-verify-otp").style.display = "inline-flex";
+    });
+
+    document.getElementById("btn-verify-otp").addEventListener("click", async () => {
+      const code = document.getElementById("otp-code-input").value.trim();
+      const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}/verify-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const j = await res.json();
+      if (!res.ok || !j.ok) {
+        window.alert(j.error || "Invalid code");
+        return;
+      }
+      await loadPacket();
+    });
+
+    async function loadPacket() {
+      if (!rawToken) {
+        document.getElementById("loading-state").style.display = "none";
+        const err = document.getElementById("error-state");
+        err.style.display = "block";
+        err.innerHTML = `
+          <div class="kicker">FactLot Packet Showcase</div>
+          <h2>Select a Live Sealed FactLot Packet to Inspect</h2>
+          <p class="muted">No token was provided in the URL. Open one of the 3 live cryptographically sealed Houston CRE packets below:</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+            <a class="btn btn-gold" href="/packet.html?t=demo_pitch_portway_v1">1. Houston Industrial Listing Pitch &amp; BPO</a>
+            <a class="btn" href="/packet.html?t=demo_estoppel_sabine_v1">2. Single-Tenant Estoppel (v1 &rarr; v2 Diff)</a>
+            <a class="btn" href="/packet.html?t=demo_tax_energy_v1">3. Harris County Tax Unequal Appraisal</a>
+          </div>
+        `;
+        return;
+      }
+      try {
+        const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}`);
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          document.getElementById("loading-state").style.display = "none";
+          const err = document.getElementById("error-state");
+          err.style.display = "block";
+          err.innerHTML = `<div class="kicker">Packet Unavailable</div><h2>${esc(j.error || "Invalid or expired packet link")}</h2><p class="muted">${j.title ? `Packet: ${esc(j.title)} (${esc(j.org_name || "")})` : "Verify the full link with the sender."}</p>`;
+          return;
+        }
+        await renderPacket(j);
+      } catch (e) {
+        document.getElementById("loading-state").style.display = "none";
+        const err = document.getElementById("error-state");
+        err.style.display = "block";
+        err.innerHTML = `<h2>Network error loading packet</h2><p class="muted">${esc(e.message)}</p>`;
+      }
+    }
+
+    loadPacket();
+  </script>
+</body>
+</html>

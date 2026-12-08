@@ -523,11 +523,12 @@ export async function runBrokerConcierge(opts: {
   const aiMcpUrl = (
     opts.aiMcpUrl ??
     process.env.AI_MCP_URL ??
-    process.env.AI_MCP_URL ?? "http://localhost:8090"
+    "http://localhost:8090"
   ).replace(/\/+$/, "");
 
   const groundedPrompt = [
     `You are the official AI Deal Concierge on the public website of ${opts.firm.name} (${opts.firm.trec_broker_license}, ${opts.firm.office_address}, ${opts.firm.phone}).`,
+    `REPRESENTATION & IABS DISCLOSURE (Tex. Occ. Code §1101.558 / 22 TAC §531.20): Always state clearly that ${opts.firm.name} represents the Seller or Landlord on its published offerings, and reference the firm's Texas Real Estate Commission Information About Brokerage Services (IABS 1-2) notice (${opts.firm.trec_iabs_url}).`,
     `Answer the prospective tenant or investor concisely in 3-5 bullet points or short sentences using ONLY the live listings and advisors below (plus FactLot public-record tools if asked about Harris County benchmarks).`,
     `STRICT COMPLIANCE: Never give an appraisal, BPO, opinion of market value, guaranteed ROI, or tax/legal advice. Always cite the exact par_* Record ID when referencing a property, and invite the visitor to submit a Private Inquiry to schedule a tour.`,
     "",
@@ -540,6 +541,18 @@ export async function runBrokerConcierge(opts: {
     `VISITOR QUESTION: ${q}`,
   ].join("\n");
 
+  const repDisclosure = `_Representation Notice (Tex. Occ. Code §1101.558): ${opts.firm.name} represents the Landlord/Seller on its listed properties. Review our [Texas Real Estate Commission Information About Brokerage Services (IABS 1-2)](${opts.firm.trec_iabs_url})._`;
+
+  const fallbackLines = [
+    `Thank you for contacting **${opts.firm.name}** (${opts.firm.trec_broker_license}). Here are our current live Houston offerings relevant to your inquiry:`,
+    ...(published.slice(0, 3).map(
+      (l) => `• **${l.name}** (${l.submarket}) — ${l.sf || "Area per inquiry"} · ${l.price_main} · Record \`${l.record_id || "Pending"}\` · Seller/Landlord Broker: ${l.agent_name}`,
+    )),
+    `To request Offering Packets or schedule a private tour, use the **Private Inquiry** form or call ${opts.firm.phone}.`,
+    repDisclosure,
+    `_${STATUTORY_NOTICES.brokerageCopy}_`,
+  ];
+
   try {
     const r = await fetch(`${aiMcpUrl}/agent/ask`, {
       method: "POST",
@@ -551,11 +564,17 @@ export async function runBrokerConcierge(opts: {
       const j = (await r.json()) as { ok?: boolean; answer?: string };
       if (j.ok && j.answer) {
         const guard = evaluateCopyGuard(j.answer, { role: "agent", surface: "broker_client_copy" });
-        const safeAnswer = guard.allowed
-          ? j.answer
-          : `${j.answer}\n\n_Compliance Notice: ${STATUTORY_NOTICES.brokerageCopy}_`;
+        if (!guard.allowed) {
+          // F3 Fix: A guardrail-blocked concierge answer MUST stay blocked — never leak the prohibited valuation/advice text!
+          return {
+            answer: fallbackLines.join("\n"),
+            matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
+            model: "guardrail-blocked-fallback",
+            guardrail_passed: false,
+          };
+        }
         return {
-          answer: safeAnswer,
+          answer: `${j.answer}\n\n${repDisclosure}`,
           matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),
           model: "vertex-ai-gemini-3-flash",
           guardrail_passed: true,
@@ -566,14 +585,6 @@ export async function runBrokerConcierge(opts: {
     // Graceful deterministic fallback below
   }
 
-  const fallbackLines = [
-    `Thank you for contacting **${opts.firm.name}** (${opts.firm.trec_broker_license}). Here are our current live Houston offerings relevant to your inquiry:`,
-    ...(published.slice(0, 3).map(
-      (l) => `• **${l.name}** (${l.submarket}) — ${l.sf} · ${l.price_main} · Verified Record \`${l.record_id}\` · Advisor: ${l.agent_name}`,
-    )),
-    `To request full Offering Memoranda or schedule a private tour, use the **Private Inquiry** form or call ${opts.firm.phone}.`,
-    `_${STATUTORY_NOTICES.brokerageCopy}_`,
-  ];
   return {
     answer: fallbackLines.join("\n"),
     matched_listings: matched.length ? matched : published.slice(0, 2).map((l) => l.name),

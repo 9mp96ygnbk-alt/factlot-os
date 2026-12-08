@@ -14,6 +14,10 @@ import { verifyFirebaseToken, type AuthContext } from "./auth.ts";
 export const DEMO_BROKER_ORG_ID = "00000000-0000-4000-8000-000000000001";
 export const DEMO_OWNER_ORG_ID = "00000000-0000-4000-8000-000000000002";
 
+export function isDemoOrgId(orgId: string | null | undefined): boolean {
+  return orgId === DEMO_BROKER_ORG_ID || orgId === DEMO_OWNER_ORG_ID;
+}
+
 export interface UserOrgSummary {
   org_id: string;
   slug: string;
@@ -34,6 +38,7 @@ export interface WorkspaceRequestContext {
   userId: string | null;
   firebaseUid: string | null;
   email: string | null;
+  emailVerified?: boolean;
   displayName: string | null;
   isDemo: boolean;
   org: UserOrgSummary | null;
@@ -79,6 +84,7 @@ export async function resolveWorkspaceContext(
       userId: opts.testBypassAuth.userId,
       firebaseUid: opts.testBypassAuth.firebaseUid,
       email: opts.testBypassAuth.email,
+      emailVerified: opts.testBypassAuth.emailVerified ?? true,
       displayName: opts.testBypassAuth.email,
       isDemo: false,
       org: null,
@@ -134,6 +140,7 @@ export async function resolveWorkspaceContext(
         userId: user.id,
         firebaseUid: claims.uid,
         email: user.email,
+        emailVerified: claims.emailVerified === true && user.email.toLowerCase() === claims.email.toLowerCase(),
         displayName: user.display_name,
         isDemo: false,
         org: chosen,
@@ -147,6 +154,7 @@ export async function resolveWorkspaceContext(
       userId: user?.id ?? null,
       firebaseUid: claims.uid,
       email: claims.email,
+      emailVerified: claims.emailVerified === true,
       displayName: user?.display_name ?? claims.email,
       isDemo: true,
       org: null,

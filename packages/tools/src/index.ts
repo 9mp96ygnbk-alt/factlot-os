@@ -25,9 +25,11 @@ export {
   PACKAGE_VERSION,
   SIGNING_PREFIX,
   canonicalJson,
+  createFactPackage,
   leafHash,
   merkleRoot,
   signFactPackage,
+  verifyFactPackage,
 } from "./packages.ts";
 export { CHARTS, USE_CATEGORIES, vocabularyDocuments } from "./vocabularies.ts";
 export type {

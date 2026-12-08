@@ -84,19 +84,39 @@
   window.fetch = async function patchedFetch(input, init) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input?.url || "";
     const isPlatformApi = url.startsWith("/api/v1/") || url.includes("/api/v1/");
+    const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    let res;
     if (!isPlatformApi || !state.session) {
-      return nativeFetch(input, init);
+      res = await nativeFetch(input, init);
+    } else {
+      const token = await ensureFreshToken();
+      if (!token) {
+        res = await nativeFetch(input, init);
+      } else {
+        const nextInit = { ...(init || {}) };
+        const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined));
+        if (!headers.has("authorization")) headers.set("Authorization", `Bearer ${token}`);
+        if (state.activeOrgId && !headers.has("x-factlot-org-id")) {
+          headers.set("X-FactLot-Org-Id", state.activeOrgId);
+        }
+        nextInit.headers = headers;
+        res = await nativeFetch(input, nextInit);
+      }
     }
-    const token = await ensureFreshToken();
-    if (!token) return nativeFetch(input, init);
-    const nextInit = { ...(init || {}) };
-    const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined));
-    if (!headers.has("authorization")) headers.set("Authorization", `Bearer ${token}`);
-    if (state.activeOrgId && !headers.has("x-factlot-org-id")) {
-      headers.set("X-FactLot-Org-Id", state.activeOrgId);
+    if (isPlatformApi && method !== "GET" && res.status === 403) {
+      res
+        .clone()
+        .json()
+        .then((j) => {
+          if (j && j.code === "DEMO_READ_ONLY") {
+            toast("Live Demo is Read-Only — Sign in or create a free workspace to save changes or seal packets.");
+            const authBtn = el("btn-open-auth");
+            if (authBtn && !state.session) authBtn.click();
+          }
+        })
+        .catch(() => {});
     }
-    nextInit.headers = headers;
-    return nativeFetch(input, nextInit);
+    return res;
   };
 
   function el(id) {
