@@ -437,7 +437,7 @@
                       ? `<div style="margin-top:0.45rem;display:grid;gap:0.35rem">${props
                           .map(
                             (p) =>
-                              `<div style="padding:0.45rem 0.6rem;border-radius:6px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.3);font-size:0.76rem"><strong>Broker Proposal: ${esc(p.building_name)}</strong> (${Number(p.available_sf).toLocaleString()} SF @ $${p.asking_rate_psf}/SF · ${p.free_rent_months} mo free · <code>${esc(p.parcel_record_id)}</code>)<div class="muted">${esc(p.broker_note || "")}</div></div>`,
+                              `<div style="padding:0.45rem 0.6rem;border-radius:6px;background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.3);font-size:0.76rem"><strong>Broker Proposal: ${esc(p.building_name)}</strong> (${Number(p.available_sf || 0).toLocaleString()} SF @ $${esc(p.asking_rate_psf)}/SF · ${esc(p.free_rent_months)} mo free · <code>${esc(p.parcel_record_id)}</code>)<div class="muted">${esc(p.broker_note || "")}</div></div>`,
                           )
                           .join("")}</div>`
                       : `<div class="muted" style="font-size:0.74rem;margin-top:0.25rem">Delivered live to Brokerage Deal OS — awaiting curated space proposals.</div>`

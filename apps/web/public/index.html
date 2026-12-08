@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css?v=6" />
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="/vendor/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
+  <script src="/vendor/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 </head>
 <body>
   <header class="topbar">
@@ -154,19 +154,96 @@
         </div>
       </div>
 
-      <!-- Deal Pipeline Kanban -->
+      <!-- Deal Pipeline Kanban (Sales vs. Dedicated Leasing Pipeline Stages) -->
       <div class="card">
         <div class="card-head">
           <div>
-            <h2>Active Brokerage Deal Pipeline</h2>
-            <div class="muted">Every deal links to a county-matched FactLot Parcel ID (<code>par_*</code>), TREC intermediary controls, and commission waterfall. Click <strong>Advance &rarr;</strong> to move a mandate toward closing.</div>
+            <h2>Active Brokerage Deal Pipeline (Sales &amp; Dedicated Leasing Stages)</h2>
+            <div class="muted">Switch between <strong>All Mandates</strong>, <strong>Investment Sales</strong>, and <strong>Commercial Leasing</strong> (with dedicated leasing stages: Requirement &rarr; Site Tours &rarr; Proposal/RFP &rarr; Lease Draft &rarr; Executed).</div>
           </div>
-          <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-            <span class="tag green">Private Firm Pipeline</span>
-            <span class="tag gold">TREC 2026 Ready</span>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn btn-gold btn-sm" data-pipe-mode="all">All Mandates</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-pipe-mode="sale">Sales Pipeline</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-pipe-mode="lease">Leasing Pipeline</button>
+            <a class="btn btn-secondary btn-sm" href="/api/v1/broker/workspace/calendar.ics" download>Calendar Sync (.ics) &#8595;</a>
+            <a class="btn btn-secondary btn-sm" href="/api/v1/broker/commissions/export.csv" download>Accounting Export (.csv) &#8595;</a>
+            <a class="btn btn-secondary btn-sm" href="/api/v1/broker/workspace/export" target="_blank" rel="noopener noreferrer">Full Data Export (.json) &#8599;</a>
           </div>
         </div>
         <div class="kanban" id="broker-kanban"></div>
+      </div>
+
+      <!-- Broker CRM Contacts & Companies + 10-Minute As-Is vs. Stabilized BPO Builder -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>CRM Contacts, Companies &amp; Continuity Attestation</h2>
+              <div class="muted">Unified CRE relationship ledger linked directly to active mandates, assigned advisors, and <code>.ics</code> follow-up calendar sync — with 1-click lock-in-free workspace export.</div>
+            </div>
+            <span class="tag green" id="bk-crm-count-pill">5 Principals</span>
+          </div>
+          <form id="bk-add-contact-form" class="form-stack" style="margin-top:0;margin-bottom:0.75rem">
+            <div class="form-row-3">
+              <div class="field"><label>Contact Name *</label><input name="name" placeholder="e.g. Morgan Vance" required /></div>
+              <div class="field"><label>Company / Entity *</label><input name="company" placeholder="e.g. Brazos Capital LP" required /></div>
+              <div class="field">
+                <label>Relationship</label>
+                <select name="role_type">
+                  <option value="owner_client">Owner Client</option>
+                  <option value="investor_buyer">Investor / Buyer</option>
+                  <option value="tenant_prospect">Tenant Prospect</option>
+                  <option value="co_broker">Co-Broker</option>
+                  <option value="lender">Lender</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>Work Email *</label><input name="email" type="email" placeholder="principal@firm.example" required /></div>
+              <div class="field"><label>Next Follow-Up</label><input name="next_followup_on" type="date" /></div>
+              <div class="field" style="display:flex;align-items:flex-end"><button type="submit" class="btn btn-gold btn-sm" style="width:100%">+ Add CRM Contact</button></div>
+            </div>
+          </form>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px;max-height:290px;overflow-y:auto">
+            <table>
+              <thead><tr><th>Principal &amp; Company</th><th>Role</th><th>Assigned Advisor</th><th>Follow-Up</th></tr></thead>
+              <tbody id="broker-crm-contacts-rows"><tr><td colspan="4" class="muted">Loading CRM contacts...</td></tr></tbody>
+            </table>
+          </div>
+          <div class="muted" style="font-size:0.74rem;margin-top:0.65rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">
+            <strong style="color:var(--gold-bright)">Continuity &amp; Escrow Guarantee:</strong> Full JSON/CSV data portability anytime, per-organization Ed25519 sender signing keys, Cloud SQL HA backups, and Apache-2.0 open-source <code>@factlot/tools</code> offline packet verification.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>10-Minute As-Is &amp; Stabilized BPO Builder</h2>
+              <div class="muted">Computes deterministic <strong>Stabilized</strong> and <strong>As-Is</strong> figures (`calc.direct_cap@1`), deducts lease-up downtime, TI &amp; leasing commissions, pulls &ge;3 comps, and embeds 22 TAC §535.17(c).</div>
+            </div>
+            <span class="tag gold">22 TAC §535.17(c)</span>
+          </div>
+          <form id="bk-bpo-form" class="form-stack" style="margin-top:0;margin-bottom:0.75rem">
+            <div class="form-row-3">
+              <div class="field"><label>Subject Asset</label><input name="property_name" value="Portway Logistics Center — Bldg A" required /></div>
+              <div class="field"><label>Record ID</label><input name="parcel_record_id" value="par_BDHND3J3CFSFE" /></div>
+              <div class="field"><label>Building SF</label><input name="building_sf" type="number" value="162288" min="1" required /></div>
+            </div>
+            <div class="form-row-3">
+              <div class="field"><label>In-Place Occ. SF</label><input name="in_place_occupied_sf" type="number" value="68400" min="0" /></div>
+              <div class="field"><label>In-Place NOI ($)</label><input name="in_place_noi_dollars" type="number" value="673740" /></div>
+              <div class="field"><label>Stabilized NOI ($)</label><input name="stabilized_noi_dollars" type="number" value="1480572" required /></div>
+            </div>
+            <div class="form-row-4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.55rem">
+              <div class="field"><label>Stab. Cap</label><input name="stabilized_cap_rate" type="number" step="0.0005" value="0.0625" /></div>
+              <div class="field"><label>Downtime (Mo)</label><input name="downtime_months" type="number" value="6" min="0" /></div>
+              <div class="field"><label>TI ($/SF)</label><input name="ti_allowance_psf" type="number" step="0.5" value="8" min="0" /></div>
+              <div class="field"><label>LC (%)</label><input name="leasing_commission_pct" type="number" step="0.25" value="6" min="0" /></div>
+            </div>
+            <button type="submit" class="btn btn-emerald btn-sm">Compute As-Is &amp; Stabilized BPO (&ge;3 Comps)</button>
+          </form>
+          <div id="bk-bpo-output" style="font-size:0.8rem"></div>
+        </div>
       </div>
 
       <!-- Houston CRE Broker Closing, TXR-1801 Feasibility, TREC Intermediary & Reported Comparables Vault -->
@@ -971,13 +1048,13 @@
             <h3>Connect External AI Agents (MCP &middot; A2A &middot; OpenAPI)</h3>
             <div style="display:grid;gap:0.55rem;font-size:0.8rem">
               <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
-                <span class="muted">MCP Server</span><code>https://record.factlot.com/mcp</code>
+                <span class="muted">MCP Server</span><code id="ai-endpoint-mcp">/mcp</code>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
-                <span class="muted">Google A2A Card</span><code>https://record.factlot.com/.well-known/agent.json</code>
+                <span class="muted">Google A2A Card</span><code id="ai-endpoint-a2a">/.well-known/agent.json</code>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0.7rem;background:var(--bg);border:1px solid var(--border);border-radius:7px">
-                <span class="muted">OpenAPI 3.1 Spec</span><code>https://record.factlot.com/openapi.json</code>
+                <span class="muted">OpenAPI 3.1 Spec</span><code id="ai-endpoint-openapi">/openapi.json</code>
               </div>
             </div>
           </div>
@@ -1000,6 +1077,7 @@
         <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
           <a class="btn btn-secondary" href="/api/v1/flows/export/calendar.ics?role=owner" download>Export Critical Dates (.ics) &#8595;</a>
           <a class="btn btn-secondary" href="/api/v1/flows/export/rent-roll.csv" download>Export Rent Roll (.csv) &#8595;</a>
+          <a class="btn btn-secondary" href="/api/v1/owner/workspace/export" target="_blank" rel="noopener noreferrer">Full Portfolio Export (.json) &#8599;</a>
           <button class="btn btn-secondary" id="btn-open-claim-modal">+ Claim Houston Parcel</button>
           <button class="btn btn-secondary" id="btn-open-lease-modal">+ Add Tenant Lease</button>
           <button class="btn btn-gold" id="btn-owner-refresh">Sync Live Backbone &#8635;</button>
@@ -1039,6 +1117,69 @@
           <div class="kpi-sub" id="ow-kpi-debt">Senior debt balance</div>
         </div>
       </section>
+
+      <!-- Automated Critical Alerts (Option Notice Dates, Lease Expirations & Vendor COI Insurance) -->
+      <div class="card" style="border-color:rgba(251,191,36,0.45)">
+        <div class="card-head">
+          <div>
+            <h2>Critical Portfolio Alerts &middot; Option Notices, Lease Expirations &amp; Vendor Insurance</h2>
+            <div class="muted">Continuously monitored across your single-source rent roll, vendor COI certificates, and statutory Texas property tax protest deadlines.</div>
+          </div>
+          <span class="tag warn" id="ow-alerts-count-pill">Monitoring</span>
+        </div>
+        <div id="ow-alerts-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.6rem">
+          <div class="muted">Scanning portfolio critical dates...</div>
+        </div>
+      </div>
+
+      <!-- Yardi / AppFolio / Excel CSV Single-Source Rent-Roll Import + Multi-Year Tax Protest History -->
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Yardi, AppFolio &amp; Excel CSV Rent-Roll Import</h2>
+              <div class="muted">Import your rent roll once as the single source of truth — occupied SF, deterministic WALT (<code>calc.walt@1</code>), NOI, rollover ladder, and alerts reconcile everywhere automatically.</div>
+            </div>
+            <span class="tag green">Single Source</span>
+          </div>
+          <form id="ow-rentroll-import-form" class="form-stack" style="margin-top:0">
+            <div class="form-row-2">
+              <div class="field">
+                <label>Accounting / PM Source Format</label>
+                <select name="source_system">
+                  <option value="yardi">Yardi Voyager Commercial CSV</option>
+                  <option value="appfolio">AppFolio Property Manager CSV</option>
+                  <option value="excel_csv">Standard Excel Rent Roll CSV</option>
+                </select>
+              </div>
+              <div class="field" style="display:flex;align-items:flex-end">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-ow-load-sample-csv" style="width:100%">Load Sample Yardi CSV</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Paste Yardi / AppFolio / Excel CSV Rows</label>
+              <textarea name="csv_text" id="ow-rentroll-csv-input" rows="3" placeholder="Property,Suite,Tenant,Rentable SF,Monthly Base Rent,Lease Start,Lease End,Option Notice,Security Deposit,Lease Type"></textarea>
+            </div>
+            <button type="submit" class="btn btn-gold btn-sm">Import &amp; Reconcile Portfolio Rent Roll</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Multi-Year Texas Tax Protest History (2024–2026)</h2>
+              <div class="muted">Historical and active HCAD roll protests showing noticed value, settled outcome, contingency consultant fee, and net cash tax savings.</div>
+            </div>
+            <span class="tag gold" id="ow-tax-net-saved-pill">Net Savings</span>
+          </div>
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
+            <table>
+              <thead><tr><th>Year &amp; Asset</th><th class="num">Noticed &rarr; Settled</th><th class="num">Fee</th><th class="num">Net Saved</th><th>Outcome</th></tr></thead>
+              <tbody id="ow-tax-history-rows"><tr><td colspan="5" class="muted">Loading multi-year tax history...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
       <!-- OWNER AT THE CENTER: "SERVED DINNER" EXECUTIVE COMMAND BRIEFING -->
       <div class="grid-2-eq">
@@ -1821,11 +1962,10 @@
               <div class="field">
                 <label>Tier &amp; Monthly Circuit Breaker</label>
                 <select name="tier">
-                  <option value="free_dev">AI Agent / Developer Free (500 calls/mo)</option>
-                  <option value="free_agent">Solo CRE Agent Free (100 calls/mo)</option>
-                  <option value="api_starter">Developer API Starter — $49/mo (5,000 calls/mo)</option>
-                  <option value="solo_pro">Solo Broker Pro — $149/mo (2,500 calls/mo)</option>
-                  <option value="api_pro">Developer API Pro — $199/mo (25,000 calls/mo)</option>
+                  <option value="free_dev">AI Agent / Developer Free — $0/mo (500 calls/mo)</option>
+                  <option value="free_agent">Starter CRE Agent Free — $0/mo (100 calls/mo)</option>
+                  <option value="solo_pro">FactLot Pro — $49/seat/mo (5,000 calls/mo · Upgrade via Stripe)</option>
+                  <option value="api_pro">FactLot Team &amp; Brokerage — $599/mo (15 seats · 50,000 calls/mo)</option>
                 </select>
               </div>
               <div class="field"><label>Firm / Brokerage Name (Optional)</label><input name="firm_name" placeholder="e.g., Stream Commercial Houston" /></div>
@@ -2448,12 +2588,12 @@
   <!-- LIVE STATUS TOAST -->
   <div class="toast-banner" id="toast-banner"></div>
 
-  <script src="/auth-client.js?v=3"></script>
-  <script src="/app.js?v=13"></script>
-  <script src="/broker-admin-pro.js?v=1"></script>
-  <script src="/stakeholders-ui.js?v=4"></script>
-  <script src="/owner-hub-flows.js?v=2"></script>
-  <script src="/growth-ui.js?v=3"></script>
-  <script src="/packets-ui.js?v=1"></script>
+  <script src="/auth-client.js?v=4"></script>
+  <script src="/app.js?v=14"></script>
+  <script src="/broker-admin-pro.js?v=2"></script>
+  <script src="/stakeholders-ui.js?v=5"></script>
+  <script src="/owner-hub-flows.js?v=3"></script>
+  <script src="/growth-ui.js?v=4"></script>
+  <script src="/packets-ui.js?v=2"></script>
 </body>
 </html>

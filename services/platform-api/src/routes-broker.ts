@@ -12,8 +12,8 @@ import {
   factlotDigest,
   isValidRecordId,
 } from "@factlot-platform/contracts";
-import { addDays, exchange1031 } from "@factlot/calc";
-import { computeDraftFlags, evaluateCopyGuard } from "@factlot-platform/guardrails";
+import { addDays, directCap, exchange1031 } from "@factlot/calc";
+import { computeDraftFlags, evaluateCopyGuard, TREC_BPO_CMA_STATEMENT } from "@factlot-platform/guardrails";
 import type { AuthContext } from "./auth.ts";
 import { guardMutation, guardWorkspaceRead, redactBrokerWorkspaceForRole } from "./rbac-policy.ts";
 import {
@@ -319,6 +319,31 @@ export interface BrokerAiDraft {
   flag_resolution_note?: string | null;
   status: "pending" | "approved" | "rejected";
 }
+
+export interface BrokerCrmContact {
+  id: string;
+  name: string;
+  title: string;
+  company: string;
+  role_type: "owner_client" | "investor_buyer" | "tenant_prospect" | "lender" | "co_broker";
+  email: string;
+  phone: string;
+  assigned_agent_id?: string | null;
+  assigned_agent_name?: string | null;
+  linked_deal_id?: string | null;
+  last_touch_on: string;
+  next_followup_on?: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export const BROKER_LEASING_STAGES = [
+  { id: "prospecting", label: "Requirement / Lead", maps_to: "prospecting" },
+  { id: "touring", label: "Site Tours", maps_to: "touring" },
+  { id: "loi_negotiation", label: "Proposal / RFP", maps_to: "loi_negotiation" },
+  { id: "contract", label: "Lease Draft / Redlines", maps_to: "contract" },
+  { id: "closed", label: "Lease Executed", maps_to: "closed" },
+] as const;
 
 export interface BrokerActivityEntry {
   id: string;
@@ -757,9 +782,148 @@ function createInitialBrokerWorkspace() {
       notes: "2027 base year expense stop, 4.0/1,000 structured garage.",
       created_at: "2026-10-05T12:00:00Z",
     },
+    {
+      id: "cmp_demo_lse_01",
+      comp_kind: "lease",
+      parcel_record_id: "par_BDHND3J3CFSFE",
+      property_name: "Portway Logistics Center — Bldg A (Suite 100)",
+      address: "500 N Sam Houston Pkwy W, Houston, TX 77067",
+      submarket: "North Beltway 8 / Port Feeder",
+      county: "Harris",
+      asset_class: "industrial",
+      area_sf: 68400,
+      area_basis: "rentable",
+      transaction_date: "2024-03-15",
+      sale_price_dollars: null,
+      price_psf_dollars: null,
+      cap_rate_pct: null,
+      annual_rent_psf_dollars: 9.85,
+      rent_basis: "$/SF/yr NNN ($2.85/SF OPEX)",
+      ti_allowance_psf_dollars: 6.5,
+      free_rent_months: 2,
+      term_months: 84,
+      buyer_or_tenant: "Sabine River Industrial Supply, Inc.",
+      seller_or_landlord: "Gulf Coast Industrial Holdings LLC",
+      provenance_label: "checked_by_person",
+      source_citation: "Executed Industrial Net Lease & First Amendment in Bayou Commercial file (Opt-in Firm Network)",
+      checked_by_name: "Jordan Vance, CCIM, SIOR",
+      notes: "32ft clear, ESFR, 3.25% annual escalations, $62,500 security deposit.",
+      created_at: "2026-10-10T12:00:00Z",
+    },
+    {
+      id: "cmp_demo_lse_02",
+      comp_kind: "lease",
+      parcel_record_id: null,
+      property_name: "Beltway North Cross-Dock I — Bay 200",
+      address: "780 N Sam Houston Pkwy W, Houston, TX 77067",
+      submarket: "North Beltway 8 / Port Feeder",
+      county: "Harris",
+      asset_class: "industrial",
+      area_sf: 88500,
+      area_basis: "rentable",
+      transaction_date: "2026-08-22",
+      sale_price_dollars: null,
+      price_psf_dollars: null,
+      cap_rate_pct: null,
+      annual_rent_psf_dollars: 10.45,
+      rent_basis: "$/SF/yr NNN ($2.92/SF OPEX)",
+      ti_allowance_psf_dollars: 8.0,
+      free_rent_months: 3,
+      term_months: 60,
+      buyer_or_tenant: "Lone Star Cold Chain Distribution LLC",
+      seller_or_landlord: "North Beltway Logistics LP",
+      provenance_label: "reported",
+      source_citation: "Opt-in Houston SIOR Member Lease Abstract Q3 2026 (Texas non-disclosure)",
+      checked_by_name: null,
+      notes: "32ft clear rear-load tilt-wall; 3.50% annual escalations.",
+      created_at: "2026-10-12T12:00:00Z",
+    },
   ];
 
-  return { firm, agents, listings, inquiries, deals, drafts, activity, comparables };
+  const contacts: BrokerCrmContact[] = [
+    {
+      id: "cnt_elena",
+      name: "Elena Rostova",
+      title: "Managing Principal",
+      company: "Gulf Coast Industrial Holdings LLC",
+      role_type: "owner_client",
+      email: "elena@gulfcoastindustrial.example",
+      phone: "(713) 555-0141",
+      assigned_agent_id: "ag1",
+      assigned_agent_name: "Jordan Vance, CCIM, SIOR",
+      linked_deal_id: "d1",
+      last_touch_on: "2026-12-06",
+      next_followup_on: "2026-12-14",
+      notes: "Exclusive Seller & Landlord client on Portway Logistics Center Bldg A ($23.04M BPO + Suite 200 lease-up) and West Loop Corporate Plaza.",
+      created_at: "2026-11-26T10:00:00Z",
+    },
+    {
+      id: "cnt_claire",
+      name: "Claire Sterling",
+      title: "SVP Acquisitions",
+      company: "Sunbelt Industrial Income REIT",
+      role_type: "investor_buyer",
+      email: "c.sterling@sunbeltreit-demo.example",
+      phone: "(713) 555-0188",
+      assigned_agent_id: "ag1",
+      assigned_agent_name: "Jordan Vance, CCIM, SIOR",
+      linked_deal_id: "d1",
+      last_touch_on: "2026-12-07",
+      next_followup_on: "2026-12-12",
+      notes: "Submitted $22.80M all-cash LOI on Portway Logistics Center Bldg A ($250k EM, 45d feasibility / 30d close).",
+      created_at: "2026-11-29T15:00:00Z",
+    },
+    {
+      id: "cnt_mateo",
+      name: "Mateo Alvarez",
+      title: "VP Supply Chain",
+      company: "Gulf Coast Cold Logistics LLC",
+      role_type: "tenant_prospect",
+      email: "m.alvarez@gulfcoastcold-demo.example",
+      phone: "(713) 555-0162",
+      assigned_agent_id: "ag1",
+      assigned_agent_name: "Jordan Vance, CCIM, SIOR",
+      linked_deal_id: "d2",
+      last_touch_on: "2026-12-05",
+      next_followup_on: "2026-12-11",
+      notes: "85k–100k SF North Beltway 8 requirement; touring Portway Suite 200 (93,888 SF @ $10.25/SF NNN).",
+      created_at: "2026-12-01T14:00:00Z",
+    },
+    {
+      id: "cnt_carla",
+      name: "Carla Morales",
+      title: "Chief Financial Officer",
+      company: "Sabine River Industrial Supply, Inc.",
+      role_type: "tenant_prospect",
+      email: "c.morales@sabineriver-demo.example",
+      phone: "(713) 555-0177",
+      assigned_agent_id: "ag1",
+      assigned_agent_name: "Jordan Vance, CCIM, SIOR",
+      linked_deal_id: "d1",
+      last_touch_on: "2026-11-20",
+      next_followup_on: "2027-01-15",
+      notes: "Anchor Tenant in Portway Suite 100 (68,400 SF); certified Sealed Estoppel v2 ($62,500 security deposit).",
+      created_at: "2026-11-18T14:00:00Z",
+    },
+    {
+      id: "cnt_grant",
+      name: "Grant Holloway",
+      title: "Managing Broker",
+      company: "Brazos Institutional Realty Advisors",
+      role_type: "co_broker",
+      email: "gholloway@brazosrealty-demo.example",
+      phone: "(713) 555-0139",
+      assigned_agent_id: "ag1",
+      assigned_agent_name: "Jordan Vance, CCIM, SIOR",
+      linked_deal_id: "d1",
+      last_touch_on: "2026-12-06",
+      next_followup_on: "2026-12-13",
+      notes: "Cooperating buyer broker for Sunbelt Industrial Income REIT (1.00% cooperating split on Portway disposition).",
+      created_at: "2026-11-29T15:00:00Z",
+    },
+  ];
+
+  return { firm, agents, listings, inquiries, deals, drafts, activity, comparables, contacts };
 }
 
 function slugify(text: string): string {
@@ -841,6 +1005,7 @@ function createInitialBrokerWorkspaceForOrg(ctx: WorkspaceRequestContext) {
     drafts: [] as BrokerAiDraft[],
     activity,
     comparables: [] as BrokerComparableItem[],
+    contacts: [] as BrokerCrmContact[],
   };
 }
 
@@ -982,6 +1147,7 @@ export function createBrokerRoutes(opts: {
                   drafts: [],
                   activity: [],
                   comparables: [],
+                  contacts: [],
                 };
           if (opts.appPool && orgId === DEMO_BROKER_ORG_ID) {
             await saveWorkspaceState(opts.appPool, orgId, "broker", resolvedWs).catch(() => {});
@@ -990,6 +1156,7 @@ export function createBrokerRoutes(opts: {
           resolvedWs = {
             ...rawWs,
             comparables: Array.isArray(rawWs.comparables) ? rawWs.comparables : [],
+            contacts: Array.isArray(rawWs.contacts) ? rawWs.contacts : [],
           };
         }
         return { orgId, slug, domainStatus, ws: resolvedWs, baseUrl };
@@ -1173,7 +1340,7 @@ export function createBrokerRoutes(opts: {
     const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_llms_txt", path: "/llms.txt", hintKind: "ai_agent" });
     const firmWithIabs = { ...ws.firm, trec_iabs_url: resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug, baseUrl) };
-    const txt = buildBrokerLlmsTxt(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl);
+    const txt = buildBrokerLlmsTxt(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl, isDemo);
     const headers: Record<string, string> = { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=120" };
     if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
     return new Response(txt, { status: 200, headers });
@@ -1186,7 +1353,7 @@ export function createBrokerRoutes(opts: {
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_facts_json", path: "/facts.json", hintKind: "ai_agent" });
     const firmWithIabs = { ...ws.firm, trec_iabs_url: resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug, baseUrl) };
     if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
-    return c.json(buildBrokerFactsJson(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl));
+    return c.json(buildBrokerFactsJson(firmWithIabs, slug, ws.listings || [], ws.agents || [], baseUrl, isDemo));
   });
 
   /** Per-brokerage Google A2A Agent Card (agent.json). */
@@ -1195,7 +1362,7 @@ export function createBrokerRoutes(opts: {
     const isDemo = isDemoOrgId(orgId);
     await recordAnalyticsEvent(c, { orgId, eventType: "ai_agent_card", path: "/.well-known/agent.json", hintKind: "ai_agent" });
     if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
-    return c.json(buildBrokerAgentCard(ws.firm, slug, ws.listings || [], baseUrl));
+    return c.json(buildBrokerAgentCard(ws.firm, slug, ws.listings || [], baseUrl, isDemo));
   });
 
   /** Per-brokerage dynamic XML Sitemap. */
@@ -1555,6 +1722,15 @@ export function createBrokerRoutes(opts: {
       ...(((ws as { comparables?: BrokerComparableItem[] }).comparables || []).filter((cp) => !cp.archived_at && !seenCompIds.has(cp.id))),
     ];
 
+    const activeContacts = ((ws as { contacts?: BrokerCrmContact[] }).contacts || []);
+    const continuityAttestation = {
+      data_portability: "1-click full JSON & CSV export (/api/v1/broker/workspace/export, /api/v1/broker/commissions/export.csv, /api/v1/broker/workspace/calendar.ics)",
+      offline_seal_verification: "Apache-2.0 open-source @factlot/tools RFC 8785 + RFC 6962 Merkle + Ed25519 verifier runs 100% offline without FactLot servers",
+      signing_key_custody: "Per-organization sender Ed25519 keypair isolated in Cloud SQL internal_keystore with FORCE ROW LEVEL SECURITY",
+      infrastructure_resilience: "Google Cloud Run (us-east1) + PostgreSQL 17 automated point-in-time backups & TLS 1.3 / HSTS preload",
+      public_pricing_alignment: "$0 Starter Free · $49/seat/mo FactLot Pro · $599/mo Team & Brokerage (15 seats included)",
+    };
+
     const payload = {
       ok: true,
       org_id: ctx.orgId,
@@ -1566,6 +1742,9 @@ export function createBrokerRoutes(opts: {
       firm: ws.firm,
       listings: activeListings as unknown as Array<Record<string, unknown>>,
       agents: ws.agents as unknown as Array<Record<string, unknown>>,
+      contacts: activeContacts,
+      leasing_stages: BROKER_LEASING_STAGES,
+      continuity_attestation: continuityAttestation,
       inquiries: activeInquiries,
       deals: activeDeals as unknown as Array<Record<string, unknown>>,
       comparables: activeComparables,
@@ -1578,14 +1757,278 @@ export function createBrokerRoutes(opts: {
         draft_listings: activeListings.filter((l) => l.status === "draft").length,
         active_agents: ws.agents.filter((a) => a.active).length,
         public_agents: ws.agents.filter((a) => a.active && a.show_on_website).length,
+        crm_contacts: activeContacts.length,
         inbound_leads: activeInquiries.length,
         pending_drafts: ws.drafts.filter((d) => d.status === "pending").length,
         incoming_mandates: incomingMandates.filter((m) => (m as { status?: string }).status === "active").length,
         open_lois: investorLois.filter((l) => (l as { status?: string }).status === "submitted").length,
         comparables_count: activeComparables.length,
+        sale_comps_count: activeComparables.filter((c) => c.comp_kind === "sale").length,
+        lease_comps_count: activeComparables.filter((c) => c.comp_kind === "lease").length,
       },
     };
     return c.json(redactBrokerWorkspaceForRole(payload, ctx));
+  });
+
+  /** CRM Contacts & Companies Directory (`GET/POST /workspace/contacts`). */
+  r.get("/workspace/contacts", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Broker CRM Contacts",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+    return c.json({ ok: true, contacts: (ws as { contacts?: BrokerCrmContact[] }).contacts || [] });
+  });
+
+  r.post("/workspace/contacts", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.deals.write",
+      actionLabel: "add CRM contact",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const b = (await c.req.json().catch(() => ({}))) as Partial<BrokerCrmContact>;
+    const name = String(b.name ?? "").trim();
+    const company = String(b.company ?? "").trim();
+    const email = String(b.email ?? "").trim().toLowerCase();
+    if (!name || !company || !email.includes("@")) {
+      return c.json({ ok: false, error: "name, company, and valid email are required." }, 400);
+    }
+    const validRoleTypes = ["owner_client", "investor_buyer", "tenant_prospect", "lender", "co_broker"] as const;
+    const roleType = (validRoleTypes as readonly string[]).includes(String(b.role_type))
+      ? (b.role_type as BrokerCrmContact["role_type"])
+      : "investor_buyer";
+    const assignedAgent = (ws.agents || []).find((a) => a.id === b.assigned_agent_id) ?? ws.agents?.[0];
+    const contact: BrokerCrmContact = {
+      id: `cnt_${Date.now().toString(36)}`,
+      name,
+      title: String(b.title ?? "Principal").trim(),
+      company,
+      role_type: roleType,
+      email,
+      phone: String(b.phone ?? "").trim(),
+      assigned_agent_id: assignedAgent?.id ?? null,
+      assigned_agent_name: assignedAgent?.name ?? null,
+      linked_deal_id: b.linked_deal_id ? String(b.linked_deal_id).trim() : null,
+      last_touch_on: new Date().toISOString().slice(0, 10),
+      next_followup_on: b.next_followup_on ? String(b.next_followup_on).trim() : null,
+      notes: b.notes ? String(b.notes).trim() : null,
+      created_at: new Date().toISOString(),
+    };
+    const wsWithContacts = ws as typeof ws & { contacts?: BrokerCrmContact[] };
+    wsWithContacts.contacts = [contact, ...(wsWithContacts.contacts || [])];
+    await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", wsWithContacts);
+    return c.json({ ok: true, contact }, 201);
+  });
+
+  /** RFC 5545 Calendar Sync (`.ics`) for Broker Deal Close Dates, Feasibility Deadlines, 1031 & Listing Expirations. */
+  r.get("/workspace/calendar.ics", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Broker Calendar Feed",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    const events: Array<{ uid: string; date: string; summary: string; desc: string }> = [];
+    for (const d of (ws.deals || []).filter((x) => !x.archived_at)) {
+      const cd = d.contract_dates;
+      if (cd?.feasibility_ends_on) {
+        events.push({
+          uid: `${d.id}-feas@factlot.com`,
+          date: cd.feasibility_ends_on.replace(/-/g, ""),
+          summary: `[Feasibility Ends] ${d.title}`,
+          desc: `TXR-1801 Feasibility expiration for ${d.title} (${d.submarket}).`,
+        });
+      }
+      if (cd?.target_close_on) {
+        events.push({
+          uid: `${d.id}-close@factlot.com`,
+          date: cd.target_close_on.replace(/-/g, ""),
+          summary: `[Target Close] ${d.title}`,
+          desc: `Target closing / execution date for ${d.title} ($${Number(d.volume || 0).toLocaleString()}).`,
+        });
+      }
+      if (d.exchange_1031?.active && d.exchange_1031.identification_45_day_due_on) {
+        events.push({
+          uid: `${d.id}-1031-45d@factlot.com`,
+          date: d.exchange_1031.identification_45_day_due_on.replace(/-/g, ""),
+          summary: `[1031 45-Day ID Deadline] ${d.title}`,
+          desc: `IRC §1031 45-day replacement identification deadline.`,
+        });
+      }
+    }
+    for (const l of (ws.listings || []).filter((x) => !x.archived_at)) {
+      if (l.listing_agreement?.expires_on) {
+        events.push({
+          uid: `${l.id}-la-exp@factlot.com`,
+          date: l.listing_agreement.expires_on.replace(/-/g, ""),
+          summary: `[Listing Agreement Expiry] ${l.name}`,
+          desc: `Exclusive listing agreement expiration for ${l.name} (${l.record_id}).`,
+        });
+      }
+    }
+    for (const ct of ((ws as { contacts?: BrokerCrmContact[] }).contacts || [])) {
+      if (ct.next_followup_on && /^\d{4}-\d{2}-\d{2}$/.test(ct.next_followup_on)) {
+        events.push({
+          uid: `${ct.id}-fup@factlot.com`,
+          date: ct.next_followup_on.replace(/-/g, ""),
+          summary: `[CRM Follow-Up] ${ct.name} (${ct.company})`,
+          desc: ct.notes || `Scheduled CRM follow-up with ${ct.name}.`,
+        });
+      }
+    }
+
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//FactLot OS//Broker Deal & CRM Calendar//EN",
+      "CALSCALE:GREGORIAN",
+      `X-WR-CALNAME:${ws.firm.name} — FactLot Deal & CRM Deadlines`,
+    ];
+    for (const ev of events) {
+      if (!/^\d{8}$/.test(ev.date)) continue;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:${ev.uid}`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;VALUE=DATE:${ev.date}`,
+        `SUMMARY:${ev.summary.replace(/[\r\n]+/g, " ")}`,
+        `DESCRIPTION:${ev.desc.replace(/[\r\n]+/g, " ")}`,
+        "END:VEVENT",
+      );
+    }
+    lines.push("END:VCALENDAR");
+    return new Response(lines.join("\r\n"), {
+      status: 200,
+      headers: {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": `attachment; filename="${slugify(ws.firm.name)}-crm-calendar.ics"`,
+      },
+    });
+  });
+
+  /** Listing CSV / JSON Bulk Import (`POST /workspace/listings/import`) so nothing is keyed twice. */
+  r.post("/workspace/listings/import", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const check = guardMutation(ctx, {
+      allowDemoWrites: opts.allowDemoWrites,
+      requiredPermission: "crm.listings.draft",
+      actionLabel: "import listings",
+    });
+    if (!check.ok) return c.json(check.body, check.status);
+
+    const b = (await c.req.json().catch(() => ({}))) as {
+      csv_text?: string;
+      listings?: Array<Record<string, unknown>>;
+    };
+
+    let rawItems: Array<Record<string, unknown>> = Array.isArray(b.listings) ? b.listings : [];
+    if (!rawItems.length && typeof b.csv_text === "string" && b.csv_text.trim()) {
+      const lines = b.csv_text.trim().split(/\r?\n/).filter((ln) => ln.trim());
+      if (lines.length >= 2) {
+        const headers = lines[0]!.split(",").map((h) => h.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_"));
+        rawItems = lines.slice(1).map((ln) => {
+          const cols = ln.split(",").map((v) => v.trim().replace(/^"|"$/g, ""));
+          const obj: Record<string, unknown> = {};
+          headers.forEach((h, idx) => {
+            obj[h] = cols[idx] ?? "";
+          });
+          return obj;
+        });
+      }
+    }
+
+    if (!rawItems.length) {
+      return c.json({ ok: false, error: "Provide listings array or csv_text with header + >=1 row." }, 400);
+    }
+
+    const leadAgent = ws.agents?.[0];
+    const imported: BrokerWebsiteListing[] = [];
+    for (const item of rawItems.slice(0, 50)) {
+      const name = String(item.name ?? item.property_name ?? "").trim();
+      const address = String(item.address ?? "").trim();
+      if (!name || !address) continue;
+      const assetClassRaw = String(item.asset_class ?? "industrial").toLowerCase();
+      const assetClass: "industrial" | "office" | "retail" =
+        assetClassRaw.includes("office") ? "office" : assetClassRaw.includes("retail") ? "retail" : "industrial";
+      const listingTypeRaw = String(item.listing_type ?? "for_lease").toLowerCase();
+      const listingType: "for_lease" | "for_sale" = listingTypeRaw.includes("sale") ? "for_sale" : "for_lease";
+      const sfStr = String(item.sf ?? item.rentable_sf ?? "25,000 SF").trim();
+      const priceMain = String(item.price_main ?? item.asking_price ?? item.asking_rent ?? "Contact Advisor").trim();
+      const recordId = String(item.record_id ?? item.parcel_record_id ?? "").trim();
+      const lst: BrokerWebsiteListing = {
+        id: `lst_imp_${Date.now().toString(36)}_${imported.length}`,
+        slug: slugify(name),
+        name,
+        submarket: String(item.submarket ?? "Greater Houston").trim(),
+        address,
+        asset_class: assetClass,
+        listing_type: listingType,
+        badge: listingType === "for_sale" ? "For Sale (Draft Import)" : "For Lease (Draft Import)",
+        price_main: priceMain,
+        price_sub: String(item.price_sub ?? (listingType === "for_sale" ? "Reported Asking" : "NNN")).trim(),
+        sf: sfStr.toLowerCase().includes("sf") ? sfStr : `${sfStr} SF`,
+        area_basis: "rentable",
+        spec2_lbl: "Provenance",
+        spec2_val: recordId ? "HCAD Linked" : "Draft Import",
+        spec3_lbl: "Submarket",
+        spec3_val: String(item.submarket ?? "Houston").trim(),
+        record_id: recordId,
+        image: defaultListingImage(assetClass, listingType),
+        description: String(item.description ?? `${name} at ${address}. Imported to draft queue pending listing agreement check.`).trim(),
+        agent_id: leadAgent?.id ?? "ag1",
+        agent_name: leadAgent?.name ?? "Designated Broker",
+        agent_license: leadAgent?.license_number ?? ws.firm.trec_broker_license,
+        listing_agreement: { signed: Boolean(item.listing_agreement_signed) },
+        status: "draft",
+        published_at: null,
+        created_at: new Date().toISOString(),
+      };
+      imported.push(lst);
+    }
+
+    if (!imported.length) {
+      return c.json({ ok: false, error: "No valid rows with name and address found in import payload." }, 400);
+    }
+    ws.listings = [...imported, ...(ws.listings || [])];
+    await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
+    return c.json({ ok: true, imported_count: imported.length, listings: imported }, 201);
+  });
+
+  /** 1-Click Portable Brokerage Workspace Export & Continuity Bundle (`GET /workspace/export`). */
+  r.get("/workspace/export", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker"],
+      surfaceLabel: "Brokerage Full Data Export",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    return c.json({
+      ok: true,
+      schema: "factlot.workspace_export.broker.v1",
+      exported_at: new Date().toISOString(),
+      org_id: ctx.orgId,
+      is_demo: ctx.isDemo,
+      continuity_attestation: {
+        lock_in_free: true,
+        offline_verifier_package: "@factlot/tools (Apache-2.0)",
+        database_engine: "Cloud SQL PostgreSQL 17 with FORCE ROW LEVEL SECURITY",
+        signing_key_scope: "sender_organization_keypair",
+      },
+      firm: ws.firm,
+      agents: ws.agents,
+      contacts: (ws as { contacts?: BrokerCrmContact[] }).contacts || [],
+      deals: (ws.deals || []).filter((d) => !d.archived_at),
+      listings: (ws.listings || []).filter((l) => !l.archived_at),
+      comparables: (ws as { comparables?: BrokerComparableItem[] }).comparables || [],
+      inquiries: (ws.inquiries || []).filter((q) => !q.archived_at),
+    });
   });
 
   /** Accept an incoming Owner Listing Agreement / Mandate -> creates a persisted Deal in Broker Kanban. */
@@ -3010,23 +3453,333 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, leads });
   });
 
-  // ---- Commission Split Preview (pure deterministic, works even without DB) ----
+  // ---- Commission Split & Full Waterfall Preview (Co-Broke, Referral, Team & Annual Tiered Cap) ----
   r.post("/commissions/calculate", async (c) => {
     const b = (await c.req.json()) as {
-      firm_side_fee_cents: number;
+      gross_commission_cents?: number;
+      co_broke_pct_bps?: number;
+      referral_pct_bps?: number;
+      team_member_pct_bps?: number;
+      firm_side_fee_cents?: number;
       agent_pct_bps: number;
       cap_cents?: number | null;
       after_cap_pct_bps?: number | null;
       house_kept_ytd_cents?: number;
     };
+    const coBrokeBps = Math.max(0, Math.min(9000, Math.trunc(Number(b.co_broke_pct_bps ?? 0))));
+    const referralBps = Math.max(0, Math.min(5000, Math.trunc(Number(b.referral_pct_bps ?? 0))));
+    const teamBps = Math.max(0, Math.min(9000, Math.trunc(Number(b.team_member_pct_bps ?? 0))));
+
+    const hasGross = b.gross_commission_cents !== undefined && Number(b.gross_commission_cents) > 0;
+    const grossCents = hasGross
+      ? Math.max(0, Math.trunc(Number(b.gross_commission_cents)))
+      : Math.max(0, Math.trunc(Number(b.firm_side_fee_cents ?? 0)));
+    const coBrokeCents = hasGross ? Math.round((grossCents * coBrokeBps) / 10000) : 0;
+    const afterCoBrokeCents = Math.max(0, grossCents - coBrokeCents);
+    const referralCents = Math.round((afterCoBrokeCents * referralBps) / 10000);
+    const firmSideFeeCents = hasGross
+      ? Math.max(0, afterCoBrokeCents - referralCents)
+      : Math.max(0, Math.trunc(Number(b.firm_side_fee_cents ?? 0)) - referralCents);
+
     const out = computeCommissionSplit({
-      firmSideFeeCents: Number(b.firm_side_fee_cents ?? 0),
+      firmSideFeeCents,
       agentPctBps: Number(b.agent_pct_bps ?? 7000),
       capCents: b.cap_cents ?? null,
       afterCapPctBps: b.after_cap_pct_bps ?? null,
       houseKeptYtdCents: Number(b.house_kept_ytd_cents ?? 0),
     });
-    return c.json({ ok: true, split: out });
+    const teamMemberShareCents = Math.round((out.agentShareCents * teamBps) / 10000);
+    const primaryAgentNetCents = out.agentShareCents - teamMemberShareCents;
+
+    return c.json({
+      ok: true,
+      split: {
+        ...out,
+        grossCommissionCents: grossCents,
+        coBrokeCents,
+        referralCents,
+        firmSideFeeCents,
+        teamMemberShareCents,
+        primaryAgentNetCents,
+      },
+    });
+  });
+
+  /** Accounting / QuickBooks Commission Waterfall CSV Export (`GET /commissions/export.csv`). */
+  r.get("/commissions/export.csv", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker"],
+      surfaceLabel: "Commission Accounting Export",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    const leadAgent = ws.agents?.[0];
+    const agentBps = Math.round(Number(leadAgent?.split_pct ?? 75) * 100);
+    const capCents = leadAgent?.annual_cap_dollars ? Math.round(leadAgent.annual_cap_dollars * 100) : 2_500_000;
+    let runningHouseYtdCents = Math.round(Number(leadAgent?.ytd_house_dollars ?? 0) * 100);
+
+    const csvEsc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      [
+        "deal_id",
+        "deal_title",
+        "deal_side",
+        "stage",
+        "submarket",
+        "volume_usd",
+        "gross_fee_usd",
+        "co_broke_usd",
+        "firm_side_gci_usd",
+        "house_split_usd",
+        "agent_net_payout_usd",
+        "hit_annual_cap",
+        "assigned_advisor",
+      ].join(","),
+    ];
+
+    for (const d of (ws.deals || []).filter((x) => !x.archived_at)) {
+      const grossFeeCents = Math.round(Number(d.fee || 0) * 100);
+      const coopPct = Number(d.cooperating_broker?.coop_fee_pct ?? 0);
+      const totalRatePct = Number(d.commission_schedule?.rate_pct ?? 0);
+      const coopShareRatio = totalRatePct > 0 && coopPct > 0 ? Math.min(0.6, coopPct / totalRatePct) : 0;
+      const coBrokeCents = Math.round(grossFeeCents * coopShareRatio);
+      const firmSideCents = Math.max(0, grossFeeCents - coBrokeCents);
+      const sp = computeCommissionSplit({
+        firmSideFeeCents: firmSideCents,
+        agentPctBps: agentBps,
+        capCents,
+        afterCapPctBps: 9500,
+        houseKeptYtdCents: runningHouseYtdCents,
+      });
+      if (d.stage === "closed" || d.stage === "closing" || d.stage === "contract") {
+        runningHouseYtdCents += sp.houseShareCents;
+      }
+      rows.push(
+        [
+          csvEsc(d.id),
+          csvEsc(d.title),
+          csvEsc(d.deal_side || "sale_seller"),
+          csvEsc(d.stage),
+          csvEsc(d.submarket),
+          (Number(d.volume || 0)).toFixed(2),
+          (grossFeeCents / 100).toFixed(2),
+          (coBrokeCents / 100).toFixed(2),
+          (firmSideCents / 100).toFixed(2),
+          (sp.houseShareCents / 100).toFixed(2),
+          (sp.agentShareCents / 100).toFixed(2),
+          sp.hitCap ? "true" : "false",
+          csvEsc(leadAgent?.name || ws.firm.name),
+        ].join(","),
+      );
+    }
+
+    return new Response(rows.join("\r\n"), {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="${slugify(ws.firm.name)}-commissions.csv"`,
+      },
+    });
+  });
+
+  /**
+   * 10-Minute Deterministic Broker Price Opinion (BPO / CMA) Builder (`POST /bpo/build`).
+   * Computes BOTH As-Is and Stabilized indicated values with explicit lease-up cost deductions
+   * (downtime rent loss, TI $/SF, leasing commissions %, CapEx reserve), >= 3 comparables,
+   * and mandatory verbatim TREC 22 TAC §535.17(c) disclosure + ready-to-seal packet facts.
+   */
+  r.post("/bpo/build", async (c) => {
+    const { ctx, ws } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "10-Minute BPO Builder",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    const b = (await c.req.json().catch(() => ({}))) as {
+      property_name?: string;
+      parcel_record_id?: string;
+      asset_class?: string;
+      building_sf?: number;
+      in_place_occupied_sf?: number;
+      in_place_noi_dollars?: number;
+      stabilized_noi_dollars?: number;
+      as_is_cap_rate?: number;
+      stabilized_cap_rate?: number;
+      market_rent_psf_yr?: number;
+      downtime_months?: number;
+      ti_allowance_psf?: number;
+      leasing_commission_pct?: number;
+      lease_term_years?: number;
+      capex_reserve_annual_dollars?: number;
+      comp_ids?: string[];
+    };
+
+    const propertyName = String(b.property_name ?? "Portway Logistics Center — Bldg A").trim();
+    const parcelRecordId = String(b.parcel_record_id ?? "par_BDHND3J3CFSFE").trim();
+    const assetClass = String(b.asset_class ?? "industrial").toLowerCase();
+    const buildingSf = Math.max(1, Number(b.building_sf ?? 162288));
+    const occupiedSf = Math.min(buildingSf, Math.max(0, Number(b.in_place_occupied_sf ?? 68400)));
+    const vacantSf = Math.max(0, buildingSf - occupiedSf);
+    const inPlaceNoi = Number(b.in_place_noi_dollars ?? 673740);
+    const stabilizedNoi = Number(b.stabilized_noi_dollars ?? 1479430);
+    const stabilizedCap = Math.min(0.25, Math.max(0.02, Number(b.stabilized_cap_rate ?? 0.0625)));
+    const asIsCap = Math.min(0.25, Math.max(0.02, Number(b.as_is_cap_rate ?? stabilizedCap + 0.005)));
+    const capexReserve = Math.max(0, Number(b.capex_reserve_annual_dollars ?? Math.round(buildingSf * 0.25)));
+
+    const marketRentPsf = Math.max(0, Number(b.market_rent_psf_yr ?? 10.25));
+    const downtimeMonths = Math.max(0, Number(b.downtime_months ?? 6));
+    const tiPsf = Math.max(0, Number(b.ti_allowance_psf ?? 8.0));
+    const lcPct = Math.max(0, Math.min(20, Number(b.leasing_commission_pct ?? 6.0))) / 100;
+    const leaseTermYears = Math.max(1, Number(b.lease_term_years ?? 5));
+
+    // Deterministic @factlot/calc directCap runs
+    const stabCapOut = directCap({
+      noi: stabilizedNoi,
+      noi_basis: "stabilized",
+      cap_rate: stabilizedCap,
+      capex_reserve_annual: capexReserve,
+      area_sf: buildingSf,
+    });
+    const inPlaceCapOut = directCap({
+      noi: Math.max(1, inPlaceNoi),
+      noi_basis: "trailing_12",
+      cap_rate: asIsCap,
+      capex_reserve_annual: capexReserve,
+      area_sf: buildingSf,
+    });
+
+    const stabilizedValue = Math.round(
+      Number((stabCapOut.value as { stabilized_value?: number; as_is_value?: number }).stabilized_value ??
+        (stabCapOut.value as { as_is_value?: number }).as_is_value ??
+        (stabilizedNoi - capexReserve) / stabilizedCap),
+    );
+    const stabilizedPsf = Number((stabilizedValue / buildingSf).toFixed(2));
+
+    // Lease-up cost deductions to bridge Stabilized -> Residual As-Is
+    const downtimeRentLoss = Math.round(vacantSf * marketRentPsf * (downtimeMonths / 12));
+    const tiCost = Math.round(vacantSf * tiPsf);
+    const lcCost = Math.round(vacantSf * marketRentPsf * leaseTermYears * lcPct);
+    const totalLeaseUpCost = downtimeRentLoss + tiCost + lcCost;
+
+    const residualAsIsValue = Math.max(0, stabilizedValue - totalLeaseUpCost);
+    const directInPlaceValue = Math.round(
+      Number((inPlaceCapOut.value as { as_is_value?: number; stabilized_value?: number }).as_is_value ??
+        (inPlaceCapOut.value as { stabilized_value?: number }).stabilized_value ??
+        Math.max(0, inPlaceNoi - capexReserve) / asIsCap),
+    );
+    const indicatedAsIsValue = residualAsIsValue;
+    const indicatedAsIsPsf = Number((indicatedAsIsValue / buildingSf).toFixed(2));
+
+    // Load >= 3 comps from firm's vault (DB + workspace seed)
+    let allComps: BrokerComparableItem[] = [...(((ws as { comparables?: BrokerComparableItem[] }).comparables || []))];
+    if (opts.appPool) {
+      await withOrg(opts.appPool, ctx.orgId, async (db) => {
+        const cRes = await db.query<Record<string, unknown>>(
+          "SELECT * FROM app.broker_comparables WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 50",
+        );
+        const dbMapped = cRes.rows.map(mapDbCompRow);
+        const ids = new Set(dbMapped.map((x) => x.id));
+        allComps = [...dbMapped, ...allComps.filter((x) => !ids.has(x.id))];
+      }).catch(() => {});
+    }
+
+    const requestedIds = Array.isArray(b.comp_ids) && b.comp_ids.length ? new Set(b.comp_ids) : null;
+    let selectedComps = requestedIds
+      ? allComps.filter((cp) => requestedIds.has(cp.id))
+      : allComps.filter((cp) => cp.comp_kind === "sale" && cp.asset_class.toLowerCase() === assetClass);
+    if (selectedComps.length < 3) {
+      const extras = allComps.filter((cp) => !selectedComps.some((s) => s.id === cp.id));
+      selectedComps = [...selectedComps, ...extras].slice(0, Math.max(3, selectedComps.length));
+    }
+
+    const salePsfs = selectedComps
+      .map((cp) => cp.price_psf_dollars)
+      .filter((v): v is number => typeof v === "number" && v > 0)
+      .sort((a, b) => a - b);
+    const compMedianPsf = salePsfs.length
+      ? salePsfs[Math.floor(salePsfs.length / 2)]!
+      : stabilizedPsf;
+
+    return c.json({
+      ok: true,
+      formula: "calc.direct_cap@1",
+      trec_bpo_disclosure: TREC_BPO_CMA_STATEMENT,
+      subject: {
+        property_name: propertyName,
+        parcel_record_id: parcelRecordId,
+        asset_class: assetClass,
+        building_sf: buildingSf,
+        in_place_occupied_sf: occupiedSf,
+        in_place_occupancy_pct: Number(((occupiedSf / buildingSf) * 100).toFixed(1)),
+        vacant_sf: vacantSf,
+      },
+      as_is: {
+        in_place_noi_dollars: inPlaceNoi,
+        as_is_cap_rate: asIsCap,
+        direct_in_place_cap_value_dollars: directInPlaceValue,
+        stabilized_less_leaseup_value_dollars: residualAsIsValue,
+        indicated_as_is_value_dollars: indicatedAsIsValue,
+        indicated_as_is_psf_dollars: indicatedAsIsPsf,
+      },
+      lease_up_costs: {
+        vacant_sf: vacantSf,
+        downtime_months: downtimeMonths,
+        market_rent_psf_yr: marketRentPsf,
+        downtime_rent_loss_dollars: downtimeRentLoss,
+        ti_allowance_psf: tiPsf,
+        ti_cost_dollars: tiCost,
+        leasing_commission_pct: Number((lcPct * 100).toFixed(2)),
+        leasing_commission_dollars: lcCost,
+        total_lease_up_deduction_dollars: totalLeaseUpCost,
+      },
+      stabilized: {
+        stabilized_noi_dollars: stabilizedNoi,
+        capex_reserve_annual_dollars: capexReserve,
+        stabilized_cap_rate: stabilizedCap,
+        indicated_stabilized_value_dollars: stabilizedValue,
+        indicated_stabilized_psf_dollars: stabilizedPsf,
+      },
+      comparables_summary: {
+        comp_count: selectedComps.length,
+        meets_three_comp_minimum: selectedComps.length >= 3,
+        sale_comp_median_psf_dollars: compMedianPsf,
+        comparables: selectedComps,
+      },
+      ready_packet_draft: {
+        packet_type: "listing_pitch",
+        title: `${propertyName} — Broker Price Opinion (As-Is $${(indicatedAsIsValue / 1e6).toFixed(2)}M / Stabilized $${(stabilizedValue / 1e6).toFixed(2)}M)`,
+        parcel_record_id: parcelRecordId,
+        facts: [
+          {
+            label: "Building Rentable Area",
+            value: buildingSf,
+            unit: "SF",
+            honest_label: "public_record",
+            source_citation: `HCAD Certified Roll (${parcelRecordId})`,
+          },
+          {
+            label: "Indicated As-Is BPO Price (Stabilized Less Lease-Up)",
+            value: indicatedAsIsValue,
+            unit: "USD",
+            honest_label: "calculated",
+            formula: "calc.direct_cap@1",
+            input_labels: ["reported"],
+            source_citation: `Stabilized $${stabilizedValue.toLocaleString()} less $${totalLeaseUpCost.toLocaleString()} lease-up deductions`,
+          },
+          {
+            label: "Indicated Stabilized BPO Price",
+            value: stabilizedValue,
+            unit: "USD",
+            honest_label: "calculated",
+            formula: "calc.direct_cap@1",
+            input_labels: ["reported"],
+            source_citation: `Direct Cap on $${stabilizedNoi.toLocaleString()} stabilized NOI @ ${(stabilizedCap * 100).toFixed(2)}% cap`,
+          },
+        ],
+      },
+    });
   });
 
   // ---- AI Agent Draft Approval Queue (Draft-First Autonomy) ----

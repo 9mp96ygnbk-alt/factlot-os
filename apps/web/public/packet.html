@@ -372,6 +372,27 @@
     const params = new URLSearchParams(window.location.search);
     const pathParts = window.location.pathname.split("/").filter(Boolean);
     const rawToken = params.get("t") || (pathParts[0] === "p" && pathParts[1] ? pathParts[1] : "");
+    const verifyPacketId = params.get("verify") || "";
+    const verifyVersion = params.get("v") || "";
+    const SESSION_PROOF_KEY = rawToken ? `factlot_pkt_proof_${rawToken.slice(0, 16)}` : "";
+
+    function getSessionRecipientProof() {
+      if (!SESSION_PROOF_KEY) return "";
+      try {
+        return sessionStorage.getItem(SESSION_PROOF_KEY) || "";
+      } catch {
+        return "";
+      }
+    }
+
+    function setSessionRecipientProof(proof) {
+      if (!SESSION_PROOF_KEY || !proof) return;
+      try {
+        sessionStorage.setItem(SESSION_PROOF_KEY, proof);
+      } catch {
+        // ignore storage restrictions
+      }
+    }
 
     let currentState = null;
 
@@ -691,9 +712,12 @@
       }
       card.style.display = "block";
 
-      if (rcp.email_verified) {
-        document.getElementById("otp-status-lbl").innerHTML = `<strong style="color:#6ee7b7">✓ Email Verified</strong> (${esc(rcp.recipient_email_masked)})`;
+      if (rcp.email_verified && rcp.viewer_session_verified !== false) {
+        document.getElementById("otp-status-lbl").innerHTML = `<strong style="color:#6ee7b7">✓ Session Email Verified</strong> (${esc(rcp.recipient_email_masked)})`;
         document.getElementById("otp-controls").style.display = "none";
+      } else {
+        document.getElementById("otp-status-lbl").innerHTML =
+          `Viewing via capability link for <strong>${esc(rcp.recipient_email_masked)}</strong> <span class="muted">(unverified browser session — verify 6-digit email code to bind identity)</span>`;
       }
 
       if (data.is_demo_showcase) {
@@ -1309,18 +1333,19 @@
         )
         .join("");
 
-      // Persistent Print / PDF Seal Certificate Footer
+      // Persistent Print / PDF Seal Certificate Footer (NEVER prints capability token `?t=` — prints token-free Public Seal Verify URL!)
       const footerTitle = document.getElementById("footer-seal-title");
       const footerMeta = document.getElementById("footer-seal-meta");
       const footerMatrix = document.getElementById("footer-seal-matrix");
       if (footerTitle && footerMeta && footerMatrix) {
+        const publicVerifyUrl = `${window.location.origin}/packet.html?verify=${encodeURIComponent(pkt.id)}&v=${encodeURIComponent(ver.version)}`;
         footerTitle.textContent = `${pkt.title} — Version v${ver.version} (Sealed ${ver.sealed_at || ver.as_of_date})`;
         footerMeta.innerHTML =
-          `Packet ID: <strong>${esc(pkt.id)}</strong> &middot; Key ID: <strong>${esc(ver.signature?.key_id || "factlot-ed25519")}</strong><br/>` +
+          `Packet ID: <strong>${esc(pkt.id)}</strong> &middot; Sender Key ID: <strong>${esc(ver.signature?.key_id || "factlot-ed25519")}</strong><br/>` +
           `RFC 6962 Merkle Root: ${esc(ver.merkle_root || "—")}<br/>` +
           `Envelope SHA-256: ${esc(ver.envelope_digest || "—")}` +
           (data.audit_chain?.head ? `<br/>Audit Event Chain Head (SHA-256): ${esc(data.audit_chain.head)}` : "") +
-          `<br/>Verify URL: ${esc(window.location.href)}`;
+          `<br/>Public Seal Verify URL (Token-Free): ${esc(publicVerifyUrl)}`;
         footerMatrix.innerHTML = buildSealFingerprintSvg(ver.merkle_root || ver.envelope_digest || pkt.id);
       }
     }
@@ -1435,10 +1460,87 @@
         window.alert(j.error || "Invalid code");
         return;
       }
+      if (j.viewer_session_proof) setSessionRecipientProof(j.viewer_session_proof);
       await loadPacket();
     });
 
+    async function renderPublicSealCertificate(cert) {
+      document.getElementById("loading-state").style.display = "none";
+      document.getElementById("packet-root").style.display = "block";
+      const pkt = cert.packet;
+      const seal = cert.seal;
+      document.title = `${pkt.title} — Public Seal Certificate (v${seal.version})`;
+
+      document.getElementById("pkt-kicker").textContent = `PUBLIC SEAL CERTIFICATE (TOKEN-FREE) · ${String(pkt.packet_type).replace(/_/g, " ").toUpperCase()}`;
+      document.getElementById("pkt-title").textContent = pkt.title;
+      document.getElementById("pkt-meta").innerHTML =
+        `Issued by <strong>${esc(pkt.org_name)}</strong> &middot; Sealed by ${esc(seal.sealed_by_name)} (${esc(seal.sealed_by_role)}) &middot; As of <span class="mono">${esc(seal.as_of_date)}</span>`;
+      document.getElementById("pkt-version-pill").textContent = `Version v${seal.version}`;
+      document.getElementById("pkt-status-pill").textContent = `Status: ${pkt.status}`;
+      document.getElementById("pkt-recipient-meta").textContent = "Token-Free Public Seal Verification (Confidential Fact Leaves Excluded)";
+      document.getElementById("pkt-purpose").textContent =
+        "This public seal verification certificate verifies the packet's RFC 6962 Merkle root, SHA-256 package & envelope digests, and sender organization's Ed25519 cryptographic signatures without exposing any recipient capability token.";
+
+      document.getElementById("seal-merkle").textContent = seal.merkle_root || "—";
+      document.getElementById("seal-pkg-digest").textContent = seal.package_digest || "—";
+      document.getElementById("seal-env-digest").textContent = seal.envelope_digest || "—";
+      document.getElementById("seal-pubkey").textContent = `${seal.key_id} · ${seal.sender_public_key}`;
+      document.getElementById("seal-display-match").textContent = "Token-free certificate mode (no confidential leaves exposed)";
+      document.getElementById("seal-audit-chain").textContent = cert.audit_chain?.head
+        ? `Verified (${cert.audit_chain.count || 0} events · head ${String(cert.audit_chain.head).slice(0, 16)}…)`
+        : "—";
+
+      const pubKey = seal.sender_public_key;
+      const pkgSigOk = seal.package_signature?.value
+        ? await verifyEd25519(pubKey, seal.package_signature.value, "factlot.fact_package.v1:" + seal.package_digest)
+        : false;
+      const envSigOk = seal.envelope_signature?.value
+        ? await verifyEd25519(pubKey, seal.envelope_signature.value, (seal.envelope_signature.signing_prefix || "factlot.packet_envelope.v1:") + seal.envelope_digest)
+        : false;
+
+      const headline = document.getElementById("verify-headline");
+      const badge = document.getElementById("verify-badge");
+      const detail = document.getElementById("verify-detail");
+      if (pkgSigOk && envSigOk) {
+        headline.textContent = `Sender Organization Ed25519 Seal Verified in Browser (${pkt.org_name})`;
+        badge.className = "pill pill-public_record";
+        badge.textContent = "Sender Seal Valid ✓";
+        detail.textContent = `WebCrypto verified both Ed25519 signatures (key ${seal.key_id}) against ${pkt.org_name}'s public key over Package Digest ${seal.package_digest.slice(0, 16)}… and Envelope Digest ${seal.envelope_digest.slice(0, 16)}….`;
+      } else {
+        headline.textContent = "Public Seal Signature Check Failed";
+        badge.className = "pill";
+        badge.textContent = "Seal Mismatch ✕";
+      }
+      document.getElementById("decision-card").style.display = "none";
+      document.getElementById("facts-card").style.display = "none";
+      document.getElementById("nda-card").style.display = "none";
+    }
+
     async function loadPacket() {
+      if (!rawToken && verifyPacketId) {
+        try {
+          const verPath = verifyVersion
+            ? `/api/v1/packets/verify-seal/${encodeURIComponent(verifyPacketId)}/${encodeURIComponent(verifyVersion)}`
+            : `/api/v1/packets/verify-seal/${encodeURIComponent(verifyPacketId)}`;
+          const res = await fetch(verPath);
+          const j = await res.json();
+          if (!res.ok || !j.ok) {
+            document.getElementById("loading-state").style.display = "none";
+            const err = document.getElementById("error-state");
+            err.style.display = "block";
+            err.innerHTML = `<div class="kicker">Seal Certificate Not Found</div><h2>${esc(j.error || "Unknown packet ID or version")}</h2>`;
+            return;
+          }
+          await renderPublicSealCertificate(j);
+          return;
+        } catch (e) {
+          document.getElementById("loading-state").style.display = "none";
+          const err = document.getElementById("error-state");
+          err.style.display = "block";
+          err.innerHTML = `<h2>Network error verifying seal</h2><p class="muted">${esc(e.message)}</p>`;
+          return;
+        }
+      }
       if (!rawToken) {
         document.getElementById("loading-state").style.display = "none";
         const err = document.getElementById("error-state");
@@ -1446,7 +1548,7 @@
         err.innerHTML = `
           <div class="kicker">FactLot Packet Showcase</div>
           <h2>Select a Live Sealed FactLot Packet to Inspect</h2>
-          <p class="muted">No token was provided in the URL. Open one of the 3 live cryptographically sealed Houston CRE packets below:</p>
+          <p class="muted">No token was provided in the URL. Open one of the 3 live cryptographically sealed Houston CRE packets below (AI fetch agents can also read <code>/p/&lt;token&gt;</code> directly without JavaScript):</p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
             <a class="btn btn-gold" href="/packet.html?t=demo_pitch_portway_v1">1. Portway Logistics Center — Disposition Pitch &amp; $23.04M BPO</a>
             <a class="btn" href="/packet.html?t=demo_estoppel_sabine_v1">2. Suite 100 Tenant Lease Estoppel (v1 &rarr; v2 Diff)</a>
@@ -1456,7 +1558,9 @@
         return;
       }
       try {
-        const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}`);
+        const proof = getSessionRecipientProof();
+        const headers = proof ? { "X-FactLot-Recipient-Proof": proof } : {};
+        const res = await fetch(`/api/v1/packets/open/${encodeURIComponent(rawToken)}`, { headers });
         const j = await res.json();
         if (!res.ok || !j.ok) {
           document.getElementById("loading-state").style.display = "none";

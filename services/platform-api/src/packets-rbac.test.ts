@@ -1089,3 +1089,160 @@ describe("6. Houston CRE Broker Deep Dive Regression Suite (2026 IABS 1-2, Conci
     assert.ok(first.events.length >= 4 && first.events[0]!.prev_event_hash === "GENESIS");
   });
 });
+
+describe("7. Security Review (#1–#10), Fetch-Agent Packet SSR, Per-Org Sender Keys & A+ Workflows", () => {
+  const demoApp = createPlatformApp({ allowDemoWrites: false });
+
+  it("hides vendor sales arrays on anonymous /growth/summary and requires auth on /growth/alerts (Finding #1)", async () => {
+    const sumRes = await demoApp.request("http://localhost/api/v1/growth/summary");
+    assert.equal(sumRes.status, 200);
+    const sumJson = (await sumRes.json()) as Record<string, unknown>;
+    assert.equal(sumJson.scope, "public_catalog_only");
+    assert.equal(sumJson.pql_accounts, undefined);
+    assert.equal(sumJson.founder_alerts, undefined);
+    assert.equal(sumJson.subscriptions, undefined);
+    assert.equal(sumJson.briefings, undefined);
+    assert.equal(sumJson.api_keys, undefined);
+
+    const alertsRes = await demoApp.request("http://localhost/api/v1/growth/alerts");
+    assert.equal(alertsRes.status, 401);
+  });
+
+  it("never shows anonymous viewers as email_verified, serves token-free public seal certificates, and signs packets per sender org (Finding #3 & A+)", async () => {
+    const pitch = (await (await demoApp.request("http://localhost/api/v1/packets/open/demo_pitch_portway_v1")).json()) as {
+      recipient: { email_verified: boolean; viewer_session_verified: boolean };
+      sender_public_key: string;
+      version: { signature: { key_id: string; signer_scope: string; public_key: string } };
+    };
+    const est = (await (await demoApp.request("http://localhost/api/v1/packets/open/demo_estoppel_sabine_v1")).json()) as {
+      recipient: { email_verified: boolean };
+      sender_public_key: string;
+      version: { signature: { key_id: string; public_key: string } };
+    };
+    const tax = (await (await demoApp.request("http://localhost/api/v1/packets/open/demo_tax_energy_v1")).json()) as {
+      recipient: { email_verified: boolean };
+      sender_public_key: string;
+      version: { signature: { key_id: string; public_key: string } };
+    };
+
+    assert.equal(pitch.recipient.email_verified, false, "Anonymous showcase viewer must never appear Email Verified");
+    assert.equal(est.recipient.email_verified, false);
+    assert.equal(tax.recipient.email_verified, false);
+
+    // Distinct sender Ed25519 keys per organization!
+    assert.notEqual(pitch.sender_public_key, est.sender_public_key, "Brokerage and Owner orgs must sign with distinct Ed25519 keys");
+    assert.notEqual(est.sender_public_key, tax.sender_public_key, "Owner and Tax orgs must sign with distinct Ed25519 keys");
+    assert.equal(pitch.version.signature.signer_scope, "sender_organization");
+
+    // Token-free public seal verification endpoint (for PDF print footer)
+    const certRes = await demoApp.request("http://localhost/api/v1/packets/verify-seal/pkt_demo_pitch_portway/1");
+    assert.equal(certRes.status, 200);
+    const certJson = (await certRes.json()) as {
+      ok: boolean;
+      capability_token_exposed: boolean;
+      confidential_facts_included: boolean;
+      signature_valid: boolean;
+      seal: { sender_public_key: string; merkle_root: string };
+    };
+    assert.equal(certJson.ok, true);
+    assert.equal(certJson.capability_token_exposed, false);
+    assert.equal(certJson.confidential_facts_included, false);
+    assert.equal(certJson.signature_valid, true);
+    assert.equal(certJson.seal.sender_public_key, pitch.sender_public_key);
+  });
+
+  it("serves fetch-accessible SSR HTML and content-negotiated JSON on /p/:token and aligns facts.json ai_use", async () => {
+    const htmlRes = await demoApp.request("http://localhost/p/demo_pitch_portway_v1", {
+      headers: { accept: "text/html" },
+    });
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.ok(html.includes("application/ld+json"));
+    assert.ok(html.includes("Portway Logistics Center"));
+    assert.ok(html.includes("RFC 6962 Merkle Root:"));
+
+    const jsonRes = await demoApp.request("http://localhost/p/demo_pitch_portway_v1?format=json");
+    assert.equal(jsonRes.status, 200);
+    const j = (await jsonRes.json()) as { ok: boolean; packet: { id: string } };
+    assert.equal(j.ok, true);
+    assert.equal(j.packet.id, "pkt_demo_pitch_portway");
+
+    const factsRes = await demoApp.request("http://localhost/api/v1/broker/public-site/facts.json?slug=bayou-commercial");
+    const facts = (await factsRes.json()) as { rights: { ai_use: string } };
+    const agentRes = await demoApp.request("http://localhost/api/v1/broker/public-site/agent.json?slug=bayou-commercial");
+    const card = (await agentRes.json()) as { rights: { ai_use: string }; authentication: { schemes: string[] } };
+    assert.equal(facts.rights.ai_use, "permitted_sandbox_evaluation");
+    assert.equal(card.rights.ai_use, "permitted_sandbox_evaluation");
+    assert.ok(card.authentication.schemes.includes("ApiKey"));
+  });
+
+  it("builds 10-minute As-Is vs Stabilized BPO, exports commission CSV & .ics, and imports Yardi/CSV rent rolls", async () => {
+    const broker = appAs("broker", "00000000-0000-4000-8000-000000000077", "broker@firm77.example");
+    const bpoRes = await broker.request("http://localhost/api/v1/broker/bpo/build", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        property_name: "Portway Logistics Center — Bldg A",
+        parcel_record_id: "par_BDHND3J3CFSFE",
+        building_sf: 162288,
+        in_place_occupied_sf: 68400,
+        in_place_noi_dollars: 673740,
+        stabilized_noi_dollars: 1480572,
+        stabilized_cap_rate: 0.0625,
+        downtime_months: 6,
+        ti_allowance_psf: 8,
+        leasing_commission_pct: 6,
+      }),
+    });
+    assert.equal(bpoRes.status, 200);
+    const bpo = (await bpoRes.json()) as {
+      ok: boolean;
+      trec_bpo_disclosure: string;
+      as_is: { indicated_as_is_value_dollars: number };
+      stabilized: { indicated_stabilized_value_dollars: number };
+      lease_up_costs: { total_lease_up_deduction_dollars: number };
+    };
+    assert.equal(bpo.ok, true);
+    assert.ok(bpo.trec_bpo_disclosure.includes("Uniform Standards of Professional Appraisal Practice"));
+    assert.ok(bpo.stabilized.indicated_stabilized_value_dollars > bpo.as_is.indicated_as_is_value_dollars);
+    assert.ok(bpo.lease_up_costs.total_lease_up_deduction_dollars > 1_000_000);
+
+    const csvRes = await demoApp.request("http://localhost/api/v1/broker/commissions/export.csv");
+    assert.equal(csvRes.status, 200);
+    assert.ok((await csvRes.text()).includes("firm_side_gci_usd"));
+
+    const icsRes = await demoApp.request("http://localhost/api/v1/broker/workspace/calendar.ics");
+    assert.equal(icsRes.status, 200);
+    assert.ok((await icsRes.text()).includes("BEGIN:VCALENDAR"));
+
+    const owner = appAs("owner", "00000000-0000-4000-8000-000000000078", "owner@firm78.example");
+    const impRes = await owner.request("http://localhost/api/v1/owner/workspace/import-rent-roll", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        source_system: "yardi",
+        csv_text: [
+          "Property,Suite,Tenant,Rentable SF,Monthly Base Rent,Lease Start,Lease End,Option Notice,Security Deposit,Lease Type",
+          "Portway Logistics Center,Suite 100,Sabine River Industrial Supply Inc.,68400,56145,2022-07-01,2031-06-30,2030-09-30,62500,NNN",
+          "Portway Logistics Center,Suite 200,Gulf Coast Cold Logistics LLC,93888,80196,2027-04-01,2034-03-31,2033-06-30,85000,NNN",
+        ].join("\n"),
+      }),
+    });
+    assert.equal(impRes.status, 201);
+    const impJson = (await impRes.json()) as {
+      ok: boolean;
+      imported_count: number;
+      workspace: { summary: { occupied_sf: number }; tax_history: unknown[]; alerts: unknown[] };
+    };
+    assert.equal(impJson.ok, true);
+    assert.equal(impJson.imported_count, 2);
+    assert.ok(impJson.workspace.summary.occupied_sf >= 162288);
+    assert.ok(impJson.workspace.tax_history.length >= 3);
+    assert.ok(impJson.workspace.alerts.length >= 2);
+  });
+
+  it("returns explicit JSON 404 on unknown /api/* routes (Finding #10)", async () => {
+    const res = await demoApp.request("http://localhost/api/v1/does-not-exist");
+    assert.equal(res.status, 404);
+  });
+});

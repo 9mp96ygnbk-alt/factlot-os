@@ -39,6 +39,18 @@ export function guardMutation(
     actionLabel?: string;
   } = {},
 ): GuardCheckResult {
+  if (ctx.forbiddenRequestedOrgId) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        ok: false,
+        code: "FORBIDDEN_ORG_MEMBERSHIP",
+        error: `Forbidden: authenticated user is not an active member of requested X-FactLot-Org-Id "${ctx.forbiddenRequestedOrgId}".`,
+      },
+    };
+  }
+
   if (ctx.isDemo && !opts.allowDemoWrites) {
     return {
       ok: false,
@@ -92,6 +104,18 @@ export function guardWorkspaceRead(
     surfaceLabel: string;
   },
 ): GuardCheckResult {
+  if (ctx.forbiddenRequestedOrgId) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        ok: false,
+        code: "FORBIDDEN_ORG_MEMBERSHIP",
+        error: `Forbidden: authenticated user is not an active member of requested X-FactLot-Org-Id "${ctx.forbiddenRequestedOrgId}".`,
+      },
+    };
+  }
+
   if (ctx.isDemo) return { ok: true };
 
   if (opts.allowedRoles && !opts.allowedRoles.includes(ctx.role)) {
@@ -130,6 +154,18 @@ export function guardPacketAction(
   action: "draft" | "seal" | "send" | "approve",
   opts: { allowDemoWrites?: boolean } = {},
 ): GuardCheckResult {
+  if (ctx.forbiddenRequestedOrgId) {
+    return {
+      ok: false,
+      status: 403,
+      body: {
+        ok: false,
+        code: "FORBIDDEN_ORG_MEMBERSHIP",
+        error: `Forbidden: authenticated user is not an active member of requested X-FactLot-Org-Id "${ctx.forbiddenRequestedOrgId}".`,
+      },
+    };
+  }
+
   if (ctx.isDemo && !opts.allowDemoWrites) {
     return {
       ok: false,

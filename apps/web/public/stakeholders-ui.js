@@ -365,7 +365,7 @@
               <tr>
                 <td><strong>${esc(l.listing_name)}</strong><div class="muted" style="font-size:0.74rem">${esc(l.investor_name)} · ${esc(l.investor_firm)}</div></td>
                 <td class="num"><strong>${fmtUsdCents(l.offer_price_cents)}</strong><div class="muted" style="font-size:0.72rem">EM: ${fmtUsdCents(l.earnest_money_cents)}</div></td>
-                <td><span class="tag">${esc(l.financing_type || "Reported")}</span><div class="muted" style="font-size:0.72rem">${l.feasibility_days ?? l.diligence_days ?? "—"}d Feasibility / ${l.closing_days ?? "—"}d Close</div></td>
+                <td><span class="tag">${esc(l.financing_type || "Reported")}</span><div class="muted" style="font-size:0.72rem">${esc(l.feasibility_days ?? l.diligence_days ?? "—")}d Feasibility / ${esc(l.closing_days ?? "—")}d Close</div></td>
                 <td><span class="tag ${converted ? "green" : "gold"}">${esc(l.status.replace(/_/g, " "))}</span></td>
                 <td>
                   ${

@@ -164,14 +164,26 @@ export function createPlatformApp(opts: PlatformServerOpts = {}) {
       allowDemoWrites,
     }),
   );
-  app.route(
-    "/api/v1/packets",
-    createPacketRoutes({
-      appPool,
-      firebaseProjectId: opts.firebaseProjectId,
-      testBypassAuth: opts.testBypassAuth,
-      allowDemoWrites,
-    }),
+  const packetRoutes = createPacketRoutes({
+    appPool,
+    firebaseProjectId: opts.firebaseProjectId,
+    testBypassAuth: opts.testBypassAuth,
+    allowDemoWrites,
+  });
+  app.route("/api/v1/packets", packetRoutes);
+
+  // Fetch-agent & browser SSR / JSON short-links (`/p/:token`)
+  app.get("/p/:token", (c) => {
+    const token = c.req.param("token");
+    const u = new URL(c.req.url);
+    u.pathname = `/ssr/${encodeURIComponent(token)}`;
+    const forwarded = new Request(u.toString(), c.req.raw);
+    return packetRoutes.fetch(forwarded);
+  });
+
+  // Explicit JSON 404 for unknown `/api/*` routes (Finding #10)
+  app.all("/api/*", (c) =>
+    c.json({ ok: false, code: "NOT_FOUND", error: `API endpoint not found: ${c.req.method} ${new URL(c.req.url).pathname}` }, 404),
   );
 
   // Custom-domain SSR brokerage websites (explicit `/site` prefix OR Host-header root dispatch)

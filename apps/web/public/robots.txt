@@ -1,10 +1,22 @@
 # FactLot Application & Demo Sandbox Host — robots.txt
-# Production marketing pages live at https://factlot.com; demo workspaces,
-# sample brokerage templates, and zero-account packet tokens are non-indexable.
+# Production marketing pages live at https://factlot.com.
+# Demo HTML views carry X-Robots-Tag: noindex so search engines do not index
+# sample showcase pages, while machine-readable AI feeds, statutory TREC IABS
+# notices, OpenAPI/MCP discovery, and sealed packet endpoints are open to
+# compliant AI fetch tools and compliance verifiers.
 User-agent: *
+Allow: /api/v1/broker/public-site/
+Allow: /api/v1/packets/open/
+Allow: /api/v1/packets/verify-seal/
+Allow: /api/v1/packets/public-key
+Allow: /p/
+Allow: /llms.txt
+Allow: /openapi.json
+Allow: /openapi-3.0.json
+Allow: /.well-known/
+Allow: /v1/providers/
 Disallow: /broker-site.html
 Disallow: /packet.html
-Disallow: /p/
 Disallow: /demo/
 Disallow: /demos.html
 Disallow: /api/

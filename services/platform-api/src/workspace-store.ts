@@ -43,6 +43,7 @@ export interface WorkspaceRequestContext {
   displayName: string | null;
   isDemo: boolean;
   org: UserOrgSummary | null;
+  forbiddenRequestedOrgId?: string | null;
 }
 
 const memoryFallback = new Map<string, unknown>();
@@ -125,7 +126,25 @@ export async function resolveWorkspaceContext(
   try {
     const claims = await verifyFirebaseToken(token, projectId);
     const { user, orgs } = await listUserOrgsFromDb(appPool, claims.uid);
-    const requestedOrgId = req.headers.get("x-factlot-org-id") ?? claims.orgId ?? "";
+    const explicitHeaderOrg = (req.headers.get("x-factlot-org-id") ?? "").trim();
+    const requestedOrgId = explicitHeaderOrg || claims.orgId || "";
+
+    // Fail-closed cross-tenant header check: if client explicitly supplies X-FactLot-Org-Id for a non-demo org
+    // and the authenticated user is NOT an active member of that org, mark forbiddenRequestedOrgId!
+    if (explicitHeaderOrg && !isDemoOrgId(explicitHeaderOrg) && !orgs.some((o) => o.org_id === explicitHeaderOrg)) {
+      return {
+        orgId: defaultDemoOrgId,
+        role: defaultDemoRole,
+        userId: user?.id ?? null,
+        firebaseUid: claims.uid,
+        email: claims.email,
+        emailVerified: claims.emailVerified === true,
+        displayName: user?.display_name ?? claims.email,
+        isDemo: false,
+        org: null,
+        forbiddenRequestedOrgId: explicitHeaderOrg,
+      };
+    }
 
     // Explicit org match first, then preferred org kind, then first org
     const chosen =

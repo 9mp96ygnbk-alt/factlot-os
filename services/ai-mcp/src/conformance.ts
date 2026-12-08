@@ -440,7 +440,7 @@ export function runFetchTool(
   };
 }
 
-/** Curated <=30 tools for OpenAI Custom GPT Actions. */
+/** Curated <=30 tools for OpenAI Custom GPT Actions (excludes internal founder alert endpoint). */
 export const OS_GPT_ACTIONS_TOOLS: readonly string[] = [
   "cre_search_parcels",
   "cre_get_parcel_dossier",
@@ -454,8 +454,8 @@ export const OS_GPT_ACTIONS_TOOLS: readonly string[] = [
   "platform_broker_analytics",
   "platform_custody_list",
   "platform_tenant_disputes",
-  "platform_growth_summary",
-  "platform_founder_alerts",
+  "platform_packets_list",
+  "platform_packet_open",
   "calc_rent_schedule",
   "calc_net_effective_rent",
   "calc_compare_proposals",
@@ -470,8 +470,6 @@ export const OS_GPT_ACTIONS_TOOLS: readonly string[] = [
   "calc_equity_waterfall",
   "calc_exchange_1031",
   "calc_tx_unequal_appraisal",
-  "rules_tx_property_tax_protest_deadline",
-  "doc_verify_facts",
 ];
 
 /** Curated <=11 tools for Amazon Bedrock Agents default quota. */
@@ -488,6 +486,281 @@ export const OS_BEDROCK_AGENT_TOOLS: readonly string[] = [
   "calc_irr",
   "rules_tx_property_tax_protest_deadline",
 ];
+
+const AUTH_REQUIRED_TOOLS = new Set(["platform_founder_alerts"]);
+
+export function buildTypedToolResultSchema(toolName: string): Json {
+  if (toolName === "cre_search_parcels") {
+    return {
+      type: "object",
+      required: ["count", "parcels"],
+      properties: {
+        count: { type: "integer", minimum: 0 },
+        parcels: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["record_id", "state_fips", "county_fips", "owner_withheld"],
+            properties: {
+              record_id: { type: "string", description: "Stable par_* Crockford Record ID." },
+              state_fips: { type: "string" },
+              usps: { type: "string" },
+              county_fips: { type: "string" },
+              county_name: { type: "string" },
+              apn: { type: "string" },
+              address: { type: "string" },
+              city: { type: "string" },
+              zip: { type: "string" },
+              property_type: { type: "string" },
+              owner_name: { type: "string", description: "Entity owner name, or omitted/null when owner_withheld is true." },
+              owner_withheld: { type: "boolean" },
+              building_area_sf: { type: "number" },
+              land_area_sf: { type: "number" },
+              year_built: { type: "integer" },
+              latest_value: { type: "number" },
+              latest_value_type: { type: "string" },
+              latest_value_year: { type: "integer" },
+              value_per_sf: { type: "number" },
+            },
+          },
+        },
+      },
+    };
+  }
+  if (toolName === "cre_get_parcel_dossier") {
+    return {
+      type: "object",
+      required: ["found"],
+      properties: {
+        found: { type: "boolean" },
+        record_id: { type: "string" },
+        parcel: {
+          type: "object",
+          properties: {
+            apn: { type: "string" },
+            address: { type: "string" },
+            city: { type: "string" },
+            zip: { type: "string" },
+            property_type: { type: "string" },
+            building_area_sf: { type: "number" },
+            land_area_sf: { type: "number" },
+            year_built: { type: "integer" },
+            latest_value: { type: "number" },
+            owner_withheld: { type: "boolean" },
+            owner_name: { type: "string" },
+          },
+        },
+        values: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              tax_year: { type: "integer" },
+              value_type: { type: "string" },
+              land: { type: "number" },
+              improvement: { type: "number" },
+              total: { type: "number" },
+            },
+          },
+        },
+      },
+    };
+  }
+  if (toolName === "cre_find_comps") {
+    return {
+      type: "object",
+      required: ["subject", "benchmarks", "comps", "notice"],
+      properties: {
+        subject: {
+          type: "object",
+          required: ["record_id", "property_type", "building_area_sf"],
+          properties: {
+            record_id: { type: "string" },
+            address: { type: "string" },
+            city: { type: "string" },
+            zip: { type: "string" },
+            property_type: { type: "string" },
+            building_area_sf: { type: "number" },
+            year_built: { type: "integer" },
+            latest_value: { type: "number" },
+            value_per_sf: { type: "number" },
+          },
+        },
+        benchmarks: {
+          type: "object",
+          required: ["comp_count", "median_per_sf"],
+          properties: {
+            comp_count: { type: "integer" },
+            p25_per_sf: { type: "number" },
+            median_per_sf: { type: "number" },
+            p75_per_sf: { type: "number" },
+            implied_value_at_median: { type: "number" },
+            delta_vs_median: { type: "number" },
+          },
+        },
+        comps: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["record_id", "building_area_sf", "latest_value", "value_per_sf"],
+            properties: {
+              record_id: { type: "string" },
+              apn: { type: "string" },
+              address: { type: "string" },
+              city: { type: "string" },
+              zip: { type: "string" },
+              property_type: { type: "string" },
+              building_area_sf: { type: "number" },
+              year_built: { type: "integer" },
+              latest_value: { type: "number" },
+              value_per_sf: { type: "number" },
+              similarity_score: { type: "number" },
+              match_factors: { type: "object" },
+            },
+          },
+        },
+        data_scope_caveat: { type: "string" },
+        notice: { type: "string" },
+      },
+    };
+  }
+  if (toolName === "cre_market_analytics") {
+    return {
+      type: "object",
+      required: ["state_fips", "totals", "by_property_type"],
+      properties: {
+        state_fips: { type: "string" },
+        county_fips: { type: "string" },
+        totals: {
+          type: "object",
+          required: ["parcels", "total_value", "total_building_sf"],
+          properties: {
+            parcels: { type: "integer" },
+            total_value: { type: "number" },
+            total_building_sf: { type: "number" },
+          },
+        },
+        by_property_type: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["property_type", "parcels", "total_value"],
+            properties: {
+              property_type: { type: "string" },
+              parcels: { type: "integer" },
+              total_value: { type: "number" },
+              total_building_sf: { type: "number" },
+              median_per_sf: { type: "number" },
+            },
+          },
+        },
+      },
+    };
+  }
+  if (toolName === "cre_owner_portfolio") {
+    return {
+      type: "object",
+      required: ["count", "total_value", "total_building_sf", "parcels"],
+      properties: {
+        count: { type: "integer" },
+        total_value: { type: "number" },
+        total_building_sf: { type: "number" },
+        parcels: { type: "array", items: { type: "object" } },
+      },
+    };
+  }
+  if (toolName === "report_create") {
+    return {
+      type: "object",
+      required: ["filename", "content_type", "bytes", "sha256", "base64", "deterministic"],
+      properties: {
+        filename: { type: "string" },
+        content_type: { type: "string" },
+        bytes: { type: "integer" },
+        sha256: { type: "string" },
+        base64: { type: "string" },
+        deterministic: { type: "boolean" },
+      },
+    };
+  }
+  if (toolName.startsWith("calc_") || toolName.startsWith("rules_") || toolName.startsWith("lease_")) {
+    return {
+      type: "object",
+      required: ["formula", "value", "warnings"],
+      properties: {
+        formula: { type: "string", description: "Versioned deterministic formula identifier (e.g. calc.debt_sizing@1)." },
+        value: { type: "object", description: "Computed numerical figures and schedules." },
+        warnings: { type: "array", items: { type: "string" } },
+        steps: { type: "array", items: { type: "object" } },
+      },
+    };
+  }
+  if (toolName.startsWith("id_")) {
+    return {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: "Canonical fl:* identifier or URN." },
+        components: { type: "object" },
+      },
+    };
+  }
+  if (toolName === "platform_packet_open") {
+    return {
+      type: "object",
+      required: ["ok", "packet", "version", "nda_locked"],
+      properties: {
+        ok: { type: "boolean" },
+        signing_model: { type: "string" },
+        sender_public_key: { type: "string" },
+        nda_locked: { type: "boolean" },
+        packet: {
+          type: "object",
+          required: ["id", "org_name", "packet_type", "title", "current_version"],
+          properties: {
+            id: { type: "string" },
+            org_id: { type: "string" },
+            org_name: { type: "string" },
+            packet_type: { type: "string" },
+            title: { type: "string" },
+            current_version: { type: "integer" },
+            status: { type: "string" },
+          },
+        },
+        version: {
+          type: "object",
+          required: ["version", "merkle_root", "package_digest", "envelope_digest"],
+          properties: {
+            version: { type: "integer" },
+            as_of_date: { type: "string" },
+            purpose_text: { type: "string" },
+            merkle_root: { type: "string" },
+            package_digest: { type: "string" },
+            envelope_digest: { type: "string" },
+            fact_labels: { type: "array", items: { type: "object" } },
+          },
+        },
+      },
+    };
+  }
+  if (toolName.startsWith("platform_")) {
+    return {
+      type: "object",
+      required: ["ok"],
+      properties: {
+        ok: { type: "boolean" },
+      },
+    };
+  }
+  return {
+    type: "object",
+    description: `Structured result payload for ${toolName}.`,
+    properties: {
+      valid: { type: "boolean" },
+      format: { type: "string" },
+    },
+  };
+}
 
 export function buildOpenApiDocument(
   allTools: readonly ConformantMcpTool[],
@@ -522,12 +795,27 @@ export function buildOpenApiDocument(
   for (const t of selected) {
     const desc = mode === "gpt_actions" ? shortenDescription(t.description, 300) : t.description;
     const summary = shortenDescription(t.title, 300);
+    const requiresAuth = AUTH_REQUIRED_TOOLS.has(t.name);
+    const opSecurity = requiresAuth
+      ? [{ FactLotApiKey: [] }, { BearerAuth: [] }]
+      : [{}, { FactLotApiKey: [] }, { BearerAuth: [] }];
+    const responseEnvelopeSchema = convert({
+      type: "object",
+      required: ["ok", "tool", "result"],
+      properties: {
+        ok: { type: "boolean" },
+        tool: { type: "string" },
+        result: buildTypedToolResultSchema(t.name),
+      },
+    });
+
     paths[`/tools/${t.name}`] = {
       post: {
         operationId: t.name,
         summary,
         description: desc || summary,
         "x-openai-isConsequential": !t.annotations.readOnlyHint,
+        ...(isBedrock ? {} : { security: opSecurity }),
         requestBody: {
           required: true,
           content: {
@@ -538,10 +826,10 @@ export function buildOpenApiDocument(
         },
         responses: {
           "200": {
-            description: "Tool execution result.",
+            description: `Typed execution result for ${t.name}.`,
             content: {
               "application/json": {
-                schema: { type: "object", additionalProperties: true },
+                schema: responseEnvelopeSchema,
               },
             },
           },
@@ -551,9 +839,44 @@ export function buildOpenApiDocument(
               "application/json": {
                 schema: {
                   type: "object",
+                  required: ["ok", "error"],
                   properties: {
+                    ok: { type: "boolean" },
+                    tool: { type: "string" },
                     error: { type: "string" },
                     message: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required or invalid API key / Bearer token.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "error"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    error: { type: "string" },
+                    message: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
+          "429": {
+            description: "Rate limit or monthly API circuit-breaker quota exceeded.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "error"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    error: { type: "string" },
+                    retry_after_seconds: { type: "integer" },
                   },
                 },
               },
@@ -570,9 +893,32 @@ export function buildOpenApiDocument(
       title: "FactLot Unified CRE AI OS API",
       version: "2.0.0",
       description:
-        "Agent-first Commercial Real Estate operating system uniting verified public records (2.08M parcels), deterministic CRE calculators, RFC 6962 custody, and 10-stakeholder OS workflows.",
+        `Agent-first Commercial Real Estate operating system exposing ${selected.length} typed operations over 2.08M AI-cleared US commercial parcels (including 1,099,275 Texas parcels and 123,690 in Greater Houston), deterministic CRE calculators, sender-key Sealed FactLot Packets, and 10-stakeholder OS workflows.`,
     },
     servers: [{ url: opts.serverUrl }],
+    ...(isBedrock
+      ? {}
+      : {
+          components: {
+            securitySchemes: {
+              FactLotApiKey: {
+                type: "apiKey",
+                in: "header",
+                name: "X-FactLot-Api-Key",
+                description:
+                  "FactLot API key (fl_live_*) for metered quota (5,000–50,000+ calls/mo) and authenticated workspace tools. Public calculators and AI-cleared public records also allow anonymous free-tier access (60 req/min/IP).",
+              },
+              BearerAuth: {
+                type: "http",
+                scheme: "bearer",
+                bearerFormat: "JWT",
+                description:
+                  "Firebase RS256 ID token or OAuth 2.1 access token for multi-tenant RLS workspace operations.",
+              },
+            },
+          },
+          security: [{}, { FactLotApiKey: [] }, { BearerAuth: [] }],
+        }),
     paths,
   };
 }

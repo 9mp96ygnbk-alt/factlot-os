@@ -440,6 +440,7 @@ export function buildBrokerLlmsTxt(
   listings: BrokerWebsiteListing[],
   agents: BrokerAgent[],
   baseUrl: string,
+  isDemo = false,
 ): string {
   const published = listings.filter((l) => l.status === "published");
   const publicAgents = agents.filter((a) => a.active && a.show_on_website);
@@ -459,7 +460,8 @@ export function buildBrokerLlmsTxt(
     `  - XML Sitemap: ${baseUrl}/api/v1/broker/public-site/sitemap.xml?slug=${encodeURIComponent(slug)}`,
     `  - AI Deal Concierge API (POST): ${baseUrl}/api/v1/broker/public-site/concierge`,
     `  - Tour / Inquiry Intake API (POST): ${baseUrl}/api/v1/broker/public-site/inquire`,
-    `  - FactLot MCP Server (55+ CRE Tools): ${baseUrl}/mcp`,
+    `  - FactLot MCP Server (73 CRE Tools): ${baseUrl}/mcp`,
+    `  - OpenAPI 3.1 Specification: ${baseUrl}/openapi.json`,
     "",
     `## Active Commercial Real Estate Offerings (${published.length} Published)`,
     "",
@@ -486,8 +488,13 @@ export function buildBrokerLlmsTxt(
     lines.push(`- **${a.name}** — ${a.title} (${a.license_number}) | ${a.specialty} | ${a.email} | ${a.phone}`);
   }
   lines.push("");
+  const aiUseMode = isDemo
+    ? "permitted_sandbox_evaluation"
+    : firm.ai_crawlers_allowed === false
+      ? "prohibited"
+      : "permitted";
   lines.push(`## Usage Rights & Compliance Notice`);
-  lines.push(`- ai_use: permitted | redistribution: attribution_required`);
+  lines.push(`- ai_use: ${aiUseMode} | search_indexing: ${isDemo ? "noindex_demo_sandbox" : "permitted"} | redistribution: attribution_required`);
   lines.push(`- ${STATUTORY_NOTICES.brokerageCopy}`);
   return lines.join("\n");
 }
@@ -498,14 +505,22 @@ export function buildBrokerFactsJson(
   listings: BrokerWebsiteListing[],
   agents: BrokerAgent[],
   baseUrl: string,
+  isDemo = false,
 ) {
   const published = listings.filter((l) => l.status === "published");
   const publicAgents = agents.filter((a) => a.active && a.show_on_website);
+  const aiUseMode = isDemo
+    ? "permitted_sandbox_evaluation"
+    : firm.ai_crawlers_allowed === false
+      ? "prohibited"
+      : "permitted";
   return {
     schema: "factlot.brokerage_public_feed.v1",
     generated_at: new Date().toISOString(),
+    is_demo_sandbox: isDemo,
     rights: {
-      ai_use: firm.ai_crawlers_allowed === false ? "prohibited" : "permitted",
+      ai_use: aiUseMode,
+      search_indexing: isDemo ? "noindex_demo_sandbox" : "permitted",
       redistribution: "attribution_required",
       attribution: `${firm.name} (${firm.trec_broker_license}) via FactLot`,
     },
@@ -565,14 +580,37 @@ export function buildBrokerAgentCard(
   slug: string,
   listings: BrokerWebsiteListing[],
   baseUrl: string,
+  isDemo = false,
 ) {
   const publishedCount = listings.filter((l) => l.status === "published").length;
+  const aiUseMode = isDemo
+    ? "permitted_sandbox_evaluation"
+    : firm.ai_crawlers_allowed === false
+      ? "prohibited"
+      : "permitted";
+  const siteUrl = isDemo ? `${baseUrl}/broker-site.html?slug=${encodeURIComponent(slug)}` : `https://${firm.domain}`;
   return {
     name: `${firm.name} — FactLot AI Brokerage Agent`,
     description: `AI-agent-native commercial real estate brokerage interface for ${firm.name} (${firm.trec_broker_license}) with ${publishedCount} live Houston offerings, HCAD public-record provenance, and direct tour/inquiry routing.`,
-    url: `https://${firm.domain}`,
-    provider: { organization: firm.name, url: `https://${firm.domain}` },
-    version: "1.0.0",
+    url: siteUrl,
+    provider: { organization: firm.name, url: siteUrl },
+    version: "2.0.0",
+    is_demo_sandbox: isDemo,
+    rights: {
+      ai_use: aiUseMode,
+      search_indexing: isDemo ? "noindex_demo_sandbox" : "permitted",
+      redistribution: "attribution_required",
+    },
+    authentication: {
+      schemes: ["None", "ApiKey", "Bearer"],
+      credentials_optional_for_public_reads: true,
+      api_key_header: "X-FactLot-Api-Key",
+      openapi_url: `${baseUrl}/openapi.json`,
+      rate_limits: {
+        anonymous_requests_per_minute: 60,
+        authenticated_requests_per_minute: 600,
+      },
+    },
     capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: false },
     defaultInputModes: ["text/plain", "application/json"],
     defaultOutputModes: ["application/json", "text/markdown"],
@@ -597,6 +635,7 @@ export function buildBrokerAgentCard(
       },
     ],
     factlot_mcp_endpoint: `${baseUrl}/mcp`,
+    openapi_endpoint: `${baseUrl}/openapi.json`,
     llms_txt: `${baseUrl}/api/v1/broker/public-site/llms.txt?slug=${encodeURIComponent(slug)}`,
   };
 }
@@ -637,19 +676,17 @@ export function buildBrokerRobotsTxt(
 ): string {
   if (isDemo) {
     return [
-      `# FactLot Demo Sandbox robots.txt — sample showcase org (${slug}) is non-indexable`,
+      `# FactLot Demo Sandbox robots.txt — sample showcase org (${slug}) HTML is non-indexable,`,
+      "# while machine-readable AI feeds and completed TREC Form IABS 1-2 remain open to compliant fetch tools.",
       "User-agent: *",
-      "Disallow: /",
-      "",
-      "User-agent: GPTBot",
-      "Disallow: /",
-      "User-agent: OAI-SearchBot",
-      "Disallow: /",
-      "User-agent: ClaudeBot",
-      "Disallow: /",
-      "User-agent: PerplexityBot",
-      "Disallow: /",
-      "User-agent: Google-Extended",
+      "Allow: /api/v1/broker/public-site/",
+      "Allow: /api/v1/packets/open/",
+      "Allow: /api/v1/packets/verify-seal/",
+      "Allow: /api/v1/packets/public-key",
+      "Allow: /p/",
+      "Allow: /llms.txt",
+      "Allow: /openapi.json",
+      "Allow: /.well-known/",
       "Disallow: /",
     ].join("\n");
   }

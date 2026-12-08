@@ -46,6 +46,7 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
       authenticated: true,
       firebase_uid: claims.uid,
       email: claims.email,
+      email_verified: claims.emailVerified === true,
       user: data.user,
       orgs: data.orgs,
       needs_onboarding: data.orgs.length === 0,
@@ -186,7 +187,7 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
       {
         ok: true,
         invite: row,
-        invite_url: `${origin}/?invite=${code}`,
+        invite_url: `${origin}/#invite=${code}`,
       },
       201,
     );

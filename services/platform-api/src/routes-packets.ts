@@ -13,7 +13,7 @@
  *    strict bidder isolation, per-fact Q&A/disputes, version-pinned confirmations/reliance/LOIs,
  *    and 3 genuinely sealed read-only demo showcase packets.
  */
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { webcrypto } from "node:crypto";
 import { Hono } from "hono";
 import {
@@ -196,6 +196,9 @@ interface SealedVersionRecord {
   signature_json: {
     key_id: string;
     public_key: string;
+    signer_scope?: "sender_organization" | "platform_root";
+    signer_org_id?: string;
+    signer_org_name?: string;
     package_signature: Record<string, unknown>;
     envelope_signature: {
       algorithm: "Ed25519";
@@ -297,34 +300,78 @@ interface PacketEventRecord {
 
 const ED25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const EPHEMERAL_DEV_SIGNING_SEED = randomBytes(32);
+const EPHEMERAL_SESSION_PROOF_SECRET = randomBytes(32);
 
-let activePacketKeystorePool: DbPool | null = null;
-let cachedSignerPromise: Promise<{
+interface PacketSignerHandle {
   keyId: string;
+  orgId: string | null;
   publicKeyB64Url: string;
   privateKey: webcrypto.CryptoKey;
-}> | null = null;
+}
 
-async function getPacketSigner() {
-  if (!cachedSignerPromise) {
-    cachedSignerPromise = (async () => {
-      const configuredHex = (process.env.PACKET_SIGNING_KEY_HEX ?? "").trim();
-      let resolvedHex = /^[0-9a-fA-F]{64}$/.test(configuredHex) ? configuredHex : "";
-      if (!resolvedHex && activePacketKeystorePool) {
-        const candidateHex = randomBytes(32).toString("hex");
-        const ks = await activePacketKeystorePool.query<{ seed: string }>(
-          "SELECT app.get_or_init_packet_signing_seed($1) AS seed",
-          [candidateHex],
-        );
-        const dbHex = (ks.rows[0]?.seed ?? "").trim();
-        if (/^[0-9a-fA-F]{64}$/.test(dbHex)) {
-          resolvedHex = dbHex;
+let activePacketKeystorePool: DbPool | null = null;
+const cachedSignersByScope = new Map<string, Promise<PacketSignerHandle>>();
+
+async function getRootSigningSeedBytes(): Promise<Buffer> {
+  const configuredHex = (process.env.PACKET_SIGNING_KEY_HEX ?? "").trim();
+  let resolvedHex = /^[0-9a-fA-F]{64}$/.test(configuredHex) ? configuredHex : "";
+  if (!resolvedHex && activePacketKeystorePool) {
+    const candidateHex = randomBytes(32).toString("hex");
+    const ks = await activePacketKeystorePool.query<{ seed: string }>(
+      "SELECT app.get_or_init_packet_signing_seed($1) AS seed",
+      [candidateHex],
+    );
+    const dbHex = (ks.rows[0]?.seed ?? "").trim();
+    if (/^[0-9a-fA-F]{64}$/.test(dbHex)) {
+      resolvedHex = dbHex;
+    }
+  }
+  if (!resolvedHex && process.env.NODE_ENV === "production") {
+    throw new Error("PACKET_SIGNING_KEY_HEX (64 hex chars) or Cloud SQL keystore must be configured in production.");
+  }
+  return resolvedHex ? Buffer.from(resolvedHex, "hex") : EPHEMERAL_DEV_SIGNING_SEED;
+}
+
+/**
+ * Resolves a dedicated per-organization sender Ed25519 signing keypair when `orgId` is supplied,
+ * or the platform root verification keypair when `orgId` is omitted.
+ */
+async function getPacketSigner(orgId?: string | null): Promise<PacketSignerHandle> {
+  const cleanOrgId = typeof orgId === "string" && /^[0-9a-f-]{36}$/i.test(orgId.trim())
+    ? orgId.trim().toLowerCase()
+    : null;
+  const cacheKey = cleanOrgId ? `org:${cleanOrgId}` : "root";
+  let pending = cachedSignersByScope.get(cacheKey);
+  if (!pending) {
+    pending = (async () => {
+      let seedBytes: Buffer;
+      if (cleanOrgId) {
+        let orgDbHex = "";
+        if (activePacketKeystorePool) {
+          try {
+            const candidateHex = randomBytes(32).toString("hex");
+            const ks = await activePacketKeystorePool.query<{ seed: string }>(
+              "SELECT app.get_or_init_packet_org_signing_seed($1::uuid, $2::text) AS seed",
+              [cleanOrgId, candidateHex],
+            );
+            const dbHex = (ks.rows[0]?.seed ?? "").trim();
+            if (/^[0-9a-fA-F]{64}$/.test(dbHex)) {
+              orgDbHex = dbHex;
+            }
+          } catch {
+            // Graceful fallback during rolling deploy before migration 0016 executes
+          }
         }
+        if (orgDbHex) {
+          seedBytes = Buffer.from(orgDbHex, "hex");
+        } else {
+          const rootSeed = await getRootSigningSeedBytes();
+          seedBytes = createHmac("sha256", rootSeed).update(`factlot.sender_org_ed25519.v1:${cleanOrgId}`).digest();
+        }
+      } else {
+        seedBytes = await getRootSigningSeedBytes();
       }
-      if (!resolvedHex && process.env.NODE_ENV === "production") {
-        throw new Error("PACKET_SIGNING_KEY_HEX (64 hex chars) or Cloud SQL keystore must be configured in production.");
-      }
-      const seedBytes = resolvedHex ? Buffer.from(resolvedHex, "hex") : EPHEMERAL_DEV_SIGNING_SEED;
+
       const pkcs8 = Buffer.concat([ED25519_PKCS8_PREFIX, seedBytes]);
       const privateKey = await globalThis.crypto.subtle.importKey(
         "pkcs8",
@@ -336,17 +383,49 @@ async function getPacketSigner() {
       const jwk = await globalThis.crypto.subtle.exportKey("jwk", privateKey);
       if (!jwk.x) throw new Error("Failed to export Ed25519 JWK public key");
       const keyFingerprint = createHash("sha256").update(jwk.x).digest("hex").slice(0, 16);
+      const orgShort = cleanOrgId ? cleanOrgId.replace(/-/g, "").slice(-8) : "";
       return {
-        keyId: `fl_seal_${keyFingerprint}`,
+        keyId: cleanOrgId ? `fl_sender_${orgShort}_${keyFingerprint.slice(0, 12)}` : `fl_seal_${keyFingerprint}`,
+        orgId: cleanOrgId,
         publicKeyB64Url: jwk.x,
         privateKey,
       };
     })().catch((err) => {
-      cachedSignerPromise = null;
+      cachedSignersByScope.delete(cacheKey);
       throw err;
     });
+    cachedSignersByScope.set(cacheKey, pending);
   }
-  return cachedSignerPromise;
+  return pending;
+}
+
+async function mintViewerSessionProof(tokenHash: string): Promise<string> {
+  const secret = await getRootSigningSeedBytes().catch(() => EPHEMERAL_SESSION_PROOF_SECRET);
+  return createHmac("sha256", secret).update(`factlot.viewer_otp_session.v1:${tokenHash}`).digest("hex");
+}
+
+function viewerCookieName(tokenHash: string): string {
+  return `fl_pkt_v_${tokenHash.slice(0, 16)}`;
+}
+
+async function hasValidViewerSessionProof(req: Request, tokenHash: string): Promise<boolean> {
+  const expected = await mintViewerSessionProof(tokenHash);
+  const headerProof = (req.headers.get("x-factlot-recipient-proof") ?? "").trim();
+  const cookieHeader = req.headers.get("cookie") ?? "";
+  const cName = viewerCookieName(tokenHash);
+  let cookieProof = "";
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq > 0 && part.slice(0, eq).trim() === cName) {
+      cookieProof = part.slice(eq + 1).trim();
+      break;
+    }
+  }
+  const candidate = headerProof || cookieProof;
+  if (!/^[0-9a-f]{64}$/i.test(candidate)) return false;
+  const a = Buffer.from(candidate.toLowerCase(), "hex");
+  const b = Buffer.from(expected.toLowerCase(), "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function sha256Hex(input: string): string {
@@ -386,14 +465,14 @@ function maskEmail(email: string): string {
   return `${clean[0]}***${clean.slice(at)}`;
 }
 
-async function signEnvelopeDigest(envelopeDigest: string): Promise<{
+async function signEnvelopeDigest(envelopeDigest: string, orgId?: string | null): Promise<{
   algorithm: "Ed25519";
   key_id: string;
   public_key: string;
   signing_prefix: string;
   value: string;
 }> {
-  const signer = await getPacketSigner();
+  const signer = await getPacketSigner(orgId);
   const sigBytes = new Uint8Array(
     await globalThis.crypto.subtle.sign(
       { name: "Ed25519" },
@@ -922,7 +1001,7 @@ async function buildSealedVersionArtifacts(opts: {
     digest: string;
   };
 
-  const signer = await getPacketSigner();
+  const signer = await getPacketSigner(opts.orgId);
   const signedPkg = (await signFactPackage(
     created.package as Parameters<typeof signFactPackage>[0],
     signer.privateKey,
@@ -938,7 +1017,9 @@ async function buildSealedVersionArtifacts(opts: {
     packet_type: opts.packetType,
     title: opts.title,
     subject_id: opts.subjectId,
+    sender_org_id: opts.orgId,
     sender_org_name: opts.orgName,
+    sender_signing_key_id: signer.keyId,
     sealed_by_name: opts.sealerName,
     sealed_by_role: opts.sealerRole,
     sealed_at: sealedAt,
@@ -955,7 +1036,7 @@ async function buildSealedVersionArtifacts(opts: {
     change_summary: opts.changeSummary,
   };
   const envelopeDigest = sha256Hex(canonicalJson(envelopeJson));
-  const envelopeSignature = await signEnvelopeDigest(envelopeDigest);
+  const envelopeSignature = await signEnvelopeDigest(envelopeDigest, opts.orgId);
 
   return {
     id: `${opts.packetId}_v${opts.version}`,
@@ -981,6 +1062,9 @@ async function buildSealedVersionArtifacts(opts: {
     signature_json: {
       key_id: signer.keyId,
       public_key: signer.publicKeyB64Url,
+      signer_scope: signer.orgId ? "sender_organization" : "platform_root",
+      signer_org_id: opts.orgId,
+      signer_org_name: opts.orgName,
       package_signature: signedPkg.signature as Record<string, unknown>,
       envelope_signature: envelopeSignature,
     },
@@ -1323,7 +1407,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         token_hash: sha256Hex("demo_pitch_portway_v1"),
         email_otp_hash: null,
         email_otp_expires_at: null,
-        email_verified_at: "2026-11-26T10:15:00.000Z",
+        email_verified_at: null,
         expires_at: futureExpiry,
         nda_required: false,
         nda_accepted_at: null,
@@ -1599,7 +1683,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         token_hash: sha256Hex("demo_estoppel_sabine_v1"),
         email_otp_hash: null,
         email_otp_expires_at: null,
-        email_verified_at: estConfirmedAt,
+        email_verified_at: null,
         expires_at: futureExpiry,
         nda_required: false,
         nda_accepted_at: null,
@@ -1980,7 +2064,7 @@ async function getDemoShowcaseBundle(): Promise<DemoShowcaseBundle> {
         token_hash: sha256Hex("demo_tax_energy_v1"),
         email_otp_hash: null,
         email_otp_expires_at: null,
-        email_verified_at: taxV1.sealed_at,
+        email_verified_at: null,
         expires_at: futureExpiry,
         nda_required: false,
         nda_accepted_at: null,
@@ -2378,14 +2462,42 @@ export function createPacketRoutes(opts: {
     return brokerCtx;
   };
 
-  /** Public Ed25519 Seal Verification Key + Purpose Templates. */
+  /** Public Ed25519 Seal Verification Keys (Per-Organization Sender Keys + Root Registry) & Purpose Templates. */
   r.get("/public-key", async (c) => {
-    const signer = await getPacketSigner();
+    const requestedOrgId = c.req.query("org_id")?.trim() || null;
+    const signer = await getPacketSigner(requestedOrgId);
+    const [brokerKey, ownerKey, taxKey] = await Promise.all([
+      getPacketSigner(DEMO_BROKER_ORG_ID),
+      getPacketSigner(DEMO_OWNER_ORG_ID),
+      getPacketSigner(DEMO_TAX_ORG_ID),
+    ]);
     return c.json({
       ok: true,
       algorithm: "Ed25519",
+      signing_model: "sender_organization_keypair",
       key_id: signer.keyId,
+      org_id: signer.orgId,
       public_key: signer.publicKeyB64Url,
+      sender_organization_keys: [
+        {
+          org_id: DEMO_BROKER_ORG_ID,
+          org_name: "Bayou Commercial Partners",
+          key_id: brokerKey.keyId,
+          public_key: brokerKey.publicKeyB64Url,
+        },
+        {
+          org_id: DEMO_OWNER_ORG_ID,
+          org_name: "Gulf Coast Industrial Holdings LLC",
+          key_id: ownerKey.keyId,
+          public_key: ownerKey.publicKeyB64Url,
+        },
+        {
+          org_id: DEMO_TAX_ORG_ID,
+          org_name: "Bayou Property Tax Advisors LLC",
+          key_id: taxKey.keyId,
+          public_key: taxKey.publicKeyB64Url,
+        },
+      ],
       package_signing_prefix: "factlot.fact_package.v1:",
       envelope_signing_prefix: ENVELOPE_SIGNING_PREFIX,
       purpose_templates: PACKET_PURPOSE_TEMPLATES,
@@ -2393,25 +2505,160 @@ export function createPacketRoutes(opts: {
       demo_showcase_links: [
         {
           token: "demo_pitch_portway_v1",
-          url: "/packet.html?t=demo_pitch_portway_v1",
+          url: "/p/demo_pitch_portway_v1",
+          browser_url: "/packet.html?t=demo_pitch_portway_v1",
+          verify_seal_url: "/packet.html?verify=pkt_demo_pitch_portway&v=1",
           packet_type: "listing_pitch",
           title: "Portway Logistics Center — Exclusive Disposition Listing Pitch & BPO ($23.04M)",
         },
         {
           token: "demo_estoppel_sabine_v1",
-          url: "/packet.html?t=demo_estoppel_sabine_v1",
+          url: "/p/demo_estoppel_sabine_v1",
+          browser_url: "/packet.html?t=demo_estoppel_sabine_v1",
+          verify_seal_url: "/packet.html?verify=pkt_demo_estoppel_sabine&v=2",
           packet_type: "estoppel",
           title: "Sabine River Industrial Supply — Suite 100 Tenant Lease Estoppel (v1 -> v2 Diff)",
         },
         {
           token: "demo_tax_energy_v1",
-          url: "/packet.html?t=demo_tax_energy_v1",
+          url: "/p/demo_tax_energy_v1",
+          browser_url: "/packet.html?t=demo_tax_energy_v1",
+          verify_seal_url: "/packet.html?verify=pkt_demo_tax_energy&v=1",
           packet_type: "owner_review_tax",
           title: "West Loop Corporate Plaza — 2026 Tex. Tax Code §42.26 Judicial Appeal & 2027 Roll Review",
         },
       ],
     });
   });
+
+  /**
+   * Token-Free Public Seal Verification (`GET /verify-seal/:packetId/:version?`).
+   * Used by PDF print footers and QR/seal fingerprints so third parties can verify cryptographic
+   * seal integrity (Merkle root, package/envelope SHA-256 digests, and sender organization's
+   * Ed25519 signatures) WITHOUT exposing any recipient `?t=` capability token or confidential facts!
+   */
+  const handleVerifySeal = async (packetIdRaw: string, versionRaw?: string) => {
+    const packetId = String(packetIdRaw ?? "").trim();
+    const requestedVer = versionRaw ? Number(versionRaw) : null;
+    if (!packetId) return null;
+
+    // 1. Check showcase bundle first
+    const demoBundle = await getDemoShowcaseBundle();
+    if (demoBundle.packets.has(packetId)) {
+      const pkt = demoBundle.packets.get(packetId)!;
+      const vers = demoBundle.versions.get(packetId) ?? [];
+      const ver = requestedVer ? vers.find((v) => v.version === requestedVer) : vers[vers.length - 1];
+      if (!ver) return null;
+      const evts = demoBundle.events.get(packetId) ?? [];
+      const chained = attachAuditHashChainToPayload({ packet: { id: pkt.id }, events: evts }) as {
+        audit_chain?: { head?: string; count?: number; monotonic?: boolean };
+      };
+      return { pkt, ver, auditChain: chained.audit_chain ?? null };
+    }
+
+    // 2. Check in-memory unit-test store
+    if (!opts.appPool) {
+      const pkt = memPackets.get(packetId);
+      if (!pkt || pkt.archived_at) return null;
+      const vers = memPacketVersions.get(packetId) ?? [];
+      const ver = requestedVer ? vers.find((v) => v.version === requestedVer) : vers[vers.length - 1];
+      if (!ver) return null;
+      const evts = memPacketEvents.get(packetId) ?? [];
+      const chained = attachAuditHashChainToPayload({ packet: { id: pkt.id }, events: evts }) as {
+        audit_chain?: { head?: string; count?: number; monotonic?: boolean };
+      };
+      return { pkt, ver, auditChain: chained.audit_chain ?? null };
+    }
+
+    // 3. Check PostgreSQL via SECURITY DEFINER seal-metadata lookup (fallback to Showcase ensure if needed)
+    await ensureDemoShowcasePersisted(opts.appPool);
+    try {
+      const dbRes = await opts.appPool.query<{ payload: Record<string, unknown> | null }>(
+        "SELECT app.verify_packet_seal_metadata($1::text, $2::int) AS payload",
+        [packetId, requestedVer ?? null],
+      );
+      const p = dbRes.rows[0]?.payload;
+      if (p && p.packet && p.version) {
+        return {
+          pkt: p.packet as PacketRecord,
+          ver: p.version as SealedVersionRecord,
+          auditChain: (p.audit_chain as { head?: string; count?: number; monotonic?: boolean } | null) ?? null,
+        };
+      }
+    } catch {
+      // If migration 0016 hasn't run yet, return null cleanly
+    }
+    return null;
+  };
+
+  const respondVerifySeal = async (c: { json: (data: unknown, status?: 200 | 404) => Response }, packetId: string, versionParam?: string) => {
+    const hit = await handleVerifySeal(packetId, versionParam);
+    if (!hit) {
+      return c.json({ ok: false, error: "Sealed packet version not found." }, 404);
+    }
+    const { pkt, ver, auditChain } = hit;
+    const senderSigner = await getPacketSigner(pkt.org_id);
+    const sigObj = ver.signature_json ?? (ver as unknown as { signature?: SealedVersionRecord["signature_json"] }).signature;
+    const pubKey = sigObj?.public_key || senderSigner.publicKeyB64Url;
+    const pkgSig = sigObj?.package_signature as { value?: string; key_id?: string } | undefined;
+    const envSig = sigObj?.envelope_signature;
+    const envCheck = await verifyEnvelopeSignature(ver.envelope_digest, envSig as unknown as Record<string, unknown>, pubKey);
+
+    let pkgSigValid = false;
+    if (pkgSig?.value) {
+      const pubBytes = fromBase64url(pubKey);
+      const sigBytes = fromBase64url(pkgSig.value);
+      if (pubBytes?.length === 32 && sigBytes?.length === 64) {
+        const key = await globalThis.crypto.subtle.importKey("raw", pubBytes as BufferSource, { name: "Ed25519" }, false, ["verify"]);
+        pkgSigValid = await globalThis.crypto.subtle.verify(
+          { name: "Ed25519" },
+          key,
+          sigBytes as BufferSource,
+          new TextEncoder().encode(`factlot.fact_package.v1:${ver.package_digest}`),
+        );
+      }
+    }
+
+    return c.json({
+      ok: true,
+      mode: "public_seal_certificate",
+      capability_token_exposed: false,
+      confidential_facts_included: false,
+      signature_valid: Boolean(pkgSigValid && envCheck.valid),
+      packet: {
+        id: pkt.id,
+        org_id: pkt.org_id,
+        org_name: pkt.org_name,
+        packet_type: pkt.packet_type,
+        title: pkt.title,
+        subject_id: pkt.subject_id,
+        status: pkt.status,
+        current_version: pkt.current_version,
+        recall_reason: pkt.recall_reason ?? null,
+        recalled_at: pkt.recalled_at ?? null,
+      },
+      seal: {
+        version: ver.version,
+        as_of_date: ver.as_of_date,
+        sealed_at: ver.sealed_at,
+        sealed_by_name: ver.sealed_by_name,
+        sealed_by_role: ver.sealed_by_role,
+        merkle_root: ver.merkle_root,
+        package_digest: ver.package_digest,
+        envelope_digest: ver.envelope_digest,
+        label_summary: ver.label_summary_json ?? (ver as unknown as { label_summary?: unknown }).label_summary ?? {},
+        key_id: sigObj?.key_id ?? senderSigner.keyId,
+        signer_scope: "sender_organization",
+        sender_public_key: pubKey,
+        package_signature: pkgSig ?? null,
+        envelope_signature: envSig ?? null,
+      },
+      audit_chain: auditChain,
+    });
+  };
+
+  r.get("/verify-seal/:packetId", (c) => respondVerifySeal(c, c.req.param("packetId")));
+  r.get("/verify-seal/:packetId/:version", (c) => respondVerifySeal(c, c.req.param("packetId"), c.req.param("version")));
 
   /** Stateless Independent Cryptographic Verifier (verifies `fact_package`, `envelope`, and Ed25519 signatures). */
   r.post("/verify", async (c) => {
@@ -3370,12 +3617,211 @@ export function createPacketRoutes(opts: {
       }
     }
 
-    const signer = await getPacketSigner();
+    const pktOrgId = (payload.packet as { org_id?: string } | undefined)?.org_id ?? null;
+    const verSigPubKey = ((payload.version as { signature?: { public_key?: string } } | undefined)?.signature?.public_key ?? "").trim();
+    const signer = await getPacketSigner(pktOrgId);
+    const resolvedPubKey = verSigPubKey || signer.publicKeyB64Url;
+
+    // Bind `recipient.email_verified` strictly to THIS viewer's browser session (Finding #3):
+    // possessing a raw capability link never displays "✓ Email Verified" unless this session completed OTP!
+    const sessionVerified = await hasValidViewerSessionProof(c.req.raw, found.tokenHash);
+    const rawRcp = (payload.recipient as Record<string, unknown> | undefined) ?? {};
+    const sanitizedRecipient = {
+      ...rawRcp,
+      historical_recipient_otp_recorded: Boolean(rawRcp.email_verified),
+      email_verified: sessionVerified,
+      viewer_session_verified: sessionVerified,
+    };
+
     return c.json({
       ok: true,
-      server_public_key: signer.publicKeyB64Url,
+      signing_model: "sender_organization_keypair",
+      sender_public_key: resolvedPubKey,
+      server_public_key: resolvedPubKey,
       ...payload,
+      recipient: sanitizedRecipient,
     });
+  });
+
+  /**
+   * Fetch-Agent & Non-JS SSR / Content-Negotiated Packet Endpoint (`GET /ssr/:token`, mounted at `/p/:token`).
+   * - Returns canonical machine-readable JSON when `Accept: application/json` or `?format=json`.
+   * - Otherwise serves complete server-side rendered HTML + Schema.org JSON-LD so fetch-based AI agents
+   *   (Claude web fetch, curl, ChatGPT fetch, compliance crawlers) can inspect sealed packet facts,
+   *   provenance badges, Merkle roots, and mandatory TREC disclosures without running JavaScript,
+   *   while human browsers get a 1-click button into interactive WebCrypto verification.
+   */
+  r.get("/ssr/:token", async (c) => {
+    const token = c.req.param("token");
+    const escH = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+    const found = await resolveTokenFromStores(token);
+    if (!found || !found.payload) {
+      if ((c.req.header("accept") ?? "").includes("application/json") || c.req.query("format") === "json") {
+        return c.json({ ok: false, error: "Packet link not found or invalid." }, 404);
+      }
+      c.header("X-Robots-Tag", "noindex, nofollow");
+      return c.html(
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="robots" content="noindex, nofollow"/><title>Packet Not Found — FactLot</title></head><body style="font-family:system-ui,sans-serif;background:#070a10;color:#f4f5f7;padding:36px"><h1>Packet Unavailable (404)</h1><p>This FactLot Packet token is invalid or unavailable.</p></body></html>`,
+        404,
+      );
+    }
+
+    const payload = found.payload as Record<string, unknown>;
+    if (payload.error === "revoked" || payload.error === "expired") {
+      if ((c.req.header("accept") ?? "").includes("application/json") || c.req.query("format") === "json") {
+        return c.json({ ok: false, ...payload }, 410);
+      }
+      c.header("X-Robots-Tag", "noindex, nofollow");
+      return c.html(
+        `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="robots" content="noindex, nofollow"/><title>Packet ${escH(payload.error)} — FactLot</title></head><body style="font-family:system-ui,sans-serif;background:#070a10;color:#f4f5f7;padding:36px"><h1>Packet ${escH(payload.error)} (410)</h1><p>${escH(payload.title || "")}</p></body></html>`,
+        410,
+      );
+    }
+
+    const pktOrgId = (payload.packet as { org_id?: string } | undefined)?.org_id ?? null;
+    const verSigPubKey = ((payload.version as { signature?: { public_key?: string } } | undefined)?.signature?.public_key ?? "").trim();
+    const signer = await getPacketSigner(pktOrgId);
+    const resolvedPubKey = verSigPubKey || signer.publicKeyB64Url;
+    const sessionVerified = await hasValidViewerSessionProof(c.req.raw, found.tokenHash);
+    const rawRcp = (payload.recipient as Record<string, unknown> | undefined) ?? {};
+    const sanitizedRecipient = {
+      ...rawRcp,
+      historical_recipient_otp_recorded: Boolean(rawRcp.email_verified),
+      email_verified: sessionVerified,
+      viewer_session_verified: sessionVerified,
+    };
+
+    const fullJson = {
+      ok: true,
+      signing_model: "sender_organization_keypair",
+      sender_public_key: resolvedPubKey,
+      server_public_key: resolvedPubKey,
+      ...payload,
+      recipient: sanitizedRecipient,
+    };
+
+    const wantsJson =
+      c.req.query("format") === "json" ||
+      ((c.req.header("accept") ?? "").includes("application/json") && !(c.req.header("accept") ?? "").includes("text/html"));
+    if (wantsJson) {
+      c.header("X-Robots-Tag", "noindex, nofollow");
+      return c.json(fullJson);
+    }
+
+    const pkt = (payload.packet ?? {}) as Record<string, unknown>;
+    const ver = (payload.version ?? {}) as Record<string, unknown>;
+    const ndaLocked = Boolean(payload.nda_locked);
+    const factLabels = Array.isArray(ver.fact_labels) ? (ver.fact_labels as Array<Record<string, unknown>>) : [];
+    const sig = (ver.signature ?? {}) as Record<string, unknown>;
+    const origin = new URL(c.req.url).origin;
+    const verifySealUrl = `${origin}/packet.html?verify=${encodeURIComponent(String(pkt.id ?? ""))}&v=${encodeURIComponent(String(ver.version ?? 1))}`;
+    const interactiveUrl = `/packet.html?t=${encodeURIComponent(token)}`;
+    const jsonApiUrl = `/api/v1/packets/open/${encodeURIComponent(token)}`;
+
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "DigitalDocument",
+      name: `${pkt.title} (v${ver.version})`,
+      identifier: pkt.id,
+      version: String(ver.version ?? 1),
+      dateCreated: ver.sealed_at,
+      publisher: { "@type": "Organization", name: pkt.org_name },
+      description: ver.purpose_text,
+      encodingFormat: "application/vnd.factlot.packet+json",
+      additionalProperty: [
+        { "@type": "PropertyValue", name: "merkle_root", value: ver.merkle_root },
+        { "@type": "PropertyValue", name: "package_digest", value: ver.package_digest },
+        { "@type": "PropertyValue", name: "envelope_digest", value: ver.envelope_digest },
+        { "@type": "PropertyValue", name: "sender_key_id", value: sig.key_id || signer.keyId },
+        { "@type": "PropertyValue", name: "sender_public_key", value: resolvedPubKey },
+        { "@type": "PropertyValue", name: "nda_locked", value: String(ndaLocked) },
+      ],
+    };
+
+    const fmtFactVal = (val: unknown, unit: unknown): string => {
+      if (typeof val === "number") {
+        if (unit === "USD") return "$" + val.toLocaleString("en-US");
+        if (unit === "USD/sf/yr") return "$" + val.toFixed(2) + " / SF / yr";
+        return val.toLocaleString("en-US") + (unit ? ` ${String(unit)}` : "");
+      }
+      if (val && typeof val === "object") return JSON.stringify(val);
+      return String(val ?? "—") + (unit ? ` (${String(unit)})` : "");
+    };
+
+    const rowsHtml = ndaLocked
+      ? `<div style="padding:18px;border:1px solid rgba(251,191,36,0.4);border-radius:10px;background:rgba(251,191,36,0.08)">
+           <strong>Confidentiality / NDA Gate Active:</strong> Individual underwriting facts are locked until the addressed recipient executes the NDA at <a href="${escH(interactiveUrl)}" style="color:#e4c990">${escH(interactiveUrl)}</a>. Cryptographic seal hashes remain publicly verifiable above.
+         </div>`
+      : `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13.5px">
+           <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.18);text-align:left">
+             <th style="padding:8px">#</th><th style="padding:8px">Fact &amp; Subject</th><th style="padding:8px">Value</th><th style="padding:8px">Provenance Badge</th><th style="padding:8px">Citation / Formula</th>
+           </tr></thead>
+           <tbody>
+             ${factLabels
+               .map(
+                 (f, i) => `<tr style="border-bottom:1px solid rgba(255,255,255,0.08)">
+                   <td style="padding:8px;font-family:monospace;color:#8591a8">#${i + 1}</td>
+                   <td style="padding:8px"><strong>${escH(f.label)}</strong><div style="font-family:monospace;font-size:11px;color:#8591a8">${escH(f.subject)}</div></td>
+                   <td style="padding:8px;font-family:monospace;font-weight:600">${escH(fmtFactVal(f.value, f.unit))}</td>
+                   <td style="padding:8px"><span style="padding:2px 8px;border-radius:999px;border:1px solid rgba(200,169,110,0.4);font-size:12px">${escH(f.badge_text)}</span>${f.input_warning ? `<div style="color:#fbbf24;font-size:11px;margin-top:3px">&#9888; ${escH(f.input_warning)}</div>` : ""}</td>
+                   <td style="padding:8px;color:#c4ccd9">${escH(f.source_citation)}${f.formula ? `<div style="font-family:monospace;font-size:11px;color:#8591a8">Formula: ${escH(f.formula)}</div>` : ""}</td>
+                 </tr>`,
+               )
+               .join("")}
+           </tbody>
+         </table></div>`;
+
+    c.header("X-Robots-Tag", "noindex, nofollow");
+    c.header("Link", `<${jsonApiUrl}>; rel="alternate"; type="application/json"`);
+    return c.html(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="alternate" type="application/json" href="${escH(jsonApiUrl)}" />
+  <title>${escH(pkt.title)} — Sealed on FactLot (v${escH(ver.version)})</title>
+  <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, "\\u003c")}</script>
+</head>
+<body style="margin:0;background:#070a10;color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.55">
+  <main style="max-width:1080px;margin:0 auto;padding:28px 20px 72px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.12)">
+      <div>
+        <div style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#e4c990">Sealed on FactLot &middot; Server-Rendered Agent &amp; Human View</div>
+        <h1 style="margin:4px 0 0;font-size:24px">${escH(pkt.title)}</h1>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a href="${escH(interactiveUrl)}" style="padding:9px 14px;border-radius:8px;background:#c8a96e;color:#070a10;font-weight:700;text-decoration:none;font-size:13px">Open Interactive WebCrypto Verifier &amp; Actions &rarr;</a>
+        <a href="${escH(jsonApiUrl)}" style="padding:9px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.22);color:#f4f5f7;text-decoration:none;font-size:13px;font-family:monospace">Raw JSON</a>
+      </div>
+    </div>
+
+    <section style="margin-top:18px;padding:16px;border-radius:10px;background:#0f1522;border:1px solid rgba(255,255,255,0.1)">
+      <div><strong>Sender Organization:</strong> ${escH(pkt.org_name)} &middot; <strong>Version:</strong> v${escH(ver.version)} &middot; <strong>Status:</strong> ${escH(pkt.status)} &middot; <strong>As-Of:</strong> ${escH(ver.as_of_date)}</div>
+      <div style="margin-top:6px;color:#c4ccd9"><strong>Purpose &amp; Statutory Notice:</strong> ${escH(ver.purpose_text)}</div>
+      <div style="margin-top:10px;font-family:monospace;font-size:12px;color:#c4ccd9;word-break:break-all">
+        <div>Sender Key ID: <strong>${escH(sig.key_id || signer.keyId)}</strong> (Ed25519 Public Key: ${escH(resolvedPubKey)})</div>
+        <div>RFC 6962 Merkle Root: ${escH(ver.merkle_root)}</div>
+        <div>Package Digest (SHA-256): ${escH(ver.package_digest)}</div>
+        <div>Envelope Digest (SHA-256): ${escH(ver.envelope_digest)}</div>
+        <div>Public Seal Certificate (Token-Free): <a href="${escH(verifySealUrl)}" style="color:#e4c990">${escH(verifySealUrl)}</a></div>
+      </div>
+    </section>
+
+    <section style="margin-top:18px;padding:16px;border-radius:10px;background:#0f1522;border:1px solid rgba(255,255,255,0.1)">
+      <h2 style="margin:0 0 12px;font-size:17px">Sealed Facts &amp; Provenance (${factLabels.length} Leaves)</h2>
+      ${rowsHtml}
+    </section>
+  </main>
+</body>
+</html>`);
   });
 
   /** Issue a 6-digit email verification code for recipient assurance (D8: NDA, Estoppel Confirm, Reliance). */
@@ -3472,7 +3918,12 @@ export function createPacketRoutes(opts: {
         billable: false,
         created_at: found.rcp.email_verified_at,
       });
-      return c.json({ ok: true, email_verified: true });
+      const viewerSessionProof = await mintViewerSessionProof(found.tokenHash);
+      c.header(
+        "Set-Cookie",
+        `${viewerCookieName(found.tokenHash)}=${viewerSessionProof}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`,
+      );
+      return c.json({ ok: true, email_verified: true, viewer_session_proof: viewerSessionProof });
     }
 
     const vr = await opts.appPool!.query<{ ok: boolean }>(
@@ -3486,7 +3937,12 @@ export function createPacketRoutes(opts: {
       "SELECT app.record_packet_token_action($1,$2,'email_verified','','',NULL,$3,false)",
       [found.tokenHash, mintRecordId("pev"), JSON.stringify({ email_verified: true })],
     );
-    return c.json({ ok: true, email_verified: true });
+    const viewerSessionProof = await mintViewerSessionProof(found.tokenHash);
+    c.header(
+      "Set-Cookie",
+      `${viewerCookieName(found.tokenHash)}=${viewerSessionProof}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=86400`,
+    );
+    return c.json({ ok: true, email_verified: true, viewer_session_proof: viewerSessionProof });
   });
 
   /** Accept Confidentiality / NDA Gate on an Offering Packet to unlock sealed facts. */

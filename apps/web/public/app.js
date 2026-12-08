@@ -115,27 +115,55 @@ const ALL_DEAL_STAGES = [
   { id: "closed", label: "Closed" },
 ];
 
-const STAGES = [
+const STAGES_SALE = [
   { id: "prospecting", label: "Prospecting & Pitch", matches: ["prospecting", "pitch_sent"] },
   { id: "touring", label: "Marketing & LOI", matches: ["touring", "loi_negotiation"] },
   { id: "contract", label: "Contract & Feasibility", matches: ["contract", "feasibility", "closing"] },
   { id: "closed", label: "Closed", matches: ["closed"] },
 ];
 
+const STAGES_LEASING = [
+  { id: "prospecting", label: "Requirement / Lead", matches: ["prospecting", "pitch_sent"] },
+  { id: "touring", label: "Site Tours", matches: ["touring"] },
+  { id: "loi_negotiation", label: "Proposal / RFP", matches: ["loi_negotiation"] },
+  { id: "contract", label: "Lease Draft & Execution", matches: ["contract", "feasibility", "closing", "closed"] },
+];
+
 let DEALS = [];
 let DRAFTS = [];
+let activePipelineMode = "all"; // "all" | "sale" | "lease"
+
+document.querySelectorAll("[data-pipe-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activePipelineMode = btn.dataset.pipeMode || "all";
+    document.querySelectorAll("[data-pipe-mode]").forEach((b) => {
+      const isAct = b.dataset.pipeMode === activePipelineMode;
+      b.classList.toggle("btn-gold", isAct);
+      b.classList.toggle("btn-secondary", !isAct);
+    });
+    renderKanban();
+  });
+});
 
 function renderKanban() {
   const board = $("broker-kanban");
   if (!board) return;
-  const totalVol = DEALS.reduce((a, d) => a + (Number(d.volume) || 0), 0);
-  const totalFee = DEALS.reduce((a, d) => a + (Number(d.fee) || 0), 0);
+  const filteredDeals = DEALS.filter((d) => {
+    const side = String(d.dealSide || "sale_seller");
+    const isLease = side.startsWith("lease_");
+    if (activePipelineMode === "sale") return !isLease;
+    if (activePipelineMode === "lease") return isLease;
+    return true;
+  });
+  const totalVol = filteredDeals.reduce((a, d) => a + (Number(d.volume) || 0), 0);
+  const totalFee = filteredDeals.reduce((a, d) => a + (Number(d.fee) || 0), 0);
   $("bk-kpi-vol").textContent = fmtUsd(totalVol, true);
   $("bk-kpi-fee").textContent = fmtUsd(totalFee, true);
-  $("bk-kpi-count").textContent = `${DEALS.length} institutional Houston mandates`;
+  $("bk-kpi-count").textContent = `${filteredDeals.length} active Houston ${activePipelineMode === "lease" ? "leasing " : activePipelineMode === "sale" ? "sale " : ""}mandates`;
 
-  board.innerHTML = STAGES.map((st) => {
-    const items = DEALS.filter((d) => st.matches.includes(d.stage));
+  const stageCols = activePipelineMode === "lease" ? STAGES_LEASING : STAGES_SALE;
+  board.innerHTML = stageCols.map((st) => {
+    const items = filteredDeals.filter((d) => st.matches.includes(d.stage));
     const stageVol = items.reduce((a, d) => a + (Number(d.volume) || 0), 0);
     return `
       <div class="kb-col">
@@ -727,6 +755,7 @@ syncStudioBranding();
       title: d.title,
       submarket: d.submarket,
       assetClass: d.asset_class,
+      dealSide: d.deal_side || "sale_seller",
       volume: d.volume,
       fee: d.fee,
       stage: d.stage,
@@ -734,6 +763,30 @@ syncStudioBranding();
       trec: d.trec,
     }));
     renderKanban();
+  }
+
+  // Render CRM Contacts & Companies Ledger
+  const crmRows = $("broker-crm-contacts-rows");
+  if (crmRows && Array.isArray(data.contacts)) {
+    if ($("bk-crm-count-pill")) $("bk-crm-count-pill").textContent = `${data.contacts.length} Principals`;
+    const roleLabels = {
+      owner_client: "Owner Client",
+      investor_buyer: "Investor / Buyer",
+      tenant_prospect: "Tenant",
+      co_broker: "Co-Broker",
+      lender: "Lender",
+    };
+    crmRows.innerHTML =
+      data.contacts
+        .map(
+          (ct) => `<tr>
+            <td><strong>${esc(ct.name)}</strong><div class="muted" style="font-size:0.73rem">${esc(ct.company)} &middot; ${esc(ct.email)}</div></td>
+            <td><span class="tag gold">${esc(roleLabels[ct.role_type] || ct.role_type)}</span></td>
+            <td style="font-size:0.77rem">${esc(ct.assigned_agent_name || "Firm Team")}</td>
+            <td class="mono" style="font-size:0.75rem">${esc(ct.next_followup_on || ct.last_touch_on || "—")}</td>
+          </tr>`,
+        )
+        .join("") || `<tr><td colspan="4" class="muted">No CRM contacts added yet.</td></tr>`;
   }
 
   // Render Live Incoming Cross-Stakeholder Flow (Owner Mandates + Investor LOIs)
@@ -1097,6 +1150,73 @@ function initHoustonMap() {
 
 let selectedParcel = null;
 
+const HOUSTON_ZIP_COORDS = {
+  "77002": [-95.3658, 29.7568],
+  "77027": [-95.4561, 29.7426],
+  "77032": [-95.3679, 29.9367],
+  "77041": [-95.5812, 29.8588],
+  "77047": [-95.3887, 29.6095],
+  "77056": [-95.4664, 29.7429],
+  "77067": [-95.4329, 29.9517],
+  "77079": [-95.6052, 29.7764],
+  "77507": [-95.0398, 29.6224],
+};
+
+function updateHoustonMapPins(rows) {
+  const map = window._houMap;
+  if (!map || !Array.isArray(rows)) return;
+  const features = rows.map((r, idx) => {
+    const zipMatch = String(r.zip || r.address || "").match(/\b(77\d{3})\b/);
+    const base = (zipMatch && HOUSTON_ZIP_COORDS[zipMatch[1]]) || [-95.3698, 29.7604];
+    const angle = (idx * 137.5 * Math.PI) / 180;
+    const radius = idx === 0 ? 0.002 : 0.008 + (idx % 7) * 0.004;
+    const lng = Number((base[0] + Math.cos(angle) * radius).toFixed(5));
+    const lat = Number((base[1] + Math.sin(angle) * radius).toFixed(5));
+    return {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lng, lat] },
+      properties: {
+        record_id: r.record_id || "",
+        address: r.address || r.apn || "Commercial Parcel",
+        property_type: r.property_type || "commercial",
+        value_label: fmtUsd(r.latest_value, true),
+      },
+    };
+  });
+  const fc = { type: "FeatureCollection", features };
+  const applyPins = () => {
+    if (map.getSource("hou-parcel-pins")) {
+      map.getSource("hou-parcel-pins").setData(fc);
+      return;
+    }
+    map.addSource("hou-parcel-pins", { type: "geojson", data: fc });
+    map.addLayer({
+      id: "hou-parcel-pins-circle",
+      type: "circle",
+      source: "hou-parcel-pins",
+      paint: {
+        "circle-radius": 7,
+        "circle-color": "#34d399",
+        "circle-stroke-width": 2,
+        "circle-stroke-color": "#070a10",
+      },
+    });
+    map.on("click", "hou-parcel-pins-circle", (ev) => {
+      const f = ev.features?.[0];
+      const rid = f?.properties?.record_id;
+      if (rid) loadParcelDossier(rid);
+    });
+    map.on("mouseenter", "hou-parcel-pins-circle", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "hou-parcel-pins-circle", () => {
+      map.getCanvas().style.cursor = "";
+    });
+  };
+  if (map.loaded()) applyPins();
+  else map.once("load", applyPins);
+}
+
 async function searchHouston() {
   const county = $("hou-county").value;
   const type = $("hou-type").value;
@@ -1127,6 +1247,7 @@ async function searchHouston() {
         </tr>`,
       )
       .join("");
+    updateHoustonMapPins(rows);
 
     document.querySelectorAll("#hou-rows tr.clickable").forEach((tr) => {
       tr.addEventListener("click", () => {
@@ -1154,7 +1275,7 @@ async function loadParcelDossier(recordId) {
 
     $("dos-kicker").textContent = `${p.county_name || p.county_fips} County, TX · APN ${p.apn} · ${p.record_id}`;
     $("dos-title").textContent = p.address || p.apn;
-    $("dos-meta-line").textContent = `${p.owner_withheld ? "Individual owner withheld per privacy policy" : p.owner_name || "Entity owner on roll"} · ${(p.property_type || "commercial").toUpperCase()}`;
+    $("dos-meta-line").textContent = `${p.owner_withheld ? "Individual owner withheld per privacy policy" : `Entity Owner on Roll: ${p.owner_name || "Recorded Entity"}`} · ${(p.property_type || "commercial").toUpperCase()} · TX Non-Disclosure (Sale Price & Private Debt Not on County Roll)`;
 
     const vals = (d.values || []).filter((v) => v.value_type === "market");
     const displayVals = (vals.length ? vals : d.values || []).slice(0, 6);
@@ -1626,6 +1747,44 @@ function renderOwnerWorkspace(ws) {
     })
     .join("");
 
+  // Render Automated Critical Alerts Strip (Option Notices, Lease Expirations, Vendor COI Insurance)
+  const alertsListEl = $("ow-alerts-list");
+  if (alertsListEl && Array.isArray(ws.alerts)) {
+    if ($("ow-alerts-count-pill")) $("ow-alerts-count-pill").textContent = `${ws.alerts.length} Active Alerts`;
+    alertsListEl.innerHTML =
+      ws.alerts
+        .map(
+          (al) => `
+          <div style="padding:0.65rem 0.8rem;border-radius:9px;background:var(--surface-2);border:1px solid ${al.severity === "urgent" ? "rgba(251,113,133,0.45)" : "var(--border)"}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
+              <span class="tag ${al.severity === "urgent" ? "warn" : "gold"}">${esc(al.kind.replace(/_/g, " "))}</span>
+              <span class="mono muted" style="font-size:0.73rem">Due ${esc(al.due_on)} (${al.days_until >= 0 ? `in ${al.days_until}d` : `${Math.abs(al.days_until)}d ago`})</span>
+            </div>
+            <div style="font-weight:600;font-size:0.82rem;margin-top:0.35rem">${esc(al.title)}</div>
+            <div class="muted" style="font-size:0.74rem;margin-top:0.15rem">${esc(al.detail)}</div>
+          </div>`,
+        )
+        .join("") || `<div class="muted">No upcoming critical alerts.</div>`;
+  }
+
+  // Render Multi-Year Tax Protest History (2024-2026)
+  const taxHistRows = $("ow-tax-history-rows");
+  if (taxHistRows && Array.isArray(ws.tax_history)) {
+    const cumNetCents = ws.tax_history.reduce((s, t) => s + Number(t.net_saving_cents || 0), 0);
+    if ($("ow-tax-net-saved-pill")) $("ow-tax-net-saved-pill").textContent = `Net Saved: ${fmtUsdCents(cumNetCents)}`;
+    taxHistRows.innerHTML = ws.tax_history
+      .map(
+        (t) => `<tr>
+          <td><strong>${esc(t.tax_year)} &middot; ${esc(t.property_name.split("—")[0].trim())}</strong><div class="mono muted" style="font-size:0.7rem">${esc(t.parcel_record_id)}</div></td>
+          <td class="num">${fmtUsd(t.noticed_value_cents / 100, true)} &rarr; <strong>${fmtUsd(t.settled_value_cents / 100, true)}</strong></td>
+          <td class="num muted">${fmtUsdCents(t.consultant_fee_cents)}</td>
+          <td class="num" style="color:#34d399;font-weight:700">${fmtUsdCents(t.net_saving_cents)}</td>
+          <td style="font-size:0.74rem">${esc(t.outcome)}</td>
+        </tr>`,
+      )
+      .join("");
+  }
+
   // Render Certified Custody Exchange Feed
   $("owner-custody-feed").innerHTML = (ws.custody_packages || [])
     .slice(0, 4)
@@ -1849,6 +2008,113 @@ $("btn-owner-tax-pdf")?.addEventListener("click", async () => {
 });
 
 // =============================================================
+// 5B. A+ WORKFLOWS: CRM CONTACTS, 10-MIN BPO BUILDER & RENT-ROLL CSV IMPORT
+// =============================================================
+if ($("ai-endpoint-mcp")) $("ai-endpoint-mcp").textContent = `${window.location.origin}/mcp`;
+if ($("ai-endpoint-a2a")) $("ai-endpoint-a2a").textContent = `${window.location.origin}/.well-known/agent.json`;
+if ($("ai-endpoint-openapi")) $("ai-endpoint-openapi").textContent = `${window.location.origin}/openapi.json`;
+
+$("bk-add-contact-form")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  const r = await fetch("/api/v1/broker/workspace/contacts", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(Object.fromEntries(fd.entries())),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) {
+    showToast(j.error || "Live demo is read-only — sign in to add CRM contacts.");
+    return;
+  }
+  ev.currentTarget.reset();
+  await loadBrokerAdmin();
+  showToast(`✓ Added ${j.contact.name} (${j.contact.company}) to CRM`);
+});
+
+async function runTenMinuteBpoBuilder(formObj) {
+  const outEl = $("bk-bpo-output");
+  if (!outEl) return;
+  try {
+    const r = await fetch("/api/v1/broker/bpo/build", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(formObj || {}),
+    });
+    const j = await r.json();
+    if (!r.ok || !j.ok) {
+      outEl.innerHTML = `<span style="color:#fb7185">${esc(j.error || "BPO calculation error")}</span>`;
+      return;
+    }
+    outEl.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.5rem;margin-bottom:0.55rem">
+        <div class="mini-stat">
+          <div class="mini-stat-lbl">Indicated As-Is BPO</div>
+          <div class="mini-stat-val" style="color:var(--gold-bright)">${fmtUsd(j.as_is.indicated_as_is_value_dollars)}</div>
+          <div class="mini-stat-sub">$${esc(j.as_is.indicated_as_is_psf_dollars)}/SF (${esc(j.subject.in_place_occupancy_pct)}% occ.)</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-lbl">Lease-Up Deductions</div>
+          <div class="mini-stat-val" style="color:#fb7185">-${fmtUsd(j.lease_up_costs.total_lease_up_deduction_dollars)}</div>
+          <div class="mini-stat-sub">Downtime ${fmtUsd(j.lease_up_costs.downtime_rent_loss_dollars, true)} · TI ${fmtUsd(j.lease_up_costs.ti_cost_dollars, true)} · LC ${fmtUsd(j.lease_up_costs.leasing_commission_dollars, true)}</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-lbl">Stabilized BPO</div>
+          <div class="mini-stat-val" style="color:#34d399">${fmtUsd(j.stabilized.indicated_stabilized_value_dollars)}</div>
+          <div class="mini-stat-sub">$${esc(j.stabilized.indicated_stabilized_psf_dollars)}/SF &middot; ${esc(j.comparables_summary.comp_count)} Comps</div>
+        </div>
+      </div>
+      <div class="muted" style="font-size:0.72rem;padding:0.45rem 0.6rem;border-radius:7px;background:var(--surface-2);border:1px solid var(--border)">
+        <strong>22 TAC §535.17(c):</strong> ${esc(j.trec_bpo_disclosure)}
+      </div>`;
+  } catch {
+    // Non-blocking
+  }
+}
+
+$("bk-bpo-form")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  const body = {};
+  for (const [k, v] of fd.entries()) {
+    body[k] = ["property_name", "parcel_record_id"].includes(k) ? String(v) : Number(v);
+  }
+  await runTenMinuteBpoBuilder(body);
+  showToast("✓ Recomputed deterministic As-Is & Stabilized BPO (`calc.direct_cap@1`)");
+});
+
+$("btn-ow-load-sample-csv")?.addEventListener("click", () => {
+  const inp = $("ow-rentroll-csv-input");
+  if (!inp) return;
+  inp.value = [
+    "Property,Suite,Tenant,Rentable SF,Monthly Base Rent,Lease Start,Lease End,Option Notice,Security Deposit,Lease Type",
+    "Portway Logistics Center,Suite 100,Sabine River Industrial Supply Inc.,68400,56145,2022-07-01,2031-06-30,2030-09-30,62500,NNN",
+    "Portway Logistics Center,Suite 200,Gulf Coast Cold Logistics LLC,93888,80196,2027-04-01,2034-03-31,2033-06-30,85000,NNN",
+  ].join("\n");
+  showToast("Loaded sample Yardi Commercial CSV rent roll — click Import & Reconcile.");
+});
+
+$("ow-rentroll-import-form")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  const r = await fetch("/api/v1/owner/workspace/import-rent-roll", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      source_system: fd.get("source_system"),
+      csv_text: fd.get("csv_text"),
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) {
+    showToast(j.error || "Live demo is read-only — sign in to import Yardi/AppFolio rent rolls.");
+    return;
+  }
+  if (j.workspace) renderOwnerWorkspace(j.workspace);
+  showToast(`✓ Imported ${j.imported_count} leases (${j.source_system}) — Occupancy, WALT & NOI reconciled!`);
+});
+
+// =============================================================
 // 6. LIVE BACKBONE & CUSTODY STATS
 // =============================================================
 async function loadStats() {
@@ -1898,6 +2164,7 @@ syncStudioBranding();
 renderKanban();
 renderDrafts();
 loadBrokerAdmin();
+runTenMinuteBpoBuilder();
 calcCommission();
 runDebtCalc(false);
 loadOwnerWorkspace();

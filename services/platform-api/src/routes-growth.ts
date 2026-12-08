@@ -35,15 +35,15 @@ const TIER_LIMITS: Record<string, number> = {
 const STRIPE_PLANS = {
   solo_pro: {
     code: "solo_pro" as const,
-    name: "Solo Broker Pro",
-    monthly_price_cents: 14900, // $149/mo
-    monthly_call_limit: 2500,
+    name: "FactLot Pro",
+    monthly_price_cents: 4900, // $49/seat/mo (aligned with factlot.com)
+    monthly_call_limit: 5000,
     price_env: "STRIPE_PRICE_SOLO_PRO",
-    description: "Unlimited TX parcel lookups, white-label PDF/XLSX deliverables, 25 active Deal OS cards, 2,500 MCP/AI calls/mo.",
+    description: "Unlimited TX parcel lookups, 10-minute BPO & Sealed Packets, white-label PDF/XLSX deliverables, 25 active Deal OS cards, 5,000 MCP/AI calls/mo.",
   },
   api_starter: {
     code: "api_starter" as const,
-    name: "Developer API Starter",
+    name: "Developer & Agent API Pro",
     monthly_price_cents: 4900, // $49/mo
     monthly_call_limit: 5000,
     price_env: "STRIPE_PRICE_API_STARTER",
@@ -51,11 +51,11 @@ const STRIPE_PLANS = {
   },
   api_pro: {
     code: "api_pro" as const,
-    name: "Developer API Pro",
-    monthly_price_cents: 19900, // $199/mo
-    monthly_call_limit: 25000,
+    name: "FactLot Team & Brokerage",
+    monthly_price_cents: 59900, // $599/mo Team plan (aligned with factlot.com)
+    monthly_call_limit: 50000,
     price_env: "STRIPE_PRICE_API_PRO",
-    description: "25,000 monthly hosted MCP & Google A2A operational calls, RFC 6962 Custody verify, priority telemetry.",
+    description: "Up to 15 seats included, custom-domain AI-native brokerage website, full Multi-Tenant RLS Broker Deal OS, commission waterfalls & accounting CSV export, 50,000 MCP/A2A calls/mo.",
   },
 };
 
@@ -350,9 +350,19 @@ export function createGrowthRoutes(opts: {
       testBypassAuth: opts.testBypassAuth,
     });
 
-  /** Publicly safe self-serve plans + founder Growth/PQL/Alerts/Stripe Billing summary. */
+  /** Publicly safe self-serve plans + authenticated org-scoped Growth/Billing summary. */
   r.get("/summary", async (c) => {
     const ctx = await resolveCtx(c);
+    if (ctx.forbiddenRequestedOrgId) {
+      return c.json(
+        {
+          ok: false,
+          code: "FORBIDDEN_ORG_MEMBERSHIP",
+          error: `Forbidden: authenticated user is not an active member of requested X-FactLot-Org-Id "${ctx.forbiddenRequestedOrgId}".`,
+        },
+        403,
+      );
+    }
 
     const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
     const webhookConfigured = Boolean(process.env.FOUNDER_ALERT_WEBHOOK_URL?.trim());
@@ -360,80 +370,54 @@ export function createGrowthRoutes(opts: {
     const publicPlans = [
       {
         id: "free_agent",
-        name: "Solo CRE Agent Free",
-        audience: "Individual Commercial Agents & Brokers",
-        price_label: "$0 / month",
-        monthly_calls: 100,
-        checkout_plan_code: null,
-        highlights: [
-          "25 Houston/TX parcel dossiers & 5-yr HCAD rolls/mo",
-          "10 deterministic underwriting PDFs/mo (@factlot/calc)",
-          "3 active Deal OS cards + 1 personal MCP API key",
-        ],
-      },
-      {
-        id: "free_dev",
-        name: "AI Agent & Developer Free",
-        audience: "Claude, ChatGPT, Gemini & Custom PropTech Agents",
+        name: "FactLot Starter Free",
+        audience: "Individual Commercial Agents, Owners & AI Builders",
         price_label: "$0 / month",
         monthly_calls: 500,
         checkout_plan_code: null,
         highlights: [
-          "500 hosted MCP / Google A2A tool calls/mo (68 live tools)",
-          "Apache 2.0 open CRE standard (fl:* IDs, calculators, schemas)",
-          "Hard HTTP 429 circuit-breaker protection against runaway loops",
-        ],
-      },
-      {
-        id: "api_starter",
-        name: "Developer API Starter",
-        audience: "Indie AI Agents, Cursor & Claude Power Builders",
-        price_label: "$49 / month",
-        monthly_calls: 5000,
-        checkout_plan_code: "api_starter",
-        highlights: [
-          "5,000 monthly hosted MCP & A2A calls (Stripe self-serve)",
-          "Full deterministic CRE calculators + parcel dossier feeds",
-          "Real-time circuit-breaker quota protection",
+          "25 Houston/TX parcel dossiers & 5-yr HCAD rolls/mo + 500 MCP/A2A calls/mo",
+          "10 deterministic underwriting PDFs/mo (@factlot/calc) & offline packet verifier",
+          "3 active Deal OS cards + 1 personal MCP API key with HTTP 429 circuit breaker",
         ],
       },
       {
         id: "solo_pro",
-        name: "Solo Broker Pro",
-        audience: "Top-Producing Individual Commercial Brokers",
-        price_label: "$149 / month",
-        monthly_calls: 2500,
+        name: "FactLot Pro",
+        audience: "Individual Commercial Brokers, Agents & Power Builders",
+        price_label: "$49 / seat / month",
+        monthly_calls: 5000,
         checkout_plan_code: "solo_pro",
         highlights: [
-          "Unlimited TX parcel lookups & same-county comp benchmarks",
-          "White-label client PDF/XLSX deliverables & 25 active deals",
-          "2,500 monthly MCP/AI calls via Stripe Checkout",
+          "Unlimited TX parcel lookups, multi-factor comps & 10-minute BPO builder",
+          "Sender-key Sealed FactLot Packets, white-label PDF/XLSX & 25 active deals",
+          "5,000 monthly hosted MCP & Google A2A calls via Stripe Checkout",
         ],
       },
       {
         id: "api_pro",
-        name: "Developer API Pro",
-        audience: "Production AI Agents & PropTech Platforms",
-        price_label: "$199 / month",
-        monthly_calls: 25000,
+        name: "FactLot Team & Brokerage",
+        audience: "Commercial Brokerages & Owner-Operators (Up to 15 Seats Included)",
+        price_label: "$599 / month",
+        monthly_calls: 50000,
         checkout_plan_code: "api_pro",
         highlights: [
-          "25,000 monthly hosted MCP & A2A operational calls",
-          "RFC 6962 Custody verification & operational draft creation",
-          "Priority telemetry & programmable budget circuit breakers",
+          "Up to 15 seats ($49/mo per additional seat) + custom-domain AI-native brokerage site",
+          "Full CRM, Sale + Leasing pipelines, commission waterfalls & accounting CSV export",
+          "50,000 monthly MCP/A2A calls, Rent Roll CSV import & 1-click full workspace export",
         ],
       },
       {
         id: "institutional_private",
-        name: "Institutional Brokerage & Owner Transformation",
-        audience: "Commercial Brokerages (3–50+ Agents) & Portfolio Owners",
-        price_label: "Private Briefing Required",
-        monthly_calls: 50000,
+        name: "Enterprise & Portfolio Custom",
+        audience: "Large Regional Brokerages (50+ Seats) & Institutional Funds",
+        price_label: "Private Briefing",
+        monthly_calls: 250000,
         checkout_plan_code: null,
         highlights: [
-          "Bespoke custom-domain AI-native brokerage website (100/100 AI-Native SEO)",
-          "Full Multi-Tenant RLS Broker Deal OS, 0058 Splits, TREC & Owner 'Served Dinner' Hub",
-          "White-glove data migration & live launch in under 14 days",
+          "Dedicated per-organization Ed25519 custody key escrow & SLA attestation",
+          "Yardi / AppFolio / MRI data migration & live launch in under 14 days",
+          "250,000+ monthly operational MCP & A2A calls with custom rate limits",
         ],
       },
     ];
@@ -443,16 +427,12 @@ export function createGrowthRoutes(opts: {
       (ctx.role === "broker" || ctx.role === "owner" || hasPermission(ctx.role, "crm.settings.manage"));
 
     if (!opts.appPool || !canViewFirmAdmin) {
+      // Anonymous / non-admin callers receive ONLY the public plan catalog — zero vendor/account arrays exposed (Finding #1)
       return c.json({
         ok: true,
+        scope: "public_catalog_only",
         plans: publicPlans,
-        api_keys: [],
-        pql_accounts: [],
-        founder_alerts: [],
-        subscriptions: [],
-        briefings: [],
         stripe_configured: stripeConfigured,
-        founder_webhook_configured: webhookConfigured,
         usage_summary: { total_calls: 0, active_keys: 0, unread_alerts: 0 },
       });
     }
@@ -645,7 +625,7 @@ export function createGrowthRoutes(opts: {
         return c.json(
           {
             ok: false,
-            error: `Circuit Breaker Active: Monthly quota (${row.monthly_call_limit} calls on ${row.tier}) reached. Upgrade to Developer API ($49–$199/mo), Solo Broker Pro ($149/mo), or request a Private Briefing.`,
+            error: `Circuit Breaker Active: Monthly quota (${row.monthly_call_limit} calls on ${row.tier}) reached. Upgrade to FactLot Pro ($49/seat/mo) or Team & Brokerage ($599/mo).`,
             code: "QUOTA_EXCEEDED_CIRCUIT_BREAKER",
             tier: row.tier,
             calls_this_month: row.calls_this_month,
@@ -740,10 +720,13 @@ export function createGrowthRoutes(opts: {
       success_url?: string;
       cancel_url?: string;
     };
-    const planCode = String(b.plan_code ?? "") as keyof typeof STRIPE_PLANS;
+    const rawPlanCode = String(b.plan_code ?? "");
+    const planCode = (
+      rawPlanCode === "pro_seat" ? "solo_pro" : rawPlanCode === "brokerage_team" ? "api_pro" : rawPlanCode
+    ) as keyof typeof STRIPE_PLANS;
     const plan = STRIPE_PLANS[planCode];
     if (!plan) {
-      return c.json({ ok: false, error: "Invalid plan_code. Choose solo_pro ($149/mo), api_starter ($49/mo), or api_pro ($199/mo)." }, 400);
+      return c.json({ ok: false, error: "Invalid plan_code. Choose solo_pro ($49/seat/mo) or api_pro ($599/mo Team)." }, 400);
     }
     const customerEmail = String(b.customer_email ?? ctx.email ?? "").trim().toLowerCase();
     if (!customerEmail || !customerEmail.includes("@")) {
@@ -995,7 +978,30 @@ export function createGrowthRoutes(opts: {
 
   r.get("/alerts", async (c) => {
     const ctx = await resolveCtx(c);
-    if (!opts.appPool || (ctx.isDemo && !opts.allowDemoWrites) || (ctx.role !== "broker" && ctx.role !== "owner")) {
+    if (ctx.forbiddenRequestedOrgId) {
+      return c.json(
+        {
+          ok: false,
+          code: "FORBIDDEN_ORG_MEMBERSHIP",
+          error: `Forbidden: authenticated user is not an active member of requested X-FactLot-Org-Id "${ctx.forbiddenRequestedOrgId}".`,
+        },
+        403,
+      );
+    }
+    if (ctx.isDemo && !opts.allowDemoWrites) {
+      return c.json(
+        {
+          ok: false,
+          code: "AUTH_REQUIRED",
+          error: "Sign in as a workspace principal to inspect organization PQL alerts.",
+        },
+        401,
+      );
+    }
+    if (ctx.role !== "broker" && ctx.role !== "owner") {
+      return c.json({ ok: false, code: "ROLE_FORBIDDEN", error: "Only workspace principals may view organization alerts." }, 403);
+    }
+    if (!opts.appPool) {
       return c.json({ ok: true, unread_count: 0, alerts: [] });
     }
     const rows = await withOrg(opts.appPool, ctx.orgId, async (db) => {

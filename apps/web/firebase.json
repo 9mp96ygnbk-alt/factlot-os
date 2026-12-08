@@ -8,7 +8,29 @@
         "headers": [
           { "key": "X-Content-Type-Options", "value": "nosniff" },
           { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-          { "key": "X-Frame-Options", "value": "SAMEORIGIN" }
+          { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://tile.openstreetmap.org https://storage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
+        ]
+      },
+      {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://tile.openstreetmap.org https://storage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
+        ]
+      },
+      {
+        "source": "/index.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://tile.openstreetmap.org https://storage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
         ]
       },
       {
@@ -17,7 +39,7 @@
           { "key": "X-Frame-Options", "value": "DENY" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none';"
+            "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
           }
         ]
       }
@@ -25,22 +47,23 @@
     "rewrites": [
       { "source": "/api/v1/**", "run": { "serviceId": "factlot-platform-api", "region": "us-east1" } },
       { "source": "/site/**", "run": { "serviceId": "factlot-platform-api", "region": "us-east1" } },
+      { "source": "/p/**", "run": { "serviceId": "factlot-platform-api", "region": "us-east1" } },
       { "source": "/mcp", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/mcp/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/a2a", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/agent/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/tools/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
-      { "source": "/.well-known/agent.json", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/v1/providers/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/.well-known/**", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/openapi.json", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
+      { "source": "/openapi-3.0.json", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/llms.txt", "run": { "serviceId": "factlot-ai-mcp", "region": "us-east1" } },
       { "source": "/app", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/app/**", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/registry", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/registry/**", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/exchange", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
-      { "source": "/exchange/**", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
-      { "source": "/p/**", "destination": "/packet.html" },
-      { "source": "**", "destination": "/index.html" }
+      { "source": "/exchange/**", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } }
     ]
   }
 }

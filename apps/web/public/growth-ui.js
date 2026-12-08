@@ -133,26 +133,9 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
                   <div>
                     <strong style="color:var(--gold-bright)">Stripe Checkout Session Created (${esc(co.subscription?.plan_name || planCode)})</strong>
-                    <div class="muted" style="font-size:0.77rem;margin-top:0.2rem">${esc(co.setup_note || "")} Session: <code class="mono">${esc(co.session_id)}</code></div>
+                    <div class="muted" style="font-size:0.77rem;margin-top:0.2rem">${esc(co.setup_note || "Upgrades activate automatically upon verified Stripe webhook receipt.")} Session: <code class="mono">${esc(co.session_id)}</code></div>
                   </div>
-                  <button type="button" class="btn btn-emerald btn-sm" id="gr-btn-sim-upgrade" data-session="${esc(co.session_id)}">&#10003; Simulate Paid Upgrade &amp; Lift Quota</button>
                 </div>`;
-              $("gr-btn-sim-upgrade")?.addEventListener("click", async (ev) => {
-                const sid = ev.currentTarget.dataset.session;
-                const rc = await fetch("/api/v1/growth/billing/complete-demo-checkout", {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ session_id: sid }),
-                });
-                const cj = await rc.json();
-                if (rc.ok && cj.ok) {
-                  toast(`✓ ${cj.message}`);
-                  box.style.display = "none";
-                  await loadGrowthSummary();
-                } else {
-                  toast(`⛔ ${cj.error || "Upgrade failed"}`);
-                }
-              });
             }
             await loadGrowthSummary();
           });
@@ -293,8 +276,8 @@
                     <strong>${esc(p.firm_name)}</strong>
                     <div class="muted mono" style="font-size:0.72rem">@${esc(p.corporate_domain)} · ${esc(p.metro)}</div>
                   </td>
-                  <td class="num"><strong>${p.active_free_agents} agents</strong><div class="muted" style="font-size:0.72rem">${p.monthly_tool_calls} MCP calls</div></td>
-                  <td class="num"><span class="tag ${p.pql_score >= 80 ? "warn" : "gold"}">${p.pql_score}/100</span></td>
+                  <td class="num"><strong>${esc(Number(p.active_free_agents || 0))} agents</strong><div class="muted" style="font-size:0.72rem">${esc(Number(p.monthly_tool_calls || 0))} MCP calls</div></td>
+                  <td class="num"><span class="tag ${Number(p.pql_score) >= 80 ? "warn" : "gold"}">${esc(Number(p.pql_score || 0))}/100</span></td>
                   <td class="num">${fmtUsd(Number(p.estimated_legacy_spend_cents || 0) / 100)}/yr</td>
                   <td><span class="tag ${p.stage === "closed_flagship" ? "green" : p.stage === "hot_pql" ? "warn" : "gold"}">${esc(p.stage.replace(/_/g, " "))}</span></td>
                   <td>
@@ -334,7 +317,7 @@
               <div class="lead-card" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
                 <div>
                   <span class="tag gold" style="margin-right:0.35rem">${esc(b.stakeholder_type)}</span>
-                  <strong>${esc(b.firm_name)}</strong> <span class="muted">(${b.team_size} seats · ${esc(b.metro)})</span>
+                  <strong>${esc(b.firm_name)}</strong> <span class="muted">(${esc(Number(b.team_size || 0))} seats · ${esc(b.metro)})</span>
                   <div class="muted" style="font-size:0.75rem;margin-top:0.15rem">${esc(b.contact_name)} · ${esc(b.contact_email)} · Est. Legacy Savings: <strong style="color:#34d399">${fmtUsd(Number(b.estimated_annual_savings_cents || 0) / 100)}/yr</strong></div>
                 </div>
                 <a class="btn btn-emerald btn-sm" href="${esc(safeHref(b.rebranded_demo_url, "/broker-site.html"))}" target="_blank" rel="noopener noreferrer">Open Custom Firm Preview &#8599;</a>
@@ -376,7 +359,7 @@
           <code class="mono" style="display:block;padding:0.5rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;user-select:all;margin-bottom:0.6rem">${esc(j.plaintext_key_once)}</code>
           <div style="font-size:0.76rem;color:var(--text-soft);margin-bottom:0.35rem">Paste into Claude Desktop / Cursor MCP config:</div>
           <pre style="margin:0;padding:0.6rem;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:0.72rem;overflow:auto">${esc(JSON.stringify(j.mcp_snippet, null, 2))}</pre>
-          ${j.pql_account ? `<div class="muted" style="font-size:0.75rem;margin-top:0.5rem">Auto-clustered into PQL Account Graph: <strong>${esc(j.pql_account.firm_name)}</strong> (${j.pql_account.active_free_agents} active agent(s), Score ${j.pql_account.pql_score}/100)</div>` : ""}
+          ${j.pql_account ? `<div class="muted" style="font-size:0.75rem;margin-top:0.5rem">Auto-clustered into PQL Account Graph: <strong>${esc(j.pql_account.firm_name)}</strong> (${esc(Number(j.pql_account.active_free_agents || 0))} active agent(s), Score ${esc(Number(j.pql_account.pql_score || 0))}/100)</div>` : ""}
           ${j.founder_alert ? `<div style="margin-top:0.45rem;padding:0.45rem 0.6rem;border-radius:6px;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.45);font-size:0.77rem"><strong>🔥 Founder PQL Alert Fired:</strong> ${esc(j.founder_alert.headline)}</div>` : ""}
         `;
       }

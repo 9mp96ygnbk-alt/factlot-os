@@ -6,39 +6,105 @@
 (() => {
   const STORAGE_KEY = "factlot_auth_session_v1";
   const nativeFetch = window.fetch.bind(window);
+  let memoryRefreshToken = null;
+
+  function consumeInviteFromLocation() {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      let code = searchParams.get("invite") || "";
+      let scrubbed = false;
+      if (searchParams.has("invite")) {
+        searchParams.delete("invite");
+        scrubbed = true;
+      }
+      let hash = window.location.hash || "";
+      const hashInviteMatch = hash.match(/(?:^#|&|\?)invite=([^&]+)/i);
+      if (hashInviteMatch) {
+        if (!code) code = decodeURIComponent(hashInviteMatch[1]);
+        hash = hash
+          .replace(/([#?&])invite=[^&]+&?/i, "$1")
+          .replace(/[?&]$/, "");
+        if (hash === "#") hash = "";
+        scrubbed = true;
+      }
+      if (scrubbed && window.history && typeof window.history.replaceState === "function") {
+        const qs = searchParams.toString();
+        const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${hash}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+      return code.trim();
+    } catch {
+      return "";
+    }
+  }
 
   const state = {
     apiKey: null,
-    session: null, // { idToken, refreshToken, expiresAt, email, uid }
+    session: null, // { idToken, expiresAt, email, uid, emailVerified } — refreshToken kept strictly in closure memory
     user: null,
     orgs: [],
     activeOrgId: null,
-    pendingInviteCode: new URLSearchParams(window.location.search).get("invite") || "",
+    pendingInviteCode: consumeInviteFromLocation(),
   };
 
   function loadStoredSession() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      // Purge any legacy localStorage token persistence
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.idToken && parsed.refreshToken) {
-        state.session = parsed;
+      if (parsed && parsed.idToken && Number(parsed.expiresAt || 0) > Date.now()) {
+        state.session = {
+          idToken: parsed.idToken,
+          expiresAt: parsed.expiresAt,
+          email: parsed.email,
+          uid: parsed.uid,
+          emailVerified: Boolean(parsed.emailVerified),
+        };
         state.activeOrgId = parsed.activeOrgId || null;
+      } else {
+        sessionStorage.removeItem(STORAGE_KEY);
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // ignore
+      }
     }
   }
 
   function saveStoredSession() {
-    if (!state.session) {
+    try {
       localStorage.removeItem(STORAGE_KEY);
-      return;
+    } catch {
+      // ignore
     }
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ ...state.session, activeOrgId: state.activeOrgId }),
-    );
+    try {
+      if (!state.session) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+      // Never persist long-lived refreshToken to browser storage
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          idToken: state.session.idToken,
+          expiresAt: state.session.expiresAt,
+          email: state.session.email,
+          uid: state.session.uid,
+          emailVerified: Boolean(state.session.emailVerified),
+          activeOrgId: state.activeOrgId,
+        }),
+      );
+    } catch {
+      // ignore
+    }
   }
 
   async function ensureApiKey() {
@@ -55,6 +121,10 @@
     if (Date.now() < Number(state.session.expiresAt || 0) - 60_000) {
       return state.session.idToken;
     }
+    if (!memoryRefreshToken) {
+      signOut(false);
+      return null;
+    }
     try {
       const key = await ensureApiKey();
       const r = await nativeFetch(
@@ -62,7 +132,7 @@
         {
           method: "POST",
           headers: { "content-type": "application/x-www-form-urlencoded" },
-          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(state.session.refreshToken)}`,
+          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(memoryRefreshToken)}`,
         },
       );
       if (!r.ok) {
@@ -71,7 +141,7 @@
       }
       const j = await r.json();
       state.session.idToken = j.id_token;
-      state.session.refreshToken = j.refresh_token || state.session.refreshToken;
+      memoryRefreshToken = j.refresh_token || memoryRefreshToken;
       state.session.expiresAt = Date.now() + Number(j.expires_in || 3600) * 1000;
       saveStoredSession();
       return state.session.idToken;
@@ -80,10 +150,20 @@
     }
   }
 
-  // Intercept `/api/v1/*` fetches to inject Bearer token & active org ID automatically
+  function isSameOriginPlatformApiUrl(rawUrl) {
+    if (!rawUrl) return false;
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      return parsed.origin === window.location.origin && parsed.pathname.startsWith("/api/v1/");
+    } catch {
+      return false;
+    }
+  }
+
+  // Intercept strictly same-origin `/api/v1/*` fetches to inject Bearer token & active org ID
   window.fetch = async function patchedFetch(input, init) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input?.url || "";
-    const isPlatformApi = url.startsWith("/api/v1/") || url.includes("/api/v1/");
+    const isPlatformApi = isSameOriginPlatformApiUrl(url);
     const method = String(init?.method || (input instanceof Request ? input.method : "GET")).toUpperCase();
     let res;
     if (!isPlatformApi || !state.session) {
@@ -210,6 +290,9 @@
         return;
       }
       state.user = j.user;
+      if (state.session && typeof j.email_verified === "boolean") {
+        state.session.emailVerified = j.email_verified;
+      }
       state.orgs = j.orgs || [];
       if (!state.activeOrgId || !state.orgs.some((o) => o.org_id === state.activeOrgId)) {
         state.activeOrgId = state.orgs[0]?.org_id || null;
@@ -224,6 +307,7 @@
   }
 
   function signOut(showMsg = true) {
+    memoryRefreshToken = null;
     state.session = null;
     state.user = null;
     state.orgs = [];
@@ -265,11 +349,20 @@
         showAuthTab("account");
         if (acctSummary) {
           const org = activeOrg();
+          const verified = Boolean(state.session.emailVerified);
           acctSummary.innerHTML = `
             <div class="mini-stat" style="margin-bottom:0.75rem">
               <div class="mini-stat-lbl">Signed In Account</div>
               <div style="font-weight:600;font-size:0.95rem;margin-top:0.2rem">${esc(state.user?.display_name || state.session.email)}</div>
               <div class="muted" style="font-size:0.78rem">${esc(state.session.email)}</div>
+              <div style="margin-top:0.45rem;display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+                <span class="tag ${verified ? "green" : "warn"}">${verified ? "&#10003; Email Verified" : "Email Unverified (Required to Claim Addressed Packets)"}</span>
+                ${
+                  !verified
+                    ? `<button type="button" class="btn btn-secondary btn-sm" id="btn-auth-send-verify">Send Verification Email</button>`
+                    : ""
+                }
+              </div>
             </div>
             <div class="mini-stat">
               <div class="mini-stat-lbl">Active Firm Workspace</div>
@@ -280,6 +373,14 @@
               </div>
               ${org?.slug ? `<div style="margin-top:0.65rem"><a class="btn btn-gold btn-sm" href="/broker-site.html?slug=${encodeURIComponent(org.slug)}" target="_blank" rel="noopener noreferrer">Open Your Live Public Website &#8599;</a></div>` : ""}
             </div>`;
+          el("btn-auth-send-verify")?.addEventListener("click", async () => {
+            try {
+              await sendFirebaseVerificationEmail();
+              toast(`✓ Verification email sent to ${state.session?.email}. Sign out and back in after clicking the link.`);
+            } catch (err) {
+              toast(`Verification email: ${err.message}`);
+            }
+          });
         }
       }
     } else {
@@ -305,6 +406,24 @@
     err.style.display = "block";
   }
 
+  async function sendFirebaseVerificationEmail() {
+    const token = await ensureFreshToken();
+    if (!token) throw new Error("Sign in required");
+    const key = await ensureApiKey();
+    const r = await nativeFetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${encodeURIComponent(key)}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ requestType: "VERIFY_EMAIL", idToken: token }),
+      },
+    );
+    if (!r.ok) {
+      throw new Error("Could not send verification email right now. Please retry shortly.");
+    }
+    return true;
+  }
+
   async function firebaseEmailAuth(mode, email, password) {
     const key = await ensureApiKey();
     const endpoint =
@@ -318,21 +437,32 @@
     });
     const j = await r.json();
     if (!r.ok) {
-      const code = j.error?.message || "Authentication failed";
-      const friendly = code
-        .replace("EMAIL_EXISTS", "An account with this email already exists — try Sign In.")
-        .replace("INVALID_LOGIN_CREDENTIALS", "Incorrect email or password.")
-        .replace("WEAK_PASSWORD : Password should be at least 6 characters", "Password must be at least 6 characters.");
-      throw new Error(friendly);
+      const code = String(j.error?.message || "Authentication failed");
+      if (code.includes("WEAK_PASSWORD")) {
+        throw new Error("Password must be at least 6 characters.");
+      }
+      if (code.includes("TOO_MANY_ATTEMPTS_TRY_LATER")) {
+        throw new Error("Too many attempts. Please wait a moment before trying again.");
+      }
+      if (mode === "signup") {
+        // Non-enumerating registration error message (Finding #10)
+        throw new Error("Unable to complete registration with those details. If you already have an account, please use Sign In.");
+      }
+      throw new Error("Invalid email or password.");
     }
+    memoryRefreshToken = j.refreshToken || null;
     state.session = {
       idToken: j.idToken,
-      refreshToken: j.refreshToken,
       expiresAt: Date.now() + Number(j.expiresIn || 3600) * 1000,
       email: (j.email || email).toLowerCase(),
       uid: j.localId,
+      emailVerified: false,
     };
     saveStoredSession();
+    if (mode === "signup") {
+      // Automatically dispatch email verification link so packets addressed to this email can be claimed after verification (Finding #4)
+      sendFirebaseVerificationEmail().catch(() => {});
+    }
   }
 
   // Wire Auth Modal, GCS Uploads, Invites & DNS Verification on DOM Ready
@@ -489,7 +619,8 @@
         const j = await r.json();
         if (!r.ok || !j.ok) throw new Error(j.error || "Could not create invite");
         const box = el("admin-invite-output");
-        const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(j.invite.invite_code)}`;
+        // Use URL fragment (#invite=...) so invite codes never travel in HTTP request paths or Referer headers (Finding #10)
+        const shareUrl = `${window.location.origin}/#invite=${encodeURIComponent(j.invite.invite_code)}`;
         if (box) {
           box.style.display = "block";
           box.innerHTML = `<strong>Shareable Agent Invite Link (${esc(j.invite.invite_code)}):</strong> <code style="user-select:all">${esc(shareUrl)}</code>`;

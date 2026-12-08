@@ -1293,8 +1293,14 @@ export function createFlowRoutes(opts: {
       area_basis: b.area_basis ?? "rentable",
       asking_rate_psf: askingRatePsf,
       rent_basis: String(b.rent_basis ?? "$/SF/yr NNN").trim(),
-      ti_allowance_psf: b.ti_allowance_psf !== undefined ? Number(b.ti_allowance_psf) : null,
-      free_rent_months: b.free_rent_months !== undefined ? Number(b.free_rent_months) : null,
+      ti_allowance_psf:
+        b.ti_allowance_psf !== undefined && Number.isFinite(Number(b.ti_allowance_psf))
+          ? Math.max(0, Number(b.ti_allowance_psf))
+          : null,
+      free_rent_months:
+        b.free_rent_months !== undefined && Number.isFinite(Number(b.free_rent_months))
+          ? Math.max(0, Number(b.free_rent_months))
+          : null,
       provenance_label: "reported",
       source: String(b.landlord_proposal_source ?? `Reported per landlord proposal (${buildingName})`).trim(),
       broker_note: String(b.broker_note ?? "").trim() || null,
