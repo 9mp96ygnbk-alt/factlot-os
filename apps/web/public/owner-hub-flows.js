@@ -756,12 +756,22 @@
   }
 
   async function refreshAllFlows() {
-    await Promise.all([
-      loadOwnerHub(),
-      loadPmKitchen(),
-      loadRequirementsAndOms(),
-    ]);
-    window.FactLotStakeholders?.refreshAll?.();
+    const role = window.FactLotAuth?.getActiveRole?.();
+    const isDemo = !window.FactLotAuth?.isSignedIn?.();
+    const tasks = [];
+    if (isDemo || ["owner", "pm"].includes(role)) {
+      tasks.push(loadOwnerHub());
+    }
+    if (isDemo || ["owner", "pm", "tenant"].includes(role)) {
+      tasks.push(loadPmKitchen());
+    }
+    if (isDemo || ["broker", "agent", "assistant", "tenant", "owner"].includes(role)) {
+      tasks.push(loadRequirementsAndOms());
+    }
+    await Promise.all(tasks);
+    if (window.location.hash === "#stakeholders") {
+      window.FactLotStakeholders?.refreshAll?.();
+    }
   }
 
   window.FactLotFlows = { refreshAllFlows, openWeedsDrawer };
@@ -769,8 +779,14 @@
   document.addEventListener("DOMContentLoaded", () => {
     bindFlowEvents();
     refreshAllFlows();
-    runFactlotDbLookup("owner", "ow-factlot-db-rows", "ow-factlot-q", "ow-factlot-type");
-    runFactlotDbLookup("tenant", "tenant-factlot-db-rows", "tenant-factlot-q", "tenant-factlot-type");
+    const role = window.FactLotAuth?.getActiveRole?.();
+    const isDemo = !window.FactLotAuth?.isSignedIn?.();
+    if (isDemo || ["owner", "pm"].includes(role)) {
+      runFactlotDbLookup("owner", "ow-factlot-db-rows", "ow-factlot-q", "ow-factlot-type");
+    }
+    if (isDemo || ["tenant", "pm"].includes(role)) {
+      runFactlotDbLookup("tenant", "tenant-factlot-db-rows", "tenant-factlot-q", "tenant-factlot-type");
+    }
   });
 
   window.addEventListener("factlot:workspace-changed", () => {

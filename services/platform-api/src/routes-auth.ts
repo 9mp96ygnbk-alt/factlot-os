@@ -7,8 +7,15 @@ import { Hono } from "hono";
 import { withOrg, type DbPool } from "@factlot-platform/db";
 import { verifyFirebaseToken, type AuthContext } from "./auth.ts";
 import { guardMutation } from "./rbac-policy.ts";
-import { DEMO_BROKER_ORG_ID, listUserOrgsFromDb, resolveWorkspaceContext } from "./workspace-store.ts";
+import {
+  DEMO_BROKER_ORG_ID,
+  listUserOrgsFromDb,
+  loadWorkspaceState,
+  resolveWorkspaceContext,
+  saveWorkspaceState,
+} from "./workspace-store.ts";
 import { recordCorporateDomainSignup } from "./routes-growth.ts";
+import { ensureOrgPacketSealIdentity } from "./routes-packets.ts";
 
 export interface AuthRouteDeps {
   appPool: DbPool | null;
@@ -68,6 +75,11 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
     const trecLicense = String(b.trec_license ?? "").trim();
     const siteTheme = String(b.site_theme ?? "portfolio").trim();
     const inviteCode = String(b.invite_code ?? "").trim();
+    const officeAddress = String(b.office_address ?? "").trim() || "Houston, TX";
+    const phone = String(b.phone ?? "").trim() || "(713) 555-0100";
+    const specialty =
+      String(b.specialty ?? "").trim() || "Commercial Investment Sales & Agency Leasing";
+    const principalTitle = String(b.principal_title ?? "").trim() || "Managing Principal & Broker";
 
     if (!inviteCode && orgName.length < 2) {
       return c.json({ ok: false, error: "Firm / organization name is required (min 2 characters)" }, 400);
@@ -90,10 +102,111 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
         ],
       );
       const workspace = res.rows[0]?.result;
+      const provisionedOrgId = workspace?.org_id ? String(workspace.org_id) : "";
+      const provisionedSlug = workspace?.slug ? String(workspace.slug) : "";
+      const principalName = displayName || claims.email.split("@")[0] || "Managing Principal";
+
+      // Persist clean-slate brokerage workspace_state immediately so public website, 2026 TREC IABS 1-2 & CMS are live on second 1
+      if (provisionedOrgId && workspace?.kind === "brokerage") {
+        const domain = customDomain || `${provisionedSlug || "firm"}.factlot.com`;
+        const cleanTheme = ["portfolio", "principal", "gallery", "index"].includes(siteTheme)
+          ? siteTheme
+          : "portfolio";
+        const iabsUrl = `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(provisionedSlug || "firm")}`;
+        const joinedViaInvite = Boolean(workspace?.joined_via_invite);
+        const memberRole = String(workspace?.role ?? "broker");
+
+        if (!joinedViaInvite) {
+          const cleanBrokerWs = {
+            firm: {
+              name: String(workspace?.name ?? orgName),
+              domain,
+              theme: cleanTheme,
+              trec_broker_license: trecLicense || "TX #Pending",
+              trec_iabs_url: iabsUrl,
+              trec_cpn_url: "https://www.trec.texas.gov/forms/consumer-protection-notice",
+              office_address: officeAddress,
+              phone,
+              require_listing_agreement: true,
+              seo_title: `${String(workspace?.name ?? orgName)} — Greater Houston Commercial Real Estate`,
+              seo_description: `${String(workspace?.name ?? orgName)} verified commercial offerings, 4-page brochures, and HCAD provenance powered by FactLot.`,
+              concierge_enabled: true,
+              ai_crawlers_allowed: true,
+            },
+            agents: [
+              {
+                id: `ag_${Date.now().toString(36)}`,
+                name: principalName,
+                title: principalTitle,
+                role: "managing_broker",
+                specialty,
+                license_number: trecLicense || "TX #Pending",
+                email: claims.email || `broker@${domain}`,
+                phone,
+                split_pct: 80,
+                annual_cap_dollars: 25000,
+                ytd_house_dollars: 0,
+                bio: `${principalTitle} at ${String(workspace?.name ?? orgName)}, serving Greater Houston commercial real estate principals.`,
+                show_on_website: true,
+                active: true,
+                created_at: new Date().toISOString(),
+              },
+            ],
+            listings: [],
+            inquiries: [],
+            deals: [],
+            drafts: [],
+            activity: [
+              {
+                id: `act_${Date.now().toString(36)}`,
+                time: new Date().toISOString().slice(11, 16) + " UTC",
+                action_text: `Onboarded ${String(workspace?.name ?? orgName)} clean-slate brokerage workspace (${trecLicense || "TX #Pending"})`,
+                badge: "Day-1 Ready",
+                badge_class: "green",
+              },
+            ],
+            comparables: [],
+            contacts: [],
+          };
+          await saveWorkspaceState(deps.appPool, provisionedOrgId, "broker", cleanBrokerWs).catch(() => {});
+        } else if (["broker", "agent", "assistant"].includes(memberRole)) {
+          const existingWs = await loadWorkspaceState<Record<string, unknown>>(
+            deps.appPool,
+            provisionedOrgId,
+            "broker",
+            () => ({ agents: [], listings: [], inquiries: [], deals: [], drafts: [], activity: [], comparables: [], contacts: [] }),
+          ).catch(() => null);
+          if (existingWs && Array.isArray(existingWs.agents)) {
+            const alreadyInRoster = existingWs.agents.some(
+              (a) => String((a as { email?: string }).email ?? "").toLowerCase() === String(claims.email ?? "").toLowerCase(),
+            );
+            if (!alreadyInRoster) {
+              existingWs.agents.push({
+                id: `ag_${Date.now().toString(36)}`,
+                name: principalName,
+                title: memberRole === "broker" ? "Broker Associate" : memberRole === "assistant" ? "Transaction Coordinator" : "Commercial Advisor, Sales Agent",
+                role: memberRole === "broker" ? "managing_broker" : "sales_agent",
+                specialty,
+                license_number: trecLicense || "TX #Pending",
+                email: claims.email,
+                phone,
+                split_pct: 75,
+                annual_cap_dollars: 25000,
+                ytd_house_dollars: 0,
+                bio: `Licensed commercial advisor at ${String(workspace?.name ?? "Brokerage")}.`,
+                show_on_website: memberRole !== "assistant",
+                active: true,
+                created_at: new Date().toISOString(),
+              });
+              await saveWorkspaceState(deps.appPool, provisionedOrgId, "broker", existingWs).catch(() => {});
+            }
+          }
+        }
+      }
+
       // Auto-register the founding principal on an Owner organization's authorized signers roster
-      if (workspace?.org_id && workspace?.role === "owner" && claims.email) {
-        const ownerOrgId = String(workspace.org_id);
-        const principalName = displayName || claims.email.split("@")[0] || "Managing Principal";
+      if (provisionedOrgId && workspace?.role === "owner" && claims.email) {
+        const ownerOrgId = provisionedOrgId;
         await withOrg(deps.appPool, ownerOrgId, async (client) => {
           const existing = await client.query(
             "SELECT id FROM app.owner_authorized_signers WHERE lower(email) = lower($1) LIMIT 1",
@@ -110,12 +223,35 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
           }
         }).catch(() => {});
       }
+
+      // Provision dedicated per-organization Ed25519 sender seal identity immediately
+      const sealIdentity = provisionedOrgId
+        ? await ensureOrgPacketSealIdentity(provisionedOrgId, deps.appPool).catch(() => null)
+        : null;
+
       // Non-blocking PQL account graphing + 2+ agent founder alert trigger on corporate signups
       if (claims.email && !claims.email.endsWith("@factlot-test.example")) {
         await recordCorporateDomainSignup(deps.appPool, DEMO_BROKER_ORG_ID, claims.email, orgName || null).catch(() => {});
       }
       const updated = await listUserOrgsFromDb(deps.appPool, claims.uid);
-      return c.json({ ok: true, workspace, user: updated.user, orgs: updated.orgs }, 201);
+      return c.json(
+        {
+          ok: true,
+          workspace,
+          seal_identity: sealIdentity,
+          links: provisionedSlug
+            ? {
+                broker_os_url: "/#broker",
+                public_site_url: `/broker-site.html?slug=${encodeURIComponent(provisionedSlug)}`,
+                listings_directory_url: `/listings?org=${encodeURIComponent(provisionedSlug)}`,
+                iabs_url: `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(provisionedSlug)}`,
+              }
+            : null,
+          user: updated.user,
+          orgs: updated.orgs,
+        },
+        201,
+      );
     } catch (err) {
       return c.json({ ok: false, error: err instanceof Error ? err.message : "Onboarding failed" }, 400);
     }
@@ -183,11 +319,14 @@ export function createAuthRoutes(deps: AuthRouteDeps) {
     });
 
     const origin = new URL(c.req.url).origin;
+    const firmParam = ctx.org?.name ? `&firm=${encodeURIComponent(ctx.org.name)}` : "";
+    const roleParam = `&role=${encodeURIComponent(role)}`;
     return c.json(
       {
         ok: true,
         invite: row,
-        invite_url: `${origin}/#invite=${code}`,
+        invite_url: `${origin}/onboard#invite=${encodeURIComponent(code)}${firmParam}${roleParam}`,
+        legacy_invite_url: `${origin}/#invite=${code}`,
       },
       201,
     );

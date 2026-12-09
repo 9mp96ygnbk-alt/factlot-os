@@ -1101,7 +1101,7 @@ export function createBrokerRoutes(opts: {
   async function resolvePublicSiteState(c: {
     req: { query: (k: string) => string | undefined; header: (k: string) => string | undefined; raw: Request; url: string };
   }) {
-    const reqSlug = (c.req.query("slug") ?? "").trim().toLowerCase();
+    const reqSlug = (c.req.query("org") ?? c.req.query("org_slug") ?? c.req.query("slug") ?? "").trim().toLowerCase();
     const reqDomain = (
       c.req.query("domain") ??
       c.req.header("x-forwarded-host") ??
@@ -1408,9 +1408,10 @@ export function createBrokerRoutes(opts: {
         }),
     );
 
-    const listingUrl = `${baseUrl}/listings/${encodeURIComponent(found.slug)}`;
+    const orgQuerySuffix = !isDemo && slug ? `?org=${encodeURIComponent(slug)}` : "";
+    const listingUrl = `${baseUrl}/listings/${encodeURIComponent(found.slug)}${orgQuerySuffix}`;
     const flyerPrintUrl = `/flyer.html?slug=${encodeURIComponent(found.slug)}${slug ? `&org=${encodeURIComponent(slug)}` : ""}`;
-    const flyerPdfUrl = `/api/v1/broker/public-site/listings/${encodeURIComponent(found.slug)}/flyer.pdf?slug=${encodeURIComponent(slug)}`;
+    const flyerPdfUrl = `/api/v1/broker/public-site/listings/${encodeURIComponent(found.slug)}/flyer.pdf?org=${encodeURIComponent(slug)}`;
     const sealedPacketUrl = enriched.sealed_packet_token
       ? `/packet.html?t=${encodeURIComponent(enriched.sealed_packet_token)}`
       : null;
@@ -1478,7 +1479,7 @@ export function createBrokerRoutes(opts: {
       related_listings: relatedListings,
       links: {
         listing_url: listingUrl,
-        listings_directory_url: "/listings",
+        listings_directory_url: `/listings${orgQuerySuffix}`,
         flyer_print_url: flyerPrintUrl,
         flyer_pdf_url: flyerPdfUrl,
         iabs_url: `${completedIabsUrl}${completedIabsUrl.includes("?") ? "&" : "?"}agent_id=${encodeURIComponent(primaryAdvisor.id)}`,
@@ -1616,7 +1617,14 @@ export function createBrokerRoutes(opts: {
       firebaseProjectId: opts.firebaseProjectId,
       testBypassAuth: opts.testBypassAuth,
     });
-    const targetOrgId = !checkCtx.isDemo ? checkCtx.orgId : resolvedPublicOrgId;
+    // Route public property deal-flow strictly to the listing brokerage org when `?org=` / `?slug=` / custom domain
+    // identifies a real tenant brokerage (even if the visitor is signed in as an Investor, Owner, or Tenant!),
+    // falling back to the caller's signed-in brokerage only when no public org slug/domain was specified.
+    const targetOrgId = !isDemoOrgId(resolvedPublicOrgId)
+      ? resolvedPublicOrgId
+      : !checkCtx.isDemo && checkCtx.org?.kind === "brokerage"
+        ? checkCtx.orgId
+        : resolvedPublicOrgId;
     const targetListing =
       (publicWs.listings || []).find((l) => l.slug.toLowerCase() === listingSlug || l.id.toLowerCase() === listingSlug) ?? null;
 
@@ -1796,9 +1804,11 @@ export function createBrokerRoutes(opts: {
         crm_contact: crmContact,
         deal: createdDeal,
         unlocked_flyer: {
-          flyer_print_url: wsListing ? `/flyer.html?slug=${encodeURIComponent(wsListing.slug)}` : flyerPrintUrl,
+          flyer_print_url: wsListing
+            ? `/flyer.html?slug=${encodeURIComponent(wsListing.slug)}&org=${encodeURIComponent(publicOrgSlug)}`
+            : flyerPrintUrl,
           flyer_pdf_url: wsListing
-            ? `/api/v1/broker/public-site/listings/${encodeURIComponent(wsListing.slug)}/flyer.pdf`
+            ? `/api/v1/broker/public-site/listings/${encodeURIComponent(wsListing.slug)}/flyer.pdf?org=${encodeURIComponent(publicOrgSlug)}`
             : flyerPdfUrl,
         },
         sealed_packet_url: enrichedListing?.sealed_packet_token

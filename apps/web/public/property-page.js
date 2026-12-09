@@ -109,11 +109,12 @@
     fb.textContent = "Registering with listing advisor & unlocking 4-page brochure…";
 
     const slug = currentData.listing.slug;
+    const orgQ = currentData.org_slug && !currentData.is_demo ? `?org=${encodeURIComponent(currentData.org_slug)}` : "";
     const modal = document.getElementById("flyer-gate-modal");
     const targetUrl = modal.dataset.targetUrl || currentData.links?.flyer_print_url;
 
     try {
-      const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(slug)}/deal-flow`, {
+      const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(slug)}/deal-flow${orgQ}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -251,6 +252,12 @@
     document.getElementById("hdr-phone").textContent = firm.phone;
     document.getElementById("hdr-phone").href = `tel:${firm.phone.replace(/[^0-9+]/g, "")}`;
     document.getElementById("hdr-flyer-btn").textContent = l.flyer_email_gated ? "Unlock 4-Page Flyer" : "Download 4-Page Flyer";
+
+    const dirUrl = data.links?.listings_directory_url || (data.org_slug && !data.is_demo ? `/listings?org=${encodeURIComponent(data.org_slug)}` : "/listings");
+    const relOrgSuffix = data.org_slug && !data.is_demo ? `?org=${encodeURIComponent(data.org_slug)}` : "";
+    if (document.getElementById("hdr-brand-link")) document.getElementById("hdr-brand-link").href = dirUrl;
+    if (document.getElementById("hdr-all-props-link")) document.getElementById("hdr-all-props-link").href = dirUrl;
+    if (document.getElementById("ft-all-props-link")) document.getElementById("ft-all-props-link").href = dirUrl;
 
     document.getElementById("ft-firm-name").textContent = firm.name;
     document.getElementById("ft-firm-addr").textContent = `${firm.office_address} · ${firm.phone}`;
@@ -808,13 +815,13 @@
               <div class="overline">MORE AVAILABLE PROPERTIES</div>
               <h2 class="sec-title" style="margin-bottom:0">Explore additional Greater Houston offerings.</h2>
             </div>
-            <a class="btn-pill btn-outline-dark" href="/listings">View All Houston Listings &rarr;</a>
+            <a class="btn-pill btn-outline-dark" href="${esc(dirUrl)}">View All Houston Listings &rarr;</a>
           </div>
           <div class="related-grid">
             ${rels
               .map(
                 (r) => `
-              <a class="rel-card" href="/listings/${encodeURIComponent(r.slug)}">
+              <a class="rel-card" href="/listings/${encodeURIComponent(r.slug)}${relOrgSuffix}">
                 <img src="${esc(r.image)}" alt="${esc(r.name)}" />
                 <div class="rel-body">
                   <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.45rem">
@@ -843,7 +850,7 @@
         <div class="prop-hero-scrim"></div>
         <div class="prop-hero-inner">
           <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="/listings">All Properties</a>
+            <a href="${esc(dirUrl)}">All Properties</a>
             <span>/</span>
             <span>${esc(l.submarket)}</span>
             <span>/</span>
@@ -970,7 +977,8 @@
       fb.textContent = "Routing to FactLot Broker Deal OS…";
 
       try {
-        const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}/deal-flow`, {
+        const dealFlowOrgQ = data.org_slug && !data.is_demo ? `?org=${encodeURIComponent(data.org_slug)}` : "";
+        const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}/deal-flow${dealFlowOrgQ}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(Object.fromEntries(fd.entries())),
@@ -1001,7 +1009,7 @@
   async function boot() {
     const slug = resolveSlug();
     const params = new URLSearchParams(window.location.search);
-    const orgQ = params.get("org") ? `?slug=${encodeURIComponent(params.get("org"))}` : "";
+    const orgQ = params.get("org") ? `?org=${encodeURIComponent(params.get("org"))}` : "";
     const main = document.getElementById("property-main");
     try {
       const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(slug)}${orgQ}`);

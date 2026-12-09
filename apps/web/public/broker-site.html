@@ -1046,14 +1046,16 @@
       }
       tray.style.display = "block";
       document.getElementById("compare-tray-title").textContent = `Side-by-Side Property Comparison (${items.length} / 3 Selected)`;
+      const orgQ = window.__siteOrgSlug && !window.__siteIsDemo ? `?org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
+      const orgAmp = window.__siteOrgSlug && !window.__siteIsDemo ? `&org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
       grid.innerHTML = items.map((o) => `
         <div style="padding:0.6rem 0.75rem;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14)">
           <div style="font-weight:700;color:#fff;margin-bottom:2px">${escHtml(o.name)}</div>
           <div style="color:#e7c986;font-weight:600">${escHtml(o.priceMain)} &middot; ${escHtml(o.sf)}</div>
           <div style="font-size:0.71rem;color:rgba(255,255,255,0.7);margin:2px 0 6px">${escHtml(o.submarket)} &middot; ${escHtml(o.spec2Val)} &middot; ${escHtml(o.recordId || "")}</div>
           <div style="display:flex;gap:0.5rem">
-            <a href="/listings/${encodeURIComponent(o.slug)}" style="color:#e7c986;font-weight:600;text-decoration:underline">Open Page &rarr;</a>
-            <a href="/flyer.html?slug=${encodeURIComponent(o.slug)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">4-Page Flyer</a>
+            <a href="/listings/${encodeURIComponent(o.slug)}${orgQ}" style="color:#e7c986;font-weight:600;text-decoration:underline">Open Page &rarr;</a>
+            <a href="/flyer.html?slug=${encodeURIComponent(o.slug)}${orgAmp}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">4-Page Flyer</a>
           </div>
         </div>
       `).join("");
@@ -1092,11 +1094,12 @@
         pin.style.cssText = "padding:4px 8px;border-radius:999px;background:#1a1917;color:#e7c986;border:1.5px solid #c5a55a;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.35)";
         const compactPrice = String(o.priceMain || "").replace(/\s*\/\s*/g, "/").split(/\s+/).slice(0, 2).join(" ");
         pin.textContent = o.pageMode === "flagship" ? `★ Flagship · ${compactPrice.split(" ")[0]}` : compactPrice;
+        const mapOrgQ = window.__siteOrgSlug && !window.__siteIsDemo ? `?org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
         const mk = new window.maplibregl.Marker({ element: pin })
           .setLngLat([lng, lat])
           .setPopup(
             new window.maplibregl.Popup({ offset: 14 }).setHTML(
-              `<div style="font-family:sans-serif;font-size:12.5px"><strong>${escHtml(o.name)}</strong><br/><span style="color:#666">${escHtml(o.submarket)} · ${escHtml(o.sf)}</span><br/><strong style="color:#8c6a2f">${escHtml(o.priceMain)}</strong><br/><a href="/listings/${encodeURIComponent(o.slug)}" style="color:#1a1917;font-weight:700;text-decoration:underline">Open Property Page &rarr;</a></div>`
+              `<div style="font-family:sans-serif;font-size:12.5px"><strong>${escHtml(o.name)}</strong><br/><span style="color:#666">${escHtml(o.submarket)} · ${escHtml(o.sf)}</span><br/><strong style="color:#8c6a2f">${escHtml(o.priceMain)}</strong><br/><a href="/listings/${encodeURIComponent(o.slug)}${mapOrgQ}" style="color:#1a1917;font-weight:700;text-decoration:underline">Open Property Page &rarr;</a></div>`
             )
           )
           .addTo(dirMap);
@@ -1138,8 +1141,10 @@
             ? "INVESTMENT SALE"
             : "FOR LEASE";
         const isCompared = compareSlugs.includes(o.slug);
-        const pageUrl = `/listings/${encodeURIComponent(o.slug)}`;
-        const flyerUrl = `/flyer.html?slug=${encodeURIComponent(o.slug)}`;
+        const orgQ = window.__siteOrgSlug && !window.__siteIsDemo ? `?org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
+        const orgAmp = window.__siteOrgSlug && !window.__siteIsDemo ? `&org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
+        const pageUrl = `/listings/${encodeURIComponent(o.slug)}${orgQ}`;
+        const flyerUrl = `/flyer.html?slug=${encodeURIComponent(o.slug)}${orgAmp}`;
         return `
         <article class="prop-card" data-slug="${escHtml(o.slug)}">
           <div class="prop-media">
@@ -1172,7 +1177,9 @@
             </div>
           </div>
         </article>`;
-      }).join("") || `<p style="color:var(--ink-soft)">No offerings match those filters. Clear filters to view all featured Houston properties.</p>`;
+      }).join("") || (OFFERINGS.length === 0 && !window.__siteIsDemo
+        ? `<div style="grid-column:1/-1;padding:2.2rem;border-radius:12px;border:1px dashed var(--hairline);background:var(--surface);text-align:center"><h3 style="font-family:var(--serif);font-size:1.55rem;margin:0 0 0.35rem">No Exclusive Properties Published Yet</h3><p style="color:var(--ink-soft);margin:0 0 1rem">Your brokerage website is live. Publish your first Property Page &amp; 4-Page Flyer from FactLot Broker OS (or submit an off-market space requirement below).</p><a class="btn-gold" href="/#admin" style="text-decoration:none;display:inline-block">Open Brokerage Property CMS &rarr;</a></div>`
+        : `<p style="color:var(--ink-soft)">No offerings match those filters. Clear filters to view all featured Houston properties.</p>`);
 
       grid.querySelectorAll("[data-compare-slug]").forEach((btn) => {
         btn.addEventListener("click", (ev) => {
@@ -1350,7 +1357,8 @@
       const st = document.getElementById("offmarket-req-status");
       st.textContent = "Routing to Broker Deal OS…";
       try {
-        const r = await fetch("/api/v1/broker/public-site/listings/directory/deal-flow", {
+        const orgQuery = window.__siteOrgSlug ? `?org=${encodeURIComponent(window.__siteOrgSlug)}` : "";
+        const r = await fetch(`/api/v1/broker/public-site/listings/directory/deal-flow${orgQuery}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -1608,13 +1616,16 @@
     async function hydrateFromBrokerBackend() {
       try {
         const params = new URLSearchParams();
-        if (qs.get("slug")) params.set("slug", qs.get("slug"));
+        const requestedOrgSlug = qs.get("org") || qs.get("slug") || "";
+        if (requestedOrgSlug) params.set("slug", requestedOrgSlug);
         if (qs.get("domain")) params.set("domain", qs.get("domain"));
         const qStr = params.toString() ? `?${params.toString()}` : "";
         const r = await fetch(`/api/v1/broker/public-site${qStr}`);
         const j = await r.json();
         if (!j.ok) return;
         if (j.org_id) window.__siteOrgId = j.org_id;
+        window.__siteOrgSlug = j.org_slug || requestedOrgSlug || "";
+        window.__siteIsDemo = Boolean(j.is_demo);
         if (j.seo) {
           if (j.seo.llms_txt_url && document.getElementById("ai-link-llms")) document.getElementById("ai-link-llms").href = j.seo.llms_txt_url;
           if (j.seo.facts_json_url && document.getElementById("ai-link-facts")) document.getElementById("ai-link-facts").href = j.seo.facts_json_url;
@@ -1653,6 +1664,12 @@
         }
         const inActiveMockup = Boolean(__mockupVerifiedAuth && qs.get("firm") && qs.get("firm") !== "Bayou Commercial Partners");
         if (j.firm && !inActiveMockup) {
+          const firmInitials = String(j.firm.name || "FL")
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((w) => w[0]?.toUpperCase() || "")
+            .join("") || "FL";
+          document.getElementById("brand-monogram").textContent = firmInitials;
           document.getElementById("brand-name").textContent = j.firm.name;
           document.getElementById("foot-firm-name").textContent = j.firm.name;
           document.getElementById("brand-domain").textContent = `${String(j.firm.domain || "bayoucommercial.example").toUpperCase()} · HOUSTON, TX${j.is_demo ? " (DEMO)" : ""}`;
@@ -1699,12 +1716,18 @@
           }));
           const allPill = document.getElementById("fpill-all");
           if (allPill) allPill.textContent = `All Offerings (${OFFERINGS.length})`;
+          if (!j.is_demo) {
+            const hm1 = document.getElementById("hm-val-1");
+            const hl1 = document.getElementById("hm-lbl-1");
+            if (hm1) hm1.textContent = String(OFFERINGS.length);
+            if (hl1) hl1.textContent = "Active Exclusive Offerings";
+          }
           renderOfferings();
           if (window.location.pathname === "/listings") {
             setTimeout(() => document.getElementById("offerings")?.scrollIntoView({ behavior: "smooth" }), 120);
           }
         }
-        if (Array.isArray(j.agents) && j.agents.length && !inActiveMockup) {
+        if (Array.isArray(j.agents) && !inActiveMockup) {
           renderTeam(j.agents);
         }
         sendAnalyticsEvent("pageview");

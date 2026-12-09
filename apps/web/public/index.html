@@ -56,10 +56,11 @@
           </p>
         </div>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+          <button class="btn btn-gold" id="btn-toggle-broker-db-drawer" type="button">&#128269; Pull from FactLot DB</button>
           <button class="btn btn-secondary" id="btn-open-new-deal">+ New Deal</button>
           <button class="btn btn-emerald" id="btn-quick-add-listing">+ Publish Website Property</button>
           <button class="btn btn-secondary" id="btn-jump-admin">Agents &amp; Admin &rarr;</button>
-          <a class="btn btn-gold" id="hero-public-site-btn" href="/broker-site.html">Open Visitor Homepage &#8599;</a>
+          <a class="btn btn-secondary" id="hero-public-site-btn" href="/broker-site.html" target="_blank" rel="noopener">Open Visitor Homepage &#8599;</a>
         </div>
       </div>
 
@@ -83,7 +84,7 @@
         <div class="kpi">
           <div class="kpi-label">Custom Domain Status</div>
           <div class="kpi-val" style="font-size:1.35rem;padding-top:0.2rem" id="bk-kpi-domain">bayoucommercial.example</div>
-          <div class="kpi-sub">Managed SSL &middot; Demo Sandbox</div>
+          <div class="kpi-sub" id="bk-kpi-domain-sub">Managed SSL &middot; Demo Sandbox</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Houston Parcel Backbone</div>
@@ -91,6 +92,107 @@
           <div class="kpi-sub">$411.3B value &middot; 5-yr HCAD history</div>
         </div>
       </section>
+
+      <!-- Day-1 Clean-Slate Brokerage Launchpad (Shown automatically for newly onboarded real brokerages) -->
+      <div class="card" id="broker-day1-launchpad" style="display:none;border-color:rgba(52,211,153,0.48);background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(200,162,83,0.06))">
+        <div class="card-head">
+          <div>
+            <span class="tag green" style="margin-bottom:0.35rem;display:inline-block">&#10003; Isolated Cloud SQL Workspace Active &middot; Zero Demo Data</span>
+            <h2 id="day1-launchpad-title">Welcome to Your Live Commercial Brokerage OS</h2>
+            <div class="muted" id="day1-launchpad-sub">Your brokerage workspace is isolated with PostgreSQL 17 Row-Level Security, your completed 2026 TREC Form IABS 1-2 is live, and you are connected directly to 2.69M verified commercial parcels.</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+            <a class="btn btn-secondary btn-sm" id="day1-iabs-link" href="/api/v1/broker/public-site/iabs" target="_blank" rel="noopener">2026 TREC IABS 1-2 &#8599;</a>
+            <a class="btn btn-gold btn-sm" id="day1-listings-link" href="/listings" target="_blank" rel="noopener">Your Public Listings Site &#8599;</a>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-gold btn-sm" id="btn-day1-open-db">1. Pull First Property from FactLot DB &darr;</button>
+          <button type="button" class="btn btn-emerald btn-sm" id="btn-day1-add-listing">2. Build Property Page &amp; 4-Page Flyer</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-day1-open-packets">3. Compose Sealed Pitch / Offering Packet</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-day1-invite-agent">4. Invite Licensed Agent or Counterparty</button>
+        </div>
+      </div>
+
+      <!-- FactLot Public-Record Database Search & 1-Click Broker Workflow Launcher -->
+      <div class="card" id="broker-db-workflow-card" style="border-color:rgba(200,162,83,0.48)">
+        <div class="card-head">
+          <div>
+            <h2>FactLot Public-Record Database &mdash; Pull Live Property into Workflow</h2>
+            <div class="muted">Search any commercial parcel across Greater Houston (`cre-record-pg` &middot; 123,690 Houston / 2.69M US parcels) by address, HCAD APN, or entity owner — then launch a <strong>BPO</strong>, <strong>Pipeline Deal</strong>, <strong>Property Page + 4-Page Flyer</strong>, <strong>Sealed Packet</strong>, or <strong>Verified Comp</strong> in 1 click.</div>
+          </div>
+          <div style="display:flex;gap:0.45rem;align-items:center">
+            <span class="tag gold" id="bk-db-count-pill">Live FactLot DB</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-collapse-bk-db">Hide</button>
+          </div>
+        </div>
+        <div id="bk-db-drawer-body">
+          <form id="bk-db-search-form" class="form-row-3" style="margin-bottom:0.75rem;align-items:end">
+            <div class="field">
+              <label>Street Address, Owner Entity (People View), or APN</label>
+              <input id="bk-db-q" placeholder="e.g., Post Oak, Sam Houston, Westheimer, or APN..." />
+            </div>
+            <div class="field">
+              <label>Greater Houston County</label>
+              <select id="bk-db-county">
+                <option value="201">Harris County (HCAD &middot; 48201)</option>
+                <option value="157">Fort Bend County (FBCAD &middot; 48157)</option>
+                <option value="339">Montgomery County (MCAD &middot; 48339)</option>
+                <option value="167">Galveston County (GCAD &middot; 48167)</option>
+                <option value="039">Brazoria County (BCAD &middot; 48039)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:0.45rem;align-items:flex-end">
+              <div class="field" style="flex:1">
+                <label>Asset Class</label>
+                <select id="bk-db-type">
+                  <option value="">All Commercial</option>
+                  <option value="industrial">Industrial</option>
+                  <option value="office">Office</option>
+                  <option value="retail">Retail</option>
+                  <option value="multifamily">Multifamily</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-gold btn-sm" style="height:38px">Search DB</button>
+            </div>
+          </form>
+
+          <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px;max-height:250px;overflow-y:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Address, APN &amp; Canonical Record ID</th>
+                  <th>Class</th>
+                  <th class="num">Building SF</th>
+                  <th class="num">Certified County Roll</th>
+                  <th>Workflow</th>
+                </tr>
+              </thead>
+              <tbody id="bk-db-rows">
+                <tr><td colspan="5" class="muted">Click "Search DB" (or type any Houston street/APN) to pull live commercial parcels into your workflows.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="bk-db-selected-panel" style="display:none;margin-top:0.85rem;padding:0.95rem 1.1rem;border-radius:10px;background:var(--bg);border:1px solid var(--gold-border)">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap">
+              <div>
+                <span class="tag green" id="bk-db-sel-tag">Verified County Record</span>
+                <strong style="font-size:1rem;margin-left:0.45rem" id="bk-db-sel-title">—</strong>
+                <div class="muted" style="font-size:0.78rem;margin-top:0.25rem" id="bk-db-sel-meta">—</div>
+              </div>
+              <code id="bk-db-sel-rid" style="font-size:0.78rem;color:var(--gold-bright)">par_...</code>
+            </div>
+            <div style="display:flex;gap:0.48rem;flex-wrap:wrap;margin-top:0.8rem">
+              <button type="button" class="btn btn-gold btn-sm" id="btn-bkdb-to-listing">&#127963; Build Property Page &amp; 4-Page Flyer</button>
+              <button type="button" class="btn btn-emerald btn-sm" id="btn-bkdb-to-deal">&#128203; Add Deal to Pipeline</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bkdb-to-bpo">&#128202; Load into 10-Min BPO Builder</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bkdb-to-packet">&#128274; Seal Pitch / Offering Packet</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bkdb-to-comp">&#128200; Pre-Fill Verified Comp</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Live Cross-Stakeholder Flow Banner: Incoming Owner Mandates & Investor LOIs -->
       <div class="card" id="broker-incoming-flow-card" style="display:none;border-color:rgba(201,168,106,0.45)">
@@ -391,7 +493,7 @@
               <div class="site-preview-body">
                 <div style="font-size:0.66rem;letter-spacing:0.2em;text-transform:uppercase;color:#e5c67e;margin-bottom:0.25rem">Greater Houston Commercial Real Estate</div>
                 <div id="preview-firm-title" style="font-family:var(--serif);font-size:1.7rem;font-weight:600;color:#fff;line-height:1.1">Bayou Commercial Partners</div>
-                <div style="font-size:0.78rem;color:rgba(255,255,255,0.75);margin-top:0.25rem">4 Houston Offerings &middot; County Roll Provenance &middot; Completed 2026 TREC IABS</div>
+                <div id="preview-firm-sub" style="font-size:0.78rem;color:rgba(255,255,255,0.75);margin-top:0.25rem">4 Houston Offerings &middot; County Roll Provenance &middot; Completed 2026 TREC IABS</div>
               </div>
             </div>
 
@@ -416,10 +518,10 @@
             </div>
 
             <div style="display:flex;gap:0.65rem;flex-wrap:wrap">
-              <a class="btn btn-gold" id="btn-launch-broker-site" href="/broker-site.html" target="_blank">Launch Full Visitor Homepage &#8599;</a>
-              <a class="btn btn-emerald" href="/listings/town-country-retail-pavilion" target="_blank">Preview Flagship Property Page &#8599;</a>
-              <a class="btn btn-secondary" href="/flyer.html?slug=town-country-retail-pavilion" target="_blank">4-Page CRECO-Style Flyer &#8599;</a>
-              <a class="btn btn-secondary" href="/api/v1/broker/public-site/iabs?slug=bayou-commercial" target="_blank">View Completed 2026 TREC IABS &#8599;</a>
+              <a class="btn btn-gold" id="btn-launch-broker-site" href="/broker-site.html" target="_blank" rel="noopener">Launch Full Visitor Homepage &#8599;</a>
+              <a class="btn btn-emerald" id="btn-studio-prop-page" href="/listings/town-country-retail-pavilion" target="_blank" rel="noopener">Preview Flagship Property Page &#8599;</a>
+              <a class="btn btn-secondary" id="btn-studio-prop-flyer" href="/flyer.html?slug=town-country-retail-pavilion" target="_blank" rel="noopener">4-Page CRECO-Style Flyer &#8599;</a>
+              <a class="btn btn-secondary" id="btn-studio-iabs" href="/api/v1/broker/public-site/iabs?slug=bayou-commercial" target="_blank" rel="noopener">View Completed 2026 TREC IABS &#8599;</a>
             </div>
           </div>
 
@@ -683,7 +785,7 @@
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
             <button class="btn btn-gold btn-sm" id="btn-open-listing-modal-2">+ Add Property</button>
-            <a class="btn btn-secondary btn-sm" href="/broker-site.html#offerings" target="_blank">Preview Offerings Live &#8599;</a>
+            <a class="btn btn-secondary btn-sm" id="admin-preview-offerings-btn" href="/broker-site.html#offerings" target="_blank" rel="noopener">Preview Offerings Live &#8599;</a>
           </div>
         </div>
         <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
@@ -754,7 +856,7 @@
             <form class="form-stack" id="admin-seo-form" style="margin-top:0">
               <div class="field">
                 <label>Homepage SEO Title Tag (Google Search &amp; Browser Title)</label>
-                <input id="seo-firm-title" placeholder="Bayou Commercial Partners — Houston Industrial, Office &amp; Retail CRE" />
+                <input id="seo-firm-title" placeholder="Your Brokerage Name — Houston Industrial, Office &amp; Retail CRE" />
               </div>
               <div class="field">
                 <label>Homepage Meta Description (120–160 characters ideal)</label>
@@ -2648,12 +2750,12 @@
   <!-- LIVE STATUS TOAST -->
   <div class="toast-banner" id="toast-banner"></div>
 
-  <script src="/auth-client.js?v=5"></script>
-  <script src="/app.js?v=17"></script>
+  <script src="/auth-client.js?v=8"></script>
+  <script src="/app.js?v=20"></script>
   <script src="/broker-admin-pro.js?v=3"></script>
-  <script src="/stakeholders-ui.js?v=6"></script>
-  <script src="/owner-hub-flows.js?v=4"></script>
+  <script src="/stakeholders-ui.js?v=7"></script>
+  <script src="/owner-hub-flows.js?v=5"></script>
   <script src="/growth-ui.js?v=5"></script>
-  <script src="/packets-ui.js?v=3"></script>
+  <script src="/packets-ui.js?v=4"></script>
 </body>
 </html>

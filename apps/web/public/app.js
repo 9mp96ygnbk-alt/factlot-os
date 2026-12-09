@@ -485,7 +485,91 @@ function renderBrokerAdmin(data) {
   const f = data.firm;
   const st = data.stats || {};
 
-  // Sync Admin header & KPIs
+  // Sync Admin & Broker OS header & KPIs (zero demo bleed for real onboarded brokerages)
+  const orgSlug = data.slug || "bayou-commercial";
+  const isRealFirm = !data.is_demo;
+  const orgQueryParam = isRealFirm ? `?org=${encodeURIComponent(orgSlug)}` : "";
+  const orgAmpParam = isRealFirm ? `&org=${encodeURIComponent(orgSlug)}` : "";
+
+  if ($("broker-hero-title")) $("broker-hero-title").textContent = `${f.name} — Deal & Domain OS`;
+  if ($("bk-kpi-domain")) $("bk-kpi-domain").textContent = f.domain || `${orgSlug}.factlot.com`;
+  if ($("bk-kpi-domain-sub")) {
+    $("bk-kpi-domain-sub").textContent = isRealFirm ? "Managed SSL · Live Firm Workspace" : "Managed SSL · Demo Sandbox";
+  }
+
+  // Sync Day-1 Clean-Slate Launchpad & Studio Preview Buttons
+  const day1Box = $("broker-day1-launchpad");
+  if (day1Box) {
+    const isEmptyFirm = isRealFirm && (data.deals || []).length === 0 && (data.listings || []).length === 0;
+    day1Box.style.display = isEmptyFirm ? "block" : "none";
+    if (isEmptyFirm) {
+      if ($("day1-launchpad-title")) $("day1-launchpad-title").textContent = `Welcome to ${f.name} — Live Commercial Brokerage OS`;
+      if ($("day1-iabs-link")) $("day1-iabs-link").href = `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(orgSlug)}`;
+      if ($("day1-listings-link")) $("day1-listings-link").href = `/listings?org=${encodeURIComponent(orgSlug)}`;
+    }
+  }
+
+  const firstPublished = (data.listings || []).find((l) => l.status === "published") || (data.listings || [])[0] || null;
+  const firstDeal = (data.deals || [])[0] || null;
+  if ($("preview-firm-sub")) {
+    const pubCnt = (data.listings || []).filter((l) => l.status === "published").length;
+    $("preview-firm-sub").textContent = isRealFirm
+      ? `${pubCnt} Live Offering${pubCnt === 1 ? "" : "s"} · County Roll Provenance · Completed 2026 TREC IABS`
+      : "4 Houston Offerings · County Roll Provenance · Completed 2026 TREC IABS";
+  }
+  if ($("admin-preview-offerings-btn")) {
+    $("admin-preview-offerings-btn").href = isRealFirm
+      ? `/listings?org=${encodeURIComponent(orgSlug)}`
+      : "/broker-site.html#offerings";
+  }
+  if ($("btn-studio-iabs")) {
+    $("btn-studio-iabs").href = `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(orgSlug)}`;
+  }
+  if ($("btn-studio-prop-page")) {
+    if (isRealFirm) {
+      $("btn-studio-prop-page").href = firstPublished
+        ? `/listings/${encodeURIComponent(firstPublished.slug)}${orgQueryParam}`
+        : `/listings${orgQueryParam}`;
+      $("btn-studio-prop-page").textContent = firstPublished
+        ? `Open ${firstPublished.name.slice(0, 24)} Page ↗`
+        : `Open Public Listings Directory ↗`;
+    } else {
+      $("btn-studio-prop-page").href = "/listings/town-country-retail-pavilion";
+      $("btn-studio-prop-page").textContent = "Preview Flagship Property Page ↗";
+    }
+  }
+  if ($("btn-studio-prop-flyer")) {
+    if (isRealFirm) {
+      $("btn-studio-prop-flyer").href = firstPublished
+        ? `/flyer.html?slug=${encodeURIComponent(firstPublished.slug)}${orgAmpParam}`
+        : `/listings${orgQueryParam}`;
+      $("btn-studio-prop-flyer").textContent = firstPublished
+        ? `Open 4-Page Property Flyer ↗`
+        : `Publish Listing to Generate Flyer ↗`;
+    } else {
+      $("btn-studio-prop-flyer").href = "/flyer.html?slug=town-country-retail-pavilion";
+      $("btn-studio-prop-flyer").textContent = "4-Page CRECO-Style Flyer ↗";
+    }
+  }
+
+  // Clear demo Portway defaults on real firms unless already customized
+  if (isRealFirm && !window.__realFirmFormsCleaned) {
+    window.__realFirmFormsCleaned = true;
+    const seedTitle = firstPublished?.name || firstDeal?.title || "";
+    const seedRid = firstPublished?.record_id || firstDeal?.record_id || "";
+    const omNameIn = document.querySelector('#broker-om-release-form input[name="listing_name"]');
+    if (omNameIn && omNameIn.value.includes("Portway")) {
+      omNameIn.value = seedTitle;
+      omNameIn.placeholder = "e.g., 1800 Post Oak Tower";
+    }
+    const bpoNameIn = document.querySelector('#bk-bpo-form input[name="property_name"]');
+    if (bpoNameIn && bpoNameIn.value.includes("Portway")) {
+      bpoNameIn.value = seedTitle || "Select a FactLot DB parcel above";
+      const bpoRidIn = document.querySelector('#bk-bpo-form input[name="parcel_record_id"]');
+      if (bpoRidIn) bpoRidIn.value = seedRid;
+    }
+  }
+
   if ($("admin-hero-title")) $("admin-hero-title").textContent = `${f.name} — Admin & Website CMS`;
   if ($("adm-kpi-live")) $("adm-kpi-live").textContent = `${st.published_listings ?? 0} Live`;
   if ($("adm-kpi-drafts")) $("adm-kpi-drafts").textContent = `${st.draft_listings ?? 0} internal draft(s)`;
@@ -568,8 +652,8 @@ syncStudioBranding();
               <td>${statusPill}</td>
               <td>
                 <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
-                  <a class="btn btn-gold btn-sm" href="/listings/${encodeURIComponent(l.slug)}" target="_blank">Page &#8599;</a>
-                  <a class="btn btn-secondary btn-sm" href="/flyer.html?slug=${encodeURIComponent(l.slug)}" target="_blank">Flyer &#8599;</a>
+                  <a class="btn btn-gold btn-sm" href="/listings/${encodeURIComponent(l.slug)}${orgQueryParam}" target="_blank" rel="noopener">Page &#8599;</a>
+                  <a class="btn btn-secondary btn-sm" href="/flyer.html?slug=${encodeURIComponent(l.slug)}${orgAmpParam}" target="_blank" rel="noopener">Flyer &#8599;</a>
                   <button class="btn btn-secondary btn-sm" type="button" data-edit-listing="${esc(l.id)}">Edit</button>
                   ${toggleBtn}
                   <button class="btn btn-rose btn-sm" data-del-listing="${esc(l.id)}">Delete</button>
@@ -765,11 +849,14 @@ syncStudioBranding();
         });
         const j = await r.json();
         if (j.ok && $("admin-invite-output")) {
-          const shareUrl = `${window.location.origin}/#invite=${encodeURIComponent(j.invite.invite_code)}`;
+          const firmFrag = f.name ? `&firm=${encodeURIComponent(f.name)}` : "";
+          const roleFrag = `&role=${encodeURIComponent(ag.role === "managing_broker" ? "broker" : "agent")}`;
+          const emailFrag = ag.email ? `&email=${encodeURIComponent(ag.email.toLowerCase())}` : "";
+          const shareUrl = `${window.location.origin}/onboard#invite=${encodeURIComponent(j.invite.invite_code)}${firmFrag}${roleFrag}${emailFrag}`;
           $("admin-invite-output").style.display = "block";
-          $("admin-invite-output").innerHTML = `<strong>Invite Link for ${esc(ag.name)} (${esc(j.invite.invite_code)}):</strong> <code style="user-select:all">${esc(shareUrl)}</code>`;
+          $("admin-invite-output").innerHTML = `<strong>Onboarding Invite Link for ${esc(ag.name)} (${esc(j.invite.invite_code)}):</strong> <code style="user-select:all">${esc(shareUrl)}</code>`;
           navigator.clipboard?.writeText(shareUrl).catch(() => {});
-          showToast(`✓ Invite link generated & copied for ${ag.name} (${j.invite.invite_code})`);
+          showToast(`✓ Onboarding invite link copied for ${ag.name} (${j.invite.invite_code})`);
         }
       });
     });
@@ -2335,8 +2422,10 @@ if (initialHash && $(`view-${initialHash}`)) {
 }
 
 window.addEventListener("factlot:workspace-changed", () => {
-  loadBrokerAdmin();
-  loadOwnerWorkspace();
+  const role = window.FactLotAuth?.getActiveRole?.();
+  const isDemo = !window.FactLotAuth?.isSignedIn?.();
+  if (isDemo || ["broker", "agent", "assistant"].includes(role)) loadBrokerAdmin();
+  if (isDemo || ["owner", "pm"].includes(role)) loadOwnerWorkspace();
 });
 
 window.switchView = switchView;
@@ -2344,14 +2433,245 @@ window.showToast = showToast;
 syncStudioBranding();
 renderKanban();
 renderDrafts();
-loadBrokerAdmin();
-runTenMinuteBpoBuilder();
-calcCommission();
-runDebtCalc(false);
-loadOwnerWorkspace();
-runCamReconciliation();
+{
+  const bootRole = window.FactLotAuth?.getActiveRole?.();
+  const bootIsDemo = !window.FactLotAuth?.isSignedIn?.();
+  if (bootIsDemo || ["broker", "agent", "assistant"].includes(bootRole)) {
+    loadBrokerAdmin();
+  }
+  if (bootIsDemo) {
+    runTenMinuteBpoBuilder();
+  }
+  calcCommission();
+  runDebtCalc(false);
+  if (bootIsDemo || ["owner", "pm"].includes(bootRole)) {
+    loadOwnerWorkspace();
+    runCamReconciliation();
+  }
+}
 loadStats();
 if (initialHash === "houston") {
   window._houSearched = true;
   searchHouston();
 }
+
+// =============================================================
+// 7. BROKER FACTLOT DATABASE WORKFLOW DRAWER & DAY-1 LAUNCHPAD
+// =============================================================
+let bkDbRowsCache = [];
+let selectedBkDbParcel = null;
+
+function countyCodeToSubmarket(county) {
+  const map = {
+    "201": "Houston / Harris County",
+    "157": "Sugar Land / Fort Bend",
+    "339": "The Woodlands / Montgomery",
+    "167": "Galveston Corridor",
+    "039": "Pearland / Brazoria",
+  };
+  return map[county] || "Greater Houston";
+}
+
+function normalizeBrokerAssetClass(rawType) {
+  const t = String(rawType || "industrial").toLowerCase();
+  if (t.includes("office")) return "office";
+  if (t.includes("retail")) return "retail";
+  if (t.includes("multi")) return "multifamily";
+  return "industrial";
+}
+
+async function searchBrokerFactLotDb() {
+  const tbody = $("bk-db-rows");
+  if (!tbody) return;
+  const county = $("bk-db-county")?.value || "201";
+  const type = $("bk-db-type")?.value || "";
+  const q = $("bk-db-q")?.value.trim() || "";
+  const sp = new URLSearchParams({ op: "search", state: "48", county, limit: "18" });
+  if (type) sp.set("type", type);
+  if (q) sp.set("q", q);
+
+  tbody.innerHTML = `<tr><td colspan="5" class="muted">Querying live FactLot Public-Record Database (cre-record-pg)…</td></tr>`;
+  try {
+    const res = await fetch(`${API_BASE}/app?${sp.toString()}`);
+    const j = await res.json();
+    const rows = j.result?.rows ?? [];
+    bkDbRowsCache = rows;
+    if ($("bk-db-count-pill")) $("bk-db-count-pill").textContent = `${rows.length} Live Parcels`;
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted">No matching parcels found — try broadening your keyword or switching county.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r, idx) => `<tr class="clickable ${idx === 0 ? "selected-row" : ""}" data-bkdb-idx="${idx}">
+          <td>
+            <strong>${esc(r.address || r.apn || "Commercial Parcel")}</strong><br />
+            <code class="muted" style="font-size:0.73rem">${esc(r.record_id)} &middot; APN ${esc(r.apn || "—")}${r.city ? ` &middot; ${esc(r.city)}` : ""}</code>
+          </td>
+          <td><span class="tag gold">${esc(r.property_type || "commercial")}</span></td>
+          <td class="num">${r.building_area_sf ? `${fmtNum(r.building_area_sf)} SF` : "Land / Site"}</td>
+          <td class="num"><strong>${fmtUsd(r.latest_value)}</strong></td>
+          <td><button type="button" class="btn btn-gold btn-sm" data-bkdb-pick="${idx}">Select &rarr;</button></td>
+        </tr>`,
+      )
+      .join("");
+
+    selectBrokerDbParcel(rows[0], county);
+    tbody.querySelectorAll("[data-bkdb-idx]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        tbody.querySelectorAll("tr").forEach((x) => x.classList.remove("selected-row"));
+        tr.classList.add("selected-row");
+        const p = bkDbRowsCache[Number(tr.dataset.bkdbIdx)];
+        if (p) selectBrokerDbParcel(p, county);
+      });
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">Database search error: ${esc(err.message)}</td></tr>`;
+  }
+}
+
+function selectBrokerDbParcel(p, countyCode) {
+  if (!p) return;
+  selectedBkDbParcel = { ...p, county_code: countyCode || $("bk-db-county")?.value || "201" };
+  const panel = $("bk-db-selected-panel");
+  if (!panel) return;
+  panel.style.display = "block";
+  $("bk-db-sel-tag").textContent = `${(p.property_type || "commercial").toUpperCase()} · APN ${p.apn || "—"}`;
+  $("bk-db-sel-title").textContent = `${p.address || p.apn}${p.city ? `, ${p.city}, TX` : ""}`;
+  $("bk-db-sel-rid").textContent = p.record_id;
+  $("bk-db-sel-meta").textContent = `Building Area: ${p.building_area_sf ? `${fmtNum(p.building_area_sf)} SF` : "Land Parcel"} · County Certified Roll: ${fmtUsd(p.latest_value)} · Choose any 1-click workflow below:`;
+}
+
+$("bk-db-search-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  searchBrokerFactLotDb();
+});
+
+$("btn-toggle-broker-db-drawer")?.addEventListener("click", () => {
+  const card = $("broker-db-workflow-card");
+  const body = $("bk-db-drawer-body");
+  if (!card || !body) return;
+  body.style.display = "block";
+  if ($("btn-collapse-bk-db")) $("btn-collapse-bk-db").textContent = "Hide";
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!bkDbRowsCache.length) searchBrokerFactLotDb();
+});
+
+$("btn-collapse-bk-db")?.addEventListener("click", () => {
+  const body = $("bk-db-drawer-body");
+  if (!body) return;
+  const hidden = body.style.display === "none";
+  body.style.display = hidden ? "block" : "none";
+  $("btn-collapse-bk-db").textContent = hidden ? "Hide" : "Expand";
+  if (hidden && !bkDbRowsCache.length) searchBrokerFactLotDb();
+});
+
+// Day-1 Launchpad quick triggers
+$("btn-day1-open-db")?.addEventListener("click", () => {
+  $("btn-toggle-broker-db-drawer")?.click();
+});
+$("btn-day1-add-listing")?.addEventListener("click", () => {
+  $("btn-quick-add-listing")?.click();
+});
+$("btn-day1-open-packets")?.addEventListener("click", () => {
+  if (selectedBkDbParcel && window.FactLotPackets?.openComposerWithParcel) {
+    window.FactLotPackets.openComposerWithParcel(selectedBkDbParcel);
+  } else {
+    switchView("exchange");
+  }
+});
+$("btn-day1-invite-agent")?.addEventListener("click", () => {
+  switchView("admin");
+  setTimeout(() => $("btn-generate-invite")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+});
+
+// Workflow 1: Build Property Page & 4-Page Flyer from Selected Parcel
+$("btn-bkdb-to-listing")?.addEventListener("click", async () => {
+  const p = selectedBkDbParcel;
+  if (!p) return;
+  const submarket = countyCodeToSubmarket(p.county_code);
+  const cls = normalizeBrokerAssetClass(p.property_type);
+  const cleanCls = cls === "multifamily" ? "retail" : cls;
+  const title = p.address ? `${p.address}${p.city ? ` (${p.city})` : ""}` : `Parcel ${p.apn || p.record_id}`;
+
+  $("add-listing-form")?.reset();
+  if ($("listing-edit-id")) $("listing-edit-id").value = "";
+  if ($("listing-modal-title")) $("listing-modal-title").textContent = `Build Property Page & 4-Page Flyer — ${title}`;
+  if ($("lst-in-name")) $("lst-in-name").value = title;
+  if ($("lst-in-submarket")) $("lst-in-submarket").value = submarket;
+  if ($("lst-in-address")) $("lst-in-address").value = `${p.address || p.apn}, ${p.city || "Houston"}, TX`;
+  if ($("lst-in-record")) $("lst-in-record").value = p.record_id;
+  if ($("lst-in-class")) $("lst-in-class").value = cleanCls;
+  if ($("lst-in-pagemode")) $("lst-in-pagemode").value = "flagship";
+  if ($("lst-in-price")) {
+    $("lst-in-price").value =
+      cleanCls === "office" ? "$32.50 / SF / yr FSG" : cleanCls === "retail" ? "$46.00 / SF / yr NNN" : "$11.25 / SF / yr NNN";
+  }
+  $("add-listing-modal")?.classList.add("open");
+  $("btn-hydrate-listing")?.click();
+});
+
+// Workflow 2: Add Deal to Pipeline from Selected Parcel
+$("btn-bkdb-to-deal")?.addEventListener("click", () => {
+  const p = selectedBkDbParcel;
+  if (!p) return;
+  const form = $("new-deal-form");
+  if (!form) return;
+  const submarket = countyCodeToSubmarket(p.county_code);
+  const cls = normalizeBrokerAssetClass(p.property_type);
+  const dealCls = cls === "office" ? "Office" : cls === "retail" ? "Retail" : "Industrial";
+  const vol = Number(p.latest_value) > 0 ? Math.round(Number(p.latest_value)) : 6500000;
+  form.querySelector('input[name="title"]').value = `${p.address || p.apn}${p.building_area_sf ? ` — ${fmtNum(p.building_area_sf)} SF` : ""}`;
+  form.querySelector('input[name="submarket"]').value = submarket;
+  form.querySelector('select[name="assetClass"]').value = dealCls;
+  form.querySelector('input[name="volume"]').value = String(vol);
+  form.querySelector('input[name="fee"]').value = String(Math.round(vol * 0.03));
+  form.querySelector('input[name="recordId"]').value = p.record_id;
+  $("new-deal-modal")?.classList.add("open");
+});
+
+// Workflow 3: Load Parcel into 10-Min As-Is & Stabilized BPO Builder
+$("btn-bkdb-to-bpo")?.addEventListener("click", () => {
+  const p = selectedBkDbParcel;
+  const form = $("bk-bpo-form");
+  if (!p || !form) return;
+  const bldgSf = Number(p.building_area_sf) > 0 ? Math.round(Number(p.building_area_sf)) : 45000;
+  const rollVal = Number(p.latest_value) > 0 ? Number(p.latest_value) : bldgSf * 125;
+  const stabNoi = Math.round(rollVal * 0.068);
+  const inPlaceOcc = Math.round(bldgSf * 0.82);
+  const inPlaceNoi = Math.round(stabNoi * 0.82);
+
+  form.querySelector('input[name="property_name"]').value = `${p.address || p.apn}${p.city ? ` (${p.city})` : ""}`;
+  form.querySelector('input[name="parcel_record_id"]').value = p.record_id;
+  form.querySelector('input[name="building_sf"]').value = String(bldgSf);
+  form.querySelector('input[name="in_place_occupied_sf"]').value = String(inPlaceOcc);
+  form.querySelector('input[name="in_place_noi_dollars"]').value = String(inPlaceNoi);
+  form.querySelector('input[name="stabilized_noi_dollars"]').value = String(stabNoi);
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  runTenMinuteBpoBuilder();
+  showToast(`✓ Loaded ${p.record_id} (${fmtNum(bldgSf)} SF) into 10-Minute BPO Builder`);
+});
+
+// Workflow 4: Open Sealed Listing Pitch / Offering Packet Composer with Parcel Facts
+$("btn-bkdb-to-packet")?.addEventListener("click", () => {
+  if (!selectedBkDbParcel) return;
+  window.FactLotPackets?.openComposerWithParcel?.(selectedBkDbParcel, { packet_type: "listing_pitch" });
+});
+
+// Workflow 5: Pre-Fill Verified Comp in Houston Comparables Vault
+$("btn-bkdb-to-comp")?.addEventListener("click", () => {
+  const p = selectedBkDbParcel;
+  const form = $("hou-add-comp-form");
+  if (!p || !form) return;
+  const cls = normalizeBrokerAssetClass(p.property_type);
+  form.querySelector('input[name="property_name"]').value = p.address || p.apn || p.record_id;
+  form.querySelector('input[name="submarket"]').value = countyCodeToSubmarket(p.county_code);
+  form.querySelector('input[name="address"]').value = `${p.address || p.apn}, ${p.city || "Houston"}, TX`;
+  form.querySelector('select[name="asset_class"]').value = cls;
+  if (p.building_area_sf) form.querySelector('input[name="area_sf"]').value = String(Math.round(Number(p.building_area_sf)));
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  showToast(`✓ Pre-filled ${p.address || p.record_id} in Comparables Vault — enter your verified comp terms`);
+});
+
+// Auto-load initial live Harris County parcels into Broker DB Drawer
+searchBrokerFactLotDb();

@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>FactLot OS — Commercial Real Estate Principal Onboarding</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --obsidian: #0a0e16;
+      --obsidian-elev: #111826;
+      --cream: #faf8f4;
+      --white: #ffffff;
+      --charcoal: #181715;
+      --ink: #1a1917;
+      --ink-soft: #43403a;
+      --muted: #6c6860;
+      --gold: #c8a253;
+      --gold-dark: #93732c;
+      --gold-soft: rgba(200, 162, 83, 0.14);
+      --hairline: #e4dfd5;
+      --emerald: #15803d;
+      --emerald-bg: rgba(21, 128, 61, 0.1);
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "JetBrains Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      display: grid;
+      grid-template-columns: 410px minmax(0, 1fr);
+    }
+    a { color: inherit; }
+
+    /* Left Institutional Editorial Rail */
+    .rail {
+      background: linear-gradient(180deg, var(--obsidian) 0%, #0d1320 100%);
+      color: #f8fafc;
+      padding: 2.25rem 2rem;
+      border-right: 1px solid rgba(200, 162, 83, 0.28);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 2rem;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border: 1.5px solid var(--gold);
+      background: rgba(200, 162, 83, 0.12);
+      color: var(--gold);
+      display: grid;
+      place-items: center;
+      font-family: var(--serif);
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .brand-title {
+      font-family: var(--serif);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      line-height: 1.05;
+      color: #fff;
+    }
+    .brand-sub {
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.62);
+      margin-top: 2px;
+    }
+
+    .rail-headline {
+      font-family: var(--serif);
+      font-size: 2.15rem;
+      font-weight: 600;
+      line-height: 1.1;
+      margin: 1.6rem 0 0.65rem;
+      color: #fff;
+    }
+    .rail-lead {
+      font-size: 0.86rem;
+      line-height: 1.58;
+      color: rgba(248, 250, 252, 0.74);
+      margin: 0 0 1.65rem;
+    }
+
+    .steps-nav {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .step-item {
+      padding: 0.85rem 0.95rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.03);
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+      transition: all 0.2s ease;
+    }
+    .step-item.active {
+      border-color: var(--gold);
+      background: rgba(200, 162, 83, 0.12);
+    }
+    .step-item.done {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .step-item.active .step-num {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: var(--obsidian);
+    }
+    .step-item.done .step-num {
+      background: #10b981;
+      border-color: #10b981;
+      color: var(--obsidian);
+    }
+    .step-lbl { font-size: 0.83rem; font-weight: 600; color: #fff; }
+    .step-desc { font-size: 0.73rem; color: rgba(255, 255, 255, 0.64); margin-top: 2px; line-height: 1.4; }
+
+    .backbone-box {
+      padding: 1rem 1.05rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(200, 162, 83, 0.25);
+      font-size: 0.76rem;
+    }
+    .backbone-kicker {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 0.55rem;
+    }
+    .backbone-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+    .bm-val { font-family: var(--mono); font-size: 1rem; font-weight: 700; color: #fff; }
+    .bm-sub { font-size: 0.69rem; color: rgba(255, 255, 255, 0.62); margin-top: 1px; }
+
+    /* Right Onboarding Canvas */
+    .canvas {
+      padding: 2.25rem 3rem 3.5rem;
+      max-width: 980px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .top-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 1.15rem;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 1.75rem;
+    }
+    .env-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      background: var(--white);
+      border: 1px solid var(--hairline);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+      box-shadow: 0 0 8px rgba(22, 163, 74, 0.65);
+    }
+
+    .active-session-bar {
+      display: none;
+      background: var(--white);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-bottom: 1.35rem;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .invite-banner {
+      display: none;
+      background: #181715;
+      color: #fff;
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 0.95rem 1.2rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      padding: 2rem 2.15rem;
+      box-shadow: 0 16px 40px rgba(24, 23, 21, 0.05);
+    }
+    .kicker {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-dark);
+      margin-bottom: 0.35rem;
+    }
+    .panel h1, .panel h2 {
+      font-family: var(--serif);
+      font-size: 2.05rem;
+      font-weight: 600;
+      margin: 0 0 0.4rem;
+      line-height: 1.12;
+    }
+    .panel-lead {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 0 0 1.5rem;
+      line-height: 1.55;
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      background: var(--cream);
+      border: 1px solid var(--hairline);
+      border-radius: 9px;
+      padding: 0.24rem;
+      margin-bottom: 1.35rem;
+      gap: 0.25rem;
+    }
+    .mode-tab {
+      border: 0;
+      background: transparent;
+      padding: 0.48rem 0.95rem;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: var(--charcoal);
+      color: #fff;
+    }
+
+    .role-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.7rem;
+      margin-bottom: 1.35rem;
+    }
+    .role-card {
+      text-align: left;
+      padding: 0.85rem 0.95rem;
+      border-radius: 10px;
+      border: 1.5px solid var(--hairline);
+      background: var(--cream);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .role-card:hover { border-color: var(--gold); }
+    .role-card.selected {
+      border-color: var(--charcoal);
+      background: var(--white);
+      box-shadow: 0 0 0 2px var(--gold-soft);
+    }
+    .rc-tag {
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-dark);
+    }
+    .rc-title { font-size: 0.86rem; font-weight: 700; color: var(--charcoal); margin: 0.2rem 0; }
+    .rc-sub { font-size: 0.73rem; color: var(--muted); line-height: 1.38; }
+
+    .form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; align-items: start; }
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; align-items: start; }
+    .form-stack { display: grid; gap: 0.95rem; }
+    .field { display: grid; gap: 0.34rem; min-width: 0; }
+    .field label {
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+    .field input, .field select {
+      width: 100%;
+      min-width: 0;
+      padding: 0.68rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid #d5cec0;
+      background: var(--white);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--gold-dark);
+      box-shadow: 0 0 0 3px var(--gold-soft);
+    }
+    .field-hint { font-size: 0.73rem; color: var(--muted); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.72rem 1.25rem;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: all 0.16s ease;
+    }
+    .btn-sm { padding: 0.48rem 0.85rem; font-size: 0.77rem; border-radius: 7px; }
+    .btn-gold { background: var(--gold); color: var(--charcoal); border-color: var(--gold); font-weight: 700; }
+    .btn-gold:hover { background: #d6b265; }
+    .btn-dark { background: var(--charcoal); color: #fff; border-color: var(--charcoal); }
+    .btn-dark:hover { background: #2c2a26; }
+    .btn-outline { background: var(--white); color: var(--charcoal); border-color: #cfc7b8; }
+    .btn-outline:hover { border-color: var(--charcoal); }
+
+    .err-box {
+      display: none;
+      padding: 0.75rem 0.95rem;
+      border-radius: 8px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .cred-card {
+      background: var(--cream);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+      margin-bottom: 1.25rem;
+      display: grid;
+      gap: 0.55rem;
+      font-size: 0.81rem;
+    }
+    .cred-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .cred-pill {
+      background: var(--white);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+    }
+    .cred-lbl { font-size: 0.67rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+    .cred-val { font-family: var(--mono); font-size: 0.77rem; font-weight: 600; color: var(--charcoal); margin-top: 2px; overflow-wrap: anywhere; }
+
+    .parcel-table-wrap {
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      overflow-x: auto;
+      max-height: 295px;
+      overflow-y: auto;
+      margin-top: 0.85rem;
+    }
+    table.parcel-tbl { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .parcel-tbl th {
+      position: sticky;
+      top: 0;
+      background: var(--cream);
+      text-align: left;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.69rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--hairline);
+    }
+    .parcel-tbl td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--hairline); }
+    .parcel-tbl tr.selectable { cursor: pointer; }
+    .parcel-tbl tr.selectable:hover { background: #fdfaf2; }
+    .parcel-tbl tr.selected { background: rgba(200, 162, 83, 0.16); }
+
+    .selected-parcel-card {
+      display: none;
+      margin-top: 1rem;
+      padding: 1.1rem 1.2rem;
+      border-radius: 12px;
+      background: #181715;
+      color: #fff;
+      border: 1px solid var(--gold);
+    }
+
+    @media (max-width: 980px) {
+      body { grid-template-columns: 1fr; }
+      .rail { padding: 1.5rem; }
+      .canvas { padding: 1.5rem 1.15rem 2.5rem; }
+      .role-grid, .form-grid-2, .form-grid-3, .cred-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="rail">
+    <div>
+      <a href="/onboard" class="brand-row">
+        <div class="brand-mark">FL</div>
+        <div>
+          <div class="brand-title">FactLot OS</div>
+          <div class="brand-sub">Commercial Real Estate Backbone</div>
+        </div>
+      </a>
+
+      <h2 class="rail-headline">Day-1 Production CRE Onboarding.</h2>
+      <p class="rail-lead">
+        Provision an isolated PostgreSQL 17 RLS workspace, dedicated Ed25519 sender seal key, and completed 2026 TREC Form IABS 1-2 — connected directly to 2.69M verified public-record parcels.
+      </p>
+
+      <div class="steps-nav">
+        <div class="step-item active" id="rail-step-1">
+          <div class="step-num">1</div>
+          <div>
+            <div class="step-lbl">Principal Identity &amp; Role</div>
+            <div class="step-desc">Authenticate as Managing Broker, invited Advisor, or CRE Principal.</div>
+          </div>
+        </div>
+        <div class="step-item" id="rail-step-2">
+          <div class="step-num">2</div>
+          <div>
+            <div class="step-lbl">Brokerage, TREC &amp; Seal Key</div>
+            <div class="step-desc">Configure firm license, 2026 IABS 1-2, public listings handle, and Ed25519 key.</div>
+          </div>
+        </div>
+        <div class="step-item" id="rail-step-3">
+          <div class="step-num">3</div>
+          <div>
+            <div class="step-lbl">Pull Live FactLot DB Parcel</div>
+            <div class="step-desc">Pull any Houston/Texas parcel into your first deal or 4-page flyer, or start clean.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="backbone-box">
+      <div class="backbone-kicker">Live FactLot Registry Connection</div>
+      <div class="backbone-metrics">
+        <div>
+          <div class="bm-val" id="onb-stat-us">2,693,422</div>
+          <div class="bm-sub">Verified US CRE Parcels</div>
+        </div>
+        <div>
+          <div class="bm-val" id="onb-stat-hou">123,690</div>
+          <div class="bm-sub">Greater Houston Parcels</div>
+        </div>
+        <div>
+          <div class="bm-val">5-Year</div>
+          <div class="bm-sub">Certified HCAD Tax Rolls</div>
+        </div>
+        <div>
+          <div class="bm-val">Ed25519</div>
+          <div class="bm-sub">Per-Firm Sealed Packets</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="canvas">
+    <div class="top-strip">
+      <div class="env-badge">
+        <span class="live-dot"></span>
+        <span>Live Cloud SQL PostgreSQL 17 RLS &amp; FactLot Registry</span>
+      </div>
+      <div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap">
+        <a href="/demo/" class="btn btn-outline btn-sm">View Read-Only Demo Hub</a>
+      </div>
+    </div>
+
+    <!-- Shown if already signed in on this browser tab -->
+    <div class="active-session-bar" id="existing-session-bar">
+      <div>
+        <div style="font-size:0.72rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-dark)">Active Session Detected</div>
+        <div style="font-size:0.9rem;font-weight:600;margin-top:2px" id="existing-session-text">Signed in</div>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <a href="/#broker" class="btn btn-dark btn-sm" id="btn-enter-existing">Continue to Active Workspace &rarr;</a>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-new-org-same-user">+ Add Another Firm</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-reset-session">Sign Out &amp; Onboard Fresh Principal</button>
+      </div>
+    </div>
+
+    <!-- Shown when ?invite=INV-... is present -->
+    <div class="invite-banner" id="invite-banner">
+      <div style="font-size:0.7rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:var(--gold)">Workspace Invitation Detected</div>
+      <div style="font-size:0.98rem;font-weight:600;margin-top:3px" id="invite-banner-title">You have been invited to join an active FactLot CRE workspace.</div>
+      <div style="font-size:0.78rem;color:rgba(255,255,255,0.74);margin-top:2px" id="invite-banner-sub">Create your account or sign in below to accept your invite code automatically.</div>
+    </div>
+
+    <!-- ==================== STEP 1: PRINCIPAL ACCOUNT & ROLE ==================== -->
+    <section class="panel" id="step-1-panel">
+      <div class="kicker">Step 1 of 3 &middot; Principal Identity</div>
+      <h1>Welcome to FactLot CRE OS</h1>
+      <p class="panel-lead">
+        Select your commercial real estate stakeholder role and create your principal account (or sign in to an existing account).
+      </p>
+
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" data-auth-mode="signup">Create New Principal Account</button>
+        <button type="button" class="mode-tab" data-auth-mode="signin">Sign In to Existing Account</button>
+      </div>
+
+      <div id="role-selector-wrap">
+        <div style="font-size:0.73rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:0.5rem">Primary CRE Stakeholder Role</div>
+        <div class="role-grid" id="primary-role-cards">
+          <button type="button" class="role-card selected" data-role-choice="brokerage">
+            <div class="rc-tag">Recommended &middot; First Rehearsal</div>
+            <div class="rc-title">CRE Managing Broker</div>
+            <div class="rc-sub">Launch a brokerage Deal OS, public listings site, 4-page flyers, BPOs &amp; Sealed Packets.</div>
+          </button>
+          <button type="button" class="role-card" data-role-choice="invite">
+            <div class="rc-tag">Team &amp; Counterparties</div>
+            <div class="rc-title">Join via Invite Code</div>
+            <div class="rc-sub">Join an existing brokerage or firm as a licensed Sales Agent, Coordinator, or Partner.</div>
+          </button>
+          <button type="button" class="role-card" data-role-choice="other_stakeholder">
+            <div class="rc-tag">Full 10-Role Ecosystem</div>
+            <div class="rc-title">Other CRE Stakeholder</div>
+            <div class="rc-sub">Onboard as Property Owner, Investor/Buyer, PM, Tenant, Lender, Tax Consultant, or Attorney.</div>
+          </button>
+        </div>
+
+        <div class="field" id="other-stakeholder-wrap" style="display:none;margin-bottom:1.15rem">
+          <label for="onb-other-kind">Select Specific CRE Stakeholder Organization Type</label>
+          <select id="onb-other-kind">
+            <option value="owner_operator">Property Owner / Operator (Owner Asset OS, Rent Roll, CAM &amp; Mandates)</option>
+            <option value="investor_fund">Commercial Investor / Acquisition Fund (Underwriting, NDA &amp; Structured LOIs)</option>
+            <option value="property_manager">Property Manager (Vendor COI Gate, Work Orders &amp; Dual-Signer CapEx)</option>
+            <option value="tenant_org">Commercial Tenant (Space Requirements, Lease Estoppels &amp; CAM Review)</option>
+            <option value="lender">Commercial Lender / Debt Fund (RFC 6962 Merkle Reliance &amp; Debt Sizing)</option>
+            <option value="tax_firm">Texas Property Tax Consultant (Ch. 41 / §42.26 Unequal Appraisal &amp; ARB)</option>
+            <option value="law_firm">CRE Transaction Attorney (Quote Verification &amp; Exclusive-Use Screening)</option>
+          </select>
+        </div>
+      </div>
+
+      <form class="form-stack" id="step-1-form">
+        <div class="field" id="s1-name-field">
+          <label for="s1-display-name">Principal Full Name *</label>
+          <input id="s1-display-name" name="display_name" placeholder="e.g., Sterling Vance" required />
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="s1-email">Work Email *</label>
+            <input id="s1-email" name="email" type="email" autocomplete="email" placeholder="principal@yourbrokerage.com" required />
+          </div>
+          <div class="field">
+            <label for="s1-password">Password * (min 6 characters)</label>
+            <input id="s1-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="••••••••" required />
+          </div>
+        </div>
+        <div class="err-box" id="s1-err"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-top:0.35rem">
+          <span class="field-hint">Protected by Firebase Authentication &amp; PostgreSQL 17 Row-Level Security.</span>
+          <button type="submit" class="btn btn-gold" id="s1-submit-btn">Continue to Brokerage Setup &rarr;</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== STEP 2: FIRM, TREC COMPLIANCE & SEAL KEY ==================== -->
+    <section class="panel" id="step-2-panel" style="display:none">
+      <div class="kicker" id="s2-kicker">Step 2 of 3 &middot; Brokerage &amp; Statutory Setup</div>
+      <h2 id="s2-heading">Configure Your Commercial Brokerage</h2>
+      <p class="panel-lead" id="s2-lead">
+        Your workspace starts 100% clean (zero fake demo listings or deals) and immediately generates your completed 2026 TREC Form IABS 1-2, dedicated Ed25519 sender seal key, and public listings directory.
+      </p>
+
+      <!-- Form A: Create Organization -->
+      <form class="form-stack" id="step-2-org-form">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="s2-org-name" id="s2-org-name-lbl">Brokerage / Firm Legal Name *</label>
+            <input id="s2-org-name" placeholder="e.g., Brazos Commercial Advisors LLC" required />
+          </div>
+          <div class="field" id="s2-trec-wrap">
+            <label for="s2-trec">TREC Broker / Individual License # *</label>
+            <input id="s2-trec" placeholder="e.g., TX #9014820" />
+          </div>
+        </div>
+
+        <div class="form-grid-2" id="s2-broker-profile-row">
+          <div class="field">
+            <label for="s2-title">Your Principal Title</label>
+            <input id="s2-title" value="Managing Principal & Broker" />
+          </div>
+          <div class="field">
+            <label for="s2-specialty">Primary Houston CRE Focus</label>
+            <select id="s2-specialty">
+              <option value="Industrial, Logistics & Port Distribution">Industrial, Logistics &amp; Port Distribution</option>
+              <option value="Commercial Investment Sales & Agency Leasing">Commercial Investment Sales &amp; Agency Leasing</option>
+              <option value="Class-A Office Landlord & Tenant Representation">Class-A Office Landlord &amp; Tenant Representation</option>
+              <option value="Retail, Mixed-Use & Lifestyle Centers">Retail, Mixed-Use &amp; Lifestyle Centers</option>
+              <option value="Land, Infill Redevelopment & Capital Markets">Land, Infill Redevelopment &amp; Capital Markets</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2" id="s2-office-row">
+          <div class="field">
+            <label for="s2-address">Office Street Address</label>
+            <input id="s2-address" placeholder="e.g., 1800 Post Oak Blvd, Suite 400, Houston, TX 77056" value="Houston, TX" />
+          </div>
+          <div class="field">
+            <label for="s2-phone">Direct Office Telephone</label>
+            <input id="s2-phone" placeholder="(713) 555-0190" value="(713) 555-0190" />
+          </div>
+        </div>
+
+        <div class="form-grid-3" id="s2-web-row">
+          <div class="field">
+            <label for="s2-slug">Public Listings Handle</label>
+            <input id="s2-slug" placeholder="e.g., brazos-cre" />
+            <div class="field-hint" id="s2-slug-preview">/listings?org=your-firm</div>
+          </div>
+          <div class="field">
+            <label for="s2-domain">Custom Domain (Optional)</label>
+            <input id="s2-domain" placeholder="e.g., listings.brazoscre.com" />
+            <div class="field-hint">Can be DNS-verified anytime in Admin.</div>
+          </div>
+          <div class="field">
+            <label for="s2-theme">Public Site Aesthetic</label>
+            <select id="s2-theme">
+              <option value="portfolio">Institutional Portfolio (Warm Editorial)</option>
+              <option value="principal">Principal Capital Advisory</option>
+              <option value="gallery">Architectural Flagship Gallery</option>
+              <option value="index">Quantitative Market Index</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="err-box" id="s2-err"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-top:0.35rem">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-back-s1">&larr; Back</button>
+          <button type="submit" class="btn btn-gold" id="s2-submit-btn">Provision Isolated Workspace &amp; Seal Key &rarr;</button>
+        </div>
+      </form>
+
+      <!-- Form B: Join Existing Firm via Invite Code -->
+      <form class="form-stack" id="step-2-invite-form" style="display:none">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="s2-invite-code">Workspace Invite Code *</label>
+            <input id="s2-invite-code" placeholder="INV-XXXXXXXXXX" required />
+          </div>
+          <div class="field">
+            <label for="s2-invite-lic">Your TREC License # (Optional, for Agents)</label>
+            <input id="s2-invite-lic" placeholder="e.g., TX #784210" />
+          </div>
+        </div>
+        <div class="err-box" id="s2-inv-err"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-outline btn-sm" id="btn-switch-create-org">Create a New Firm Instead</button>
+          <button type="submit" class="btn btn-gold" id="s2-inv-submit-btn">Accept Invite &amp; Enter Workspace &rarr;</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== STEP 3: FIRST LIVE PARCEL PULL FROM FACTLOT DB ==================== -->
+    <section class="panel" id="step-3-panel" style="display:none">
+      <div class="kicker">Step 3 of 3 &middot; Connected to Live FactLot Public-Record Database</div>
+      <h2 id="s3-heading">Your Brokerage Workspace Is Live</h2>
+      <p class="panel-lead">
+        Pull any real commercial parcel from the 2.69M-parcel FactLot database to kick off your first Deal, Property Page, and 4-Page Flyer — or skip straight into your clean-slate workspace.
+      </p>
+
+      <div class="cred-card" id="provisioned-creds-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+          <strong style="color:var(--emerald)">&#10003; Isolated Cloud SQL Workspace &amp; Cryptographic Identity Provisioned</strong>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap" id="provisioned-quick-links"></div>
+        </div>
+        <div class="cred-grid">
+          <div class="cred-pill">
+            <div class="cred-lbl">Organization &amp; Role</div>
+            <div class="cred-val" id="cred-org-val">—</div>
+          </div>
+          <div class="cred-pill">
+            <div class="cred-lbl">Dedicated Ed25519 Sender Seal Key</div>
+            <div class="cred-val" id="cred-seal-val">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live FactLot DB Search -->
+      <div style="background:var(--cream);border:1px solid var(--hairline);border-radius:12px;padding:1.1rem 1.2rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem">
+          <div>
+            <strong style="font-size:0.92rem">Search Live FactLot Commercial Parcel Database (cre-record-pg)</strong>
+            <div class="field-hint">Search by street address, HCAD APN, or entity owner across Greater Houston counties.</div>
+          </div>
+          <span class="env-badge" id="s3-search-count">Ready</span>
+        </div>
+
+        <form id="s3-parcel-search-form" class="form-grid-3" style="align-items:end">
+          <div class="field">
+            <label for="s3-q">Address, Owner Entity, or APN</label>
+            <input id="s3-q" placeholder="e.g., Post Oak, Sam Houston, Westheimer..." />
+          </div>
+          <div class="field">
+            <label for="s3-county">Houston MSA County</label>
+            <select id="s3-county">
+              <option value="201">Harris County (HCAD · 48201)</option>
+              <option value="157">Fort Bend County (FBCAD · 48157)</option>
+              <option value="339">Montgomery County (MCAD · 48339)</option>
+              <option value="167">Galveston County (GCAD · 48167)</option>
+              <option value="039">Brazoria County (BCAD · 48039)</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:0.5rem">
+            <div class="field" style="flex:1">
+              <label for="s3-type">Asset Class</label>
+              <select id="s3-type">
+                <option value="">All Commercial</option>
+                <option value="industrial">Industrial</option>
+                <option value="office">Office</option>
+                <option value="retail">Retail</option>
+                <option value="multifamily">Multifamily</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-dark" style="height:40px;align-self:end">Search</button>
+          </div>
+        </form>
+
+        <div class="parcel-table-wrap">
+          <table class="parcel-tbl">
+            <thead>
+              <tr>
+                <th>Property Address &amp; FactLot Record ID</th>
+                <th>Class</th>
+                <th style="text-align:right">Building SF</th>
+                <th style="text-align:right">Certified Roll</th>
+              </tr>
+            </thead>
+            <tbody id="s3-parcel-rows">
+              <tr><td colspan="4" style="color:var(--muted)">Loading live Harris County commercial parcels…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Selected Parcel Action Drawer -->
+        <div class="selected-parcel-card" id="s3-selected-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap">
+            <div>
+              <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:var(--gold)" id="s3-sel-kicker">SELECTED FACTLOT PARCEL</div>
+              <div style="font-family:var(--serif);font-size:1.45rem;font-weight:600;margin-top:2px" id="s3-sel-addr">—</div>
+              <div style="font-size:0.78rem;color:rgba(255,255,255,0.75);margin-top:2px" id="s3-sel-meta">—</div>
+            </div>
+            <code style="background:rgba(200,162,83,0.18);color:var(--gold);padding:0.3rem 0.6rem;border-radius:6px;font-size:0.76rem" id="s3-sel-rid">par_...</code>
+          </div>
+
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;margin-top:1rem" id="s3-launch-buttons">
+            <button type="button" class="btn btn-gold btn-sm" id="btn-s3-import-both">
+              &#9889; Pull into Pipeline Deal + Draft Property Page &amp; 4-Page Flyer &rarr;
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-s3-import-listing" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.28)">
+              Draft Property Page &amp; 4-Page Flyer Only &rarr;
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-s3-import-deal" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.28)">
+              Stage in Deal Pipeline Only &rarr;
+            </button>
+          </div>
+          <div id="s3-import-status" style="font-size:0.78rem;color:#86efac;margin-top:0.6rem;display:none"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1.35rem;padding-top:1.1rem;border-top:1px solid var(--hairline)">
+        <span class="field-hint">You can search &amp; pull parcels from the FactLot Database anytime directly inside Broker Deal OS.</span>
+        <a href="/#broker" class="btn btn-dark" id="btn-s3-skip-clean">Skip &mdash; Enter Clean-Slate Workspace (0 Pre-Filled Items) &rarr;</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="/onboard.js?v=3"></script>
+</body>
+</html>

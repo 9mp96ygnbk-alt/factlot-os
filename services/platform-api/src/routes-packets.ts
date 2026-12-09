@@ -399,6 +399,18 @@ async function getPacketSigner(orgId?: string | null): Promise<PacketSignerHandl
   return pending;
 }
 
+/** Ensures a newly onboarded organization has its dedicated Ed25519 sender seal identity minted & returns public metadata. */
+export async function ensureOrgPacketSealIdentity(
+  orgId: string,
+  appPool?: DbPool | null,
+): Promise<{ key_id: string; public_key: string }> {
+  if (appPool && !activePacketKeystorePool) {
+    activePacketKeystorePool = appPool;
+  }
+  const signer = await getPacketSigner(orgId);
+  return { key_id: signer.keyId, public_key: signer.publicKeyB64Url };
+}
+
 async function mintViewerSessionProof(tokenHash: string): Promise<string> {
   const secret = await getRootSigningSeedBytes().catch(() => EPHEMERAL_SESSION_PROOF_SECRET);
   return createHmac("sha256", secret).update(`factlot.viewer_otp_session.v1:${tokenHash}`).digest("hex");

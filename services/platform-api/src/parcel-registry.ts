@@ -33,6 +33,9 @@ export interface RegistryParcelSnapshot {
   owner_withheld: boolean;
   latest_total_value: number | null;
   latest_tax_year: number | null;
+  net_rentable_sf?: number | null;
+  estimated_tax_per_sf_usd?: number | null;
+  effective_tax_rate_per_100?: number | null;
   values: RegistryParcelValue[];
   capture_digest: string;
 }
@@ -175,6 +178,7 @@ export async function fetchRegistryParcel(
       result?: {
         parcel?: Record<string, unknown>;
         values?: Array<Record<string, unknown>>;
+        taxing_units?: Record<string, unknown>;
       };
     };
     const p = j.result?.parcel;
@@ -182,6 +186,7 @@ export async function fetchRegistryParcel(
       parcelCache.set(rid, { expiresAt: now + CACHE_TTL_MS, snapshot: null });
       return null;
     }
+    const tuSummary = j.result?.taxing_units ?? {};
     const rawVals = Array.isArray(j.result?.values) ? j.result!.values : [];
     const values: RegistryParcelValue[] = rawVals.map((v) => ({
       tax_year: Number(v.tax_year ?? 0),
@@ -208,6 +213,15 @@ export async function fetchRegistryParcel(
       owner_withheld: Boolean(p.owner_withheld || p.owner_name === null),
       latest_total_value: latest?.total ?? null,
       latest_tax_year: latest?.tax_year ?? null,
+      net_rentable_sf: p.net_rentable_sf !== null && p.net_rentable_sf !== undefined ? Number(p.net_rentable_sf) : null,
+      estimated_tax_per_sf_usd:
+        tuSummary.estimated_tax_per_sf_usd !== null && tuSummary.estimated_tax_per_sf_usd !== undefined
+          ? Number(tuSummary.estimated_tax_per_sf_usd)
+          : null,
+      effective_tax_rate_per_100:
+        tuSummary.effective_total_rate_per_100 !== null && tuSummary.effective_total_rate_per_100 !== undefined
+          ? Number(tuSummary.effective_total_rate_per_100)
+          : null,
       values,
     };
     const snapshot: RegistryParcelSnapshot = {
@@ -408,4 +422,50 @@ export async function verifyPacketParcelIntegrity(
   }
 
   return { ok: true, parcel: snap };
+}
+
+/**
+ * Resolves a commercial street address (e.g. from a brokerage CSV comp sheet) to a canonical
+ * `par_*` Record ID via `/app?op=search` (or deterministic offline fixtures in unit tests).
+ */
+export async function resolveRegistryParcelByAddress(
+  rawAddress: string,
+  opts: { stateFips?: string; recordPublicUrl?: string; allowOfflineFixture?: boolean } = {},
+): Promise<string | null> {
+  const cleaned = String(rawAddress ?? "")
+    .split(",")[0]!
+    .replace(/\b(?:STE|SUITE|UNIT|BLDG|FL|FLOOR)\s+[A-Z0-9-]+\b/gi, "")
+    .trim();
+  if (cleaned.length < 5) return null;
+
+  const normNeedle = cleaned.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  if (opts.allowOfflineFixture && !opts.recordPublicUrl && !process.env.RECORD_PUBLIC_URL) {
+    for (const fx of Object.values(OFFLINE_FIXTURE_PARCELS)) {
+      const fxAddr = String(fx.address ?? "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+      if (fxAddr && (fxAddr === normNeedle || fxAddr.startsWith(normNeedle) || normNeedle.startsWith(fxAddr))) {
+        return fx.record_id;
+      }
+    }
+    return null;
+  }
+
+  const baseUrl = getRecordBaseUrl(opts.recordPublicUrl);
+  const st = opts.stateFips ?? "48";
+  try {
+    const res = await fetch(`${baseUrl}/app?op=search&state=${encodeURIComponent(st)}&q=${encodeURIComponent(cleaned)}&limit=3`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { ok?: boolean; result?: { rows?: Array<{ record_id?: string | null; address?: string | null }> } };
+    const first = j.result?.rows?.[0];
+    return typeof first?.record_id === "string" && isValidRecordId(first.record_id, "parcel") ? first.record_id : null;
+  } catch {
+    for (const fx of Object.values(OFFLINE_FIXTURE_PARCELS)) {
+      const fxAddr = String(fx.address ?? "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+      if (fxAddr && (fxAddr === normNeedle || fxAddr.startsWith(normNeedle) || normNeedle.startsWith(fxAddr))) {
+        return fx.record_id;
+      }
+    }
+    return null;
+  }
 }

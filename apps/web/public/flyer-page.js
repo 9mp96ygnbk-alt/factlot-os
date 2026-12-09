@@ -114,14 +114,15 @@
   async function init() {
     const slug = resolveSlug();
     const params = new URLSearchParams(window.location.search);
-    const orgQ = params.get("org") ? `?slug=${encodeURIComponent(params.get("org"))}` : "";
+    const reqOrg = params.get("org") || "";
+    const orgQ = reqOrg ? `?org=${encodeURIComponent(reqOrg)}` : "";
     const root = document.getElementById("flyer-root");
 
     try {
       const res = await fetch(`/api/v1/broker/public-site/listings/${encodeURIComponent(slug)}${orgQ}`);
       const j = await res.json();
       if (!res.ok || !j.ok) {
-        root.innerHTML = `<div style="background:#fff;padding:2.5rem;border-radius:8px;text-align:center"><h2>Brochure Not Found</h2><p>${esc(j.error || "Property slug not found.")}</p><a class="btn btn-gold" href="/listings">Browse All Properties</a></div>`;
+        root.innerHTML = `<div style="background:#fff;padding:2.5rem;border-radius:8px;text-align:center"><h2>Brochure Not Found</h2><p>${esc(j.error || "Property slug not found.")}</p><a class="btn btn-gold" href="/listings${orgQ}">Browse All Properties</a></div>`;
         return;
       }
 
@@ -140,7 +141,8 @@
 
       document.title = `${l.name} — 4-Page Property Brochure (${firm.name})`;
       document.getElementById("tb-prop-title").textContent = `${l.name} — 4-Page Brochure`;
-      document.getElementById("btn-back-prop").href = `/listings/${encodeURIComponent(l.slug)}`;
+      const backOrgQ = j.org_slug && !j.is_demo ? `?org=${encodeURIComponent(j.org_slug)}` : "";
+      document.getElementById("btn-back-prop").href = `/listings/${encodeURIComponent(l.slug)}${backOrgQ}`;
       document.getElementById("btn-raw-pdf").href = j.links?.flyer_pdf_url || `/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}/flyer.pdf`;
 
       const gallery = Array.isArray(l.gallery) && l.gallery.length ? l.gallery : [{ url: l.image, caption: l.name }];

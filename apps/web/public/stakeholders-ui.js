@@ -660,15 +660,22 @@
   }
 
   async function refreshAll() {
-    await Promise.all([
-      loadOverview(),
-      loadTenantPortal(),
-      loadWorkOrders(),
-      loadCustodyDesk(),
-      loadInvestorLois(),
-      loadTaxCases(),
-      loadMcpToolsSummary(),
-    ]);
+    const role = window.FactLotAuth?.getActiveRole?.();
+    const isDemo = !window.FactLotAuth?.isSignedIn?.();
+    const tasks = [loadOverview(), loadMcpToolsSummary()];
+    if (isDemo || ["tenant", "pm", "owner"].includes(role)) {
+      tasks.push(loadTenantPortal(), loadWorkOrders());
+    }
+    if (isDemo || ["owner", "pm", "tenant", "lender", "attorney", "investor"].includes(role)) {
+      tasks.push(loadCustodyDesk());
+    }
+    if (isDemo || ["broker", "agent", "investor", "owner"].includes(role)) {
+      tasks.push(loadInvestorLois());
+    }
+    if (isDemo || ["owner", "tax_consultant"].includes(role)) {
+      tasks.push(loadTaxCases());
+    }
+    await Promise.all(tasks);
   }
 
   window.FactLotStakeholders = { refreshAll, switchDesk };
@@ -701,6 +708,8 @@
   });
 
   window.addEventListener("factlot:workspace-changed", () => {
-    refreshAll();
+    if (window.location.hash === "#stakeholders" || window._stakeholdersLoaded) {
+      refreshAll();
+    }
   });
 })();

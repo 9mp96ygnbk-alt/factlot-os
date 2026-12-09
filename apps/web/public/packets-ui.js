@@ -835,7 +835,94 @@
 
     refreshPacketsWorkspace();
     refreshHoustonBrokerWorkflows();
+    window.addEventListener("factlot:workspace-changed", () => {
+      refreshPacketsWorkspace();
+      refreshHoustonBrokerWorkflows();
+    });
   }
+
+  function openComposerWithParcel(p, opts = {}) {
+    if (!p || !p.record_id) return;
+    const pktType = opts.packet_type || "listing_pitch";
+    const countyFips = p.county_fips || "48201";
+    const addr = p.address || p.apn || p.record_id;
+    const city = p.city ? `, ${p.city}, TX` : ", TX";
+    const bldgSf = Number(p.building_area_sf || 0);
+    const rollVal = Number(p.latest_value || 0);
+    const taxYr = p.latest_tax_year || 2026;
+    const estNoi = opts.noi_dollars || (rollVal > 0 ? Math.round(rollVal * 0.068) : "");
+    const capRate = opts.cap_rate || "0.0650";
+
+    if ($("pkt-c-type")) $("pkt-c-type").value = pktType;
+    if ($("pkt-c-title")) {
+      $("pkt-c-title").value =
+        pktType === "offering_package"
+          ? `${addr} — Confidential Commercial Offering Packet`
+          : `${addr} — Exclusive Listing Pitch & BPO (${p.record_id})`;
+    }
+    if ($("pkt-c-subject")) $("pkt-c-subject").value = `fl:parcel:us-tx-${countyFips}-${p.apn || p.record_id}`;
+    if ($("pkt-c-parcel")) $("pkt-c-parcel").value = p.record_id;
+    if ($("pkt-c-note")) {
+      $("pkt-c-note").value = `Hydrated directly from FactLot Public-Record Registry (${p.record_id}${p.apn ? ` · APN ${p.apn}` : ""}${city}). Separates county tax-roll facts from broker-reported underwriting assumptions.`;
+    }
+    if ($("pkt-c-noi")) $("pkt-c-noi").value = estNoi ? String(estNoi) : "";
+    if ($("pkt-c-cap")) $("pkt-c-cap").value = String(capRate);
+
+    const nextFacts = [];
+    if (rollVal > 0) {
+      nextFacts.push({
+        label: `${taxYr} County Certified Appraised Roll Value`,
+        value: String(Math.round(rollVal)),
+        unit: "USD",
+        honest_label: "public_record",
+        source_citation: `FactLot Public-Record Registry · ${p.record_id}${p.apn ? ` · APN ${p.apn}` : ""}`,
+      });
+    }
+    if (bldgSf > 0) {
+      nextFacts.push({
+        label: `County Improvement Building Area${p.year_built ? ` (${p.year_built} Vintage)` : ""}`,
+        value: String(Math.round(bldgSf)),
+        unit: "sf",
+        honest_label: "public_record",
+        source_citation: `County Commercial Appraisal Card · ${addr}${city}`,
+      });
+    }
+    if (estNoi) {
+      nextFacts.push({
+        label: "Projected Stabilized Net Operating Income (Underwriting Basis)",
+        value: String(estNoi),
+        unit: "USD",
+        honest_label: "reported",
+        source_citation: "Broker Underwriting Pro-Forma / Owner Operating Schedule",
+      });
+    }
+    if (!nextFacts.length) {
+      nextFacts.push({
+        label: "Subject Parcel Record Identifier",
+        value: p.record_id,
+        unit: "",
+        honest_label: "public_record",
+        source_citation: `FactLot Public-Record Registry · ${addr}`,
+      });
+    }
+
+    composerFacts = nextFacts;
+    renderComposerFacts();
+    syncBpoNoticeBanner();
+
+    if (typeof window.switchView === "function") {
+      window.switchView("exchange");
+    }
+    toast(`✓ Loaded ${addr} (${p.record_id}) into Sealed Packet Composer`);
+  }
+
+  window.FactLotPackets = {
+    refresh: () => {
+      refreshPacketsWorkspace();
+      refreshHoustonBrokerWorkflows();
+    },
+    openComposerWithParcel,
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initPacketsAndHoustonUi);

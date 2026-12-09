@@ -67,6 +67,9 @@
           emailVerified: Boolean(parsed.emailVerified),
         };
         state.activeOrgId = parsed.activeOrgId || null;
+        state.activeOrgRole = parsed.activeOrgRole || null;
+        state.activeOrgKind = parsed.activeOrgKind || null;
+        state.activeOrgSlug = parsed.activeOrgSlug || null;
       } else {
         sessionStorage.removeItem(STORAGE_KEY);
       }
@@ -100,6 +103,9 @@
           uid: state.session.uid,
           emailVerified: Boolean(state.session.emailVerified),
           activeOrgId: state.activeOrgId,
+          activeOrgRole: activeOrg()?.role || state.activeOrgRole || null,
+          activeOrgKind: activeOrg()?.kind || state.activeOrgKind || null,
+          activeOrgSlug: activeOrg()?.slug || state.activeOrgSlug || null,
         }),
       );
     } catch {
@@ -619,8 +625,10 @@
         const j = await r.json();
         if (!r.ok || !j.ok) throw new Error(j.error || "Could not create invite");
         const box = el("admin-invite-output");
-        // Use URL fragment (#invite=...) so invite codes never travel in HTTP request paths or Referer headers (Finding #10)
-        const shareUrl = `${window.location.origin}/#invite=${encodeURIComponent(j.invite.invite_code)}`;
+        // Use URL fragment (#invite=...) on /onboard so invite codes never travel in HTTP request paths or Referer headers (Finding #10)
+        const activeFirm = activeOrg()?.name ? `&firm=${encodeURIComponent(activeOrg().name)}` : "";
+        const emailFrag = `&email=${encodeURIComponent(email.trim().toLowerCase())}`;
+        const shareUrl = `${window.location.origin}/onboard#invite=${encodeURIComponent(j.invite.invite_code)}${activeFirm}&role=agent${emailFrag}`;
         if (box) {
           box.style.display = "block";
           box.innerHTML = `<strong>Shareable Agent Invite Link (${esc(j.invite.invite_code)}):</strong> <code style="user-select:all">${esc(shareUrl)}</code>`;
@@ -678,7 +686,9 @@
     openModal: openAuthModal,
     signOut,
     getState: () => state,
-    isSignedIn: () => Boolean(state.session && state.orgs.length > 0),
+    isSignedIn: () => Boolean(state.session && (state.orgs.length > 0 || state.activeOrgId)),
+    getActiveRole: () => (state.session ? activeOrg()?.role || state.activeOrgRole || null : null),
+    getActiveOrg: () => activeOrg(),
     refreshAccountState,
   };
 
