@@ -617,7 +617,8 @@
       document.getElementById("seal-merkle").textContent = verObj.merkle_root || "—";
       document.getElementById("seal-pkg-digest").textContent = verObj.package_digest || "—";
       document.getElementById("seal-env-digest").textContent = verObj.envelope_digest || "—";
-      document.getElementById("seal-pubkey").textContent = serverPubKey || verObj.signature?.public_key || "—";
+      const keyIdPrefix = verObj.signature?.key_id ? `${verObj.signature.key_id} · ` : "";
+      document.getElementById("seal-pubkey").textContent = keyIdPrefix + (serverPubKey || verObj.signature?.public_key || "—");
 
       const auditCheck = fullPayload
         ? await verifyAuditEventChain(fullPayload.packet?.id, fullPayload.events, fullPayload.audit_chain)
@@ -1234,14 +1235,18 @@
           const res = cr.result || {};
           const compsIn = Array.isArray(inp.comparables) ? inp.comparables : [];
           const compsOut = Array.isArray(res.comparables) ? res.comparables : [];
+          const subjVal = res.subject_value ?? inp.subject?.value ?? inp.subject?.appraised_value;
+          const subjArea = inp.subject?.improvement_area_sf ?? inp.subject?.land_area_sf ?? inp.subject?.area_sf ?? null;
+          const subjPsf = res.subject_value_psf ?? (typeof subjVal === "number" && typeof subjArea === "number" && subjArea > 0 ? subjVal / subjArea : null);
+          const medPsf = res.median_adjusted_psf ?? (typeof res.median_adjusted_value === "number" && typeof subjArea === "number" && subjArea > 0 ? res.median_adjusted_value / subjArea : null);
           return `
             <div class="exhibit-box">
               <div class="kicker">Tex. Tax Code §§ 41.43(b)(3) &amp; 42.26(a)(3) Unequal Appraisal Schedule (${esc(calcName)})</div>
               <div class="exhibit-kpis">
-                <div class="exhibit-kpi"><div class="lbl">Subject 2026 Appraised Roll</div><div class="val">${fmtUsd(inp.subject?.appraised_value)}</div></div>
-                <div class="exhibit-kpi"><div class="lbl">Subject Roll $/SF</div><div class="val">${res.subject_value_psf ? fmtUsd(res.subject_value_psf, 2) + "/SF" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Subject 2026 Appraised Roll</div><div class="val">${fmtUsd(subjVal)}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Subject Roll $/SF</div><div class="val">${subjPsf ? fmtUsd(subjPsf, 2) + "/SF" : "—"}</div></div>
                 <div class="exhibit-kpi"><div class="lbl">Comparable Median Value</div><div class="val">${fmtUsd(res.median_adjusted_value)}</div></div>
-                <div class="exhibit-kpi"><div class="lbl">Comparable Median $/SF</div><div class="val">${res.median_adjusted_psf ? fmtUsd(res.median_adjusted_psf, 2) + "/SF" : "—"}</div></div>
+                <div class="exhibit-kpi"><div class="lbl">Comparable Median $/SF</div><div class="val">${medPsf ? fmtUsd(medPsf, 2) + "/SF" : "—"}</div></div>
                 <div class="exhibit-kpi"><div class="lbl">Indicated Roll Reduction</div><div class="val" style="color:#6ee7b7">${fmtUsd(res.subject_minus_median)}</div></div>
               </div>
               <div style="overflow-x:auto">
@@ -1250,17 +1255,27 @@
                   <tbody>
                     ${compsIn.map((ci, idx) => {
                       const co = compsOut[idx] || {};
+                      const compArea = ci.improvement_area_sf ?? ci.land_area_sf ?? ci.area_sf ?? 0;
+                      const compVal = co.value ?? ci.value ?? ci.appraised_value;
                       const adjs = Array.isArray(ci.adjustments) && ci.adjustments.length
-                        ? ci.adjustments.map((a) => `${a.pct > 0 ? "+" : ""}${(a.pct * 100).toFixed(1)}% (${a.reason})`).join("; ")
+                        ? ci.adjustments.map((a) => {
+                            const pctVal = typeof a.pct === "number" ? a.pct : a.kind === "percent" && typeof a.value === "number" ? a.value : null;
+                            if (pctVal !== null) return `${pctVal > 0 ? "+" : ""}${(pctVal * 100).toFixed(1)}% (${a.label ? a.label + ": " : ""}${a.reason})`;
+                            if (a.kind === "psf" && typeof a.value === "number") return `${a.value > 0 ? "+" : ""}${fmtUsd(a.value, 2)}/SF (${a.reason})`;
+                            if (typeof a.value === "number") return `${a.value > 0 ? "+" : ""}${fmtUsd(a.value)} (${a.reason})`;
+                            return String(a.reason || "Adjusted");
+                          }).join("; ")
                         : "None (0.0%)";
-                      const flags = Array.isArray(co.flags) && co.flags.length ? `<div class="input-warning">Flags: ${esc(co.flags.join(", "))}</div>` : "";
+                      const flagItems = Array.isArray(co.flags) ? co.flags.map((f) => typeof f === "string" ? f : (f?.message || f?.code || "")).filter(Boolean) : [];
+                      const flags = flagItems.length ? `<div class="input-warning">Flags: ${esc(flagItems.join(", "))}</div>` : "";
+                      const normSubjectVal = co.adjusted_value ?? co.adjusted_value_for_subject_area;
                       return `<tr>
-                        <td><div class="mono" style="font-weight:600">${esc(ci.id)}</div><div class="muted" style="font-size:11px">${esc(ci.citation?.locator || ci.citation?.document_id || "")}</div>${flags}</td>
-                        <td class="mono">${Number(ci.area_sf || 0).toLocaleString("en-US")}</td>
-                        <td class="mono">${fmtUsd(ci.appraised_value)}</td>
+                        <td><div style="font-weight:600">${esc(ci.label || ci.id)}</div><div class="muted mono" style="font-size:11px">${esc(ci.citation?.locator || ci.citation?.document_id || ci.id || "")}</div>${flags}</td>
+                        <td class="mono">${Number(compArea).toLocaleString("en-US")}</td>
+                        <td class="mono">${fmtUsd(compVal)}</td>
                         <td style="font-size:12px">${esc(adjs)}</td>
                         <td class="mono">${co.adjusted_value_psf ? fmtUsd(co.adjusted_value_psf, 2) : "—"}</td>
-                        <td class="mono" style="font-weight:600">${co.adjusted_value_for_subject_area ? fmtUsd(Math.round(co.adjusted_value_for_subject_area)) : "—"}</td>
+                        <td class="mono" style="font-weight:600">${typeof normSubjectVal === "number" ? fmtUsd(Math.round(normSubjectVal)) : "—"}</td>
                       </tr>`;
                     }).join("")}
                   </tbody>

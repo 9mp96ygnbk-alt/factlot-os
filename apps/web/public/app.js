@@ -404,15 +404,21 @@ function syncStudioBranding() {
   $(id)?.addEventListener("input", syncStudioBranding);
 });
 
-// Live Commission Cap Waterfall Calculator (0058)
+// Live Commission Cap & Co-Broke / Referral / Team Waterfall Calculator (0058)
 async function calcCommission() {
-  const feeDollars = Number($("comm-fee").value || 0);
+  const feeDollars = Number($("comm-fee")?.value || 0);
+  const coBrokePct = Number($("comm-cobroke")?.value || 0);
+  const referralPct = Number($("comm-referral")?.value || 0);
+  const teamPct = Number($("comm-team")?.value || 0);
   const payload = {
-    firm_side_fee_cents: Math.round(feeDollars * 100),
-    agent_pct_bps: Math.round(Number($("comm-pct").value || 70) * 100),
-    cap_cents: Math.round(Number($("comm-cap").value || 25000) * 100),
+    gross_commission_cents: Math.round(feeDollars * 100),
+    co_broke_pct_bps: Math.round(coBrokePct * 100),
+    referral_pct_bps: Math.round(referralPct * 100),
+    team_member_pct_bps: Math.round(teamPct * 100),
+    agent_pct_bps: Math.round(Number($("comm-pct")?.value || 70) * 100),
+    cap_cents: Math.round(Number($("comm-cap")?.value || 25000) * 100),
     after_cap_pct_bps: 9500,
-    house_kept_ytd_cents: Math.round(Number($("comm-ytd").value || 0) * 100),
+    house_kept_ytd_cents: Math.round(Number($("comm-ytd")?.value || 0) * 100),
   };
   try {
     const r = await fetch(`/api/v1/broker/commissions/calculate`, {
@@ -422,19 +428,35 @@ async function calcCommission() {
     });
     const j = await r.json();
     const res = j.split || j.result || j;
+    const primaryNetCents = res.primaryAgentNetCents ?? res.agentShareCents ?? 0;
+    const teamCents = res.teamMemberShareCents ?? 0;
     const total = Number(res.agentShareCents || 0) + Number(res.houseShareCents || 0) || 1;
     const agentPct = ((Number(res.agentShareCents || 0) / total) * 100).toFixed(1);
     const housePct = ((Number(res.houseShareCents || 0) / total) * 100).toFixed(1);
 
-    $("cm-agent").textContent = fmtUsdCents(res.agentShareCents);
+    $("cm-agent").textContent = fmtUsdCents(primaryNetCents);
     $("cm-house").textContent = fmtUsdCents(res.houseShareCents);
     $("cm-rem").textContent = fmtUsdCents(res.capRemainingCents);
-    $("cm-agent-pct").textContent = `${agentPct}% effective agent payout`;
+    $("cm-agent-pct").textContent =
+      teamCents > 0
+        ? `Primary Net (Team: ${fmtUsdCents(teamCents)})`
+        : `${agentPct}% effective agent payout`;
     $("cm-house-pct").textContent = res.hitCap ? `${housePct}% (crossed annual cap)` : `${housePct}% standard brokerage split`;
     $("cm-bar-agent").style.width = `${agentPct}%`;
     $("cm-bar-house").style.width = `${housePct}%`;
-    $("cm-leg-agent").textContent = `Agent Net: ${agentPct}%`;
+    $("cm-leg-agent").textContent = `Agent Pool: ${agentPct}%`;
     $("cm-leg-house").textContent = `Brokerage House: ${housePct}%`;
+
+    if ($("comm-waterfall-line")) {
+      $("comm-waterfall-line").textContent =
+        `Gross ${fmtUsdCents(res.grossCommissionCents ?? payload.gross_commission_cents)}` +
+        ` → Co-Broke -${fmtUsdCents(res.coBrokeCents ?? 0)}` +
+        ` → Referral -${fmtUsdCents(res.referralCents ?? 0)}` +
+        ` → Firm GCI ${fmtUsdCents(res.firmSideFeeCents ?? total)}` +
+        ` → House ${fmtUsdCents(res.houseShareCents ?? 0)}` +
+        (teamCents > 0 ? ` → Team ${fmtUsdCents(teamCents)}` : "") +
+        ` → Primary Agent ${fmtUsdCents(primaryNetCents)}`;
+    }
 
     const badge = $("comm-cap-badge");
     if (res.hitCap) {
@@ -696,7 +718,7 @@ syncStudioBranding();
         });
         const j = await r.json();
         if (j.ok && $("admin-invite-output")) {
-          const shareUrl = `${window.location.origin}/?invite=${encodeURIComponent(j.invite.invite_code)}`;
+          const shareUrl = `${window.location.origin}/#invite=${encodeURIComponent(j.invite.invite_code)}`;
           $("admin-invite-output").style.display = "block";
           $("admin-invite-output").innerHTML = `<strong>Invite Link for ${esc(ag.name)} (${esc(j.invite.invite_code)}):</strong> <code style="user-select:all">${esc(shareUrl)}</code>`;
           navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -2081,6 +2103,34 @@ $("bk-bpo-form")?.addEventListener("submit", async (ev) => {
   }
   await runTenMinuteBpoBuilder(body);
   showToast("✓ Recomputed deterministic As-Is & Stabilized BPO (`calc.direct_cap@1`)");
+});
+
+$("btn-bk-load-sample-listings-csv")?.addEventListener("click", () => {
+  const inp = $("bk-listing-csv-input");
+  if (!inp) return;
+  inp.value = [
+    "Name,Submarket,Address,Record ID,Asset Class,Listing Type,SF,Asking Price",
+    "Greenspoint Rail Distribution II,North Beltway 8 / Port,16420 Hardy Rd Houston TX 77060,par_BDHND3J3CFSFE,Industrial,for_lease,84500,$10.25/SF/yr NNN",
+    "Katy Freeway Corporate Center,Energy Corridor,15995 N Barkers Landing Rd Houston TX 77079,par_FJ8GKHHG6WZ2G,Office,for_sale,113299,$19850000",
+  ].join("\n");
+  showToast("Loaded sample Houston CRE listings CSV — click Import Draft Listings.");
+});
+
+$("bk-listing-import-form")?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  const r = await fetch("/api/v1/broker/workspace/listings/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ csv_text: fd.get("csv_text") }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) {
+    showToast(j.error || "Live demo is read-only — sign in to bulk-import draft listings.");
+    return;
+  }
+  await loadBrokerAdmin();
+  showToast(`✓ Imported ${j.imported_count} draft listings (§1101.806 agreement required before public publish)`);
 });
 
 $("btn-ow-load-sample-csv")?.addEventListener("click", () => {

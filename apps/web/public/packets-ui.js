@@ -587,7 +587,7 @@
                         ? `$${Number(c.sale_price_dollars).toLocaleString()}${c.price_psf_dollars ? ` ($${c.price_psf_dollars}/SF)` : ""}${c.cap_rate_pct ? ` · ${c.cap_rate_pct}%` : ""}`
                         : "—"
                       : c.annual_rent_psf_dollars
-                        ? `$${Number(c.annual_rent_psf_dollars).toFixed(2)}/SF/yr ${esc(c.rent_basis || "NNN")}`
+                        ? `$${Number(c.annual_rent_psf_dollars).toFixed(2)}/SF/yr ${esc(String(c.rent_basis || "NNN").replace(/^\$?\/?SF\/yr\s*/i, "") || "NNN")}`
                         : "—"
                   }
                 </td>

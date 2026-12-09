@@ -210,7 +210,17 @@
               <tbody id="broker-crm-contacts-rows"><tr><td colspan="4" class="muted">Loading CRM contacts...</td></tr></tbody>
             </table>
           </div>
-          <div class="muted" style="font-size:0.74rem;margin-top:0.65rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">
+          <details style="margin-top:0.65rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">
+            <summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--gold-bright)">Bulk Listing Migration (CSV / JSON Import — Always Staged as Safe Drafts)</summary>
+            <form id="bk-listing-import-form" class="form-stack" style="margin-top:0.55rem">
+              <textarea id="bk-listing-csv-input" name="csv_text" rows="3" placeholder="Name,Submarket,Address,Record ID,Asset Class,Listing Type,SF,Asking Price" style="font-family:var(--mono);font-size:0.73rem"></textarea>
+              <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-bk-load-sample-listings-csv">Load Sample Listings CSV</button>
+                <button type="submit" class="btn btn-emerald btn-sm">Import Draft Listings (&sect;1101.806 Safe)</button>
+              </div>
+            </form>
+          </details>
+          <div class="muted" style="font-size:0.74rem;margin-top:0.55rem;padding:0.55rem 0.7rem;border-radius:8px;background:var(--surface-2);border:1px solid var(--border)">
             <strong style="color:var(--gold-bright)">Continuity &amp; Escrow Guarantee:</strong> Full JSON/CSV data portability anytime, per-organization Ed25519 sender signing keys, Cloud SQL HA backups, and Apache-2.0 open-source <code>@factlot/tools</code> offline packet verification.
           </div>
         </div>
@@ -415,31 +425,44 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <h2>Commission Split &amp; Annual Cap Calculator</h2>
-                <div class="muted">Exact-cent brokerage split arithmetic — handles mid-deal annual house-cap crossings automatically.</div>
+                <h2>Commission Waterfall &amp; Annual Cap Calculator</h2>
+                <div class="muted">Exact-cent waterfall across Co-Broke, Referral, Firm GCI, Mid-Deal Annual House Cap Crossings, and Team Splits.</div>
               </div>
               <span class="tag gold" id="comm-cap-badge">Calculating...</span>
             </div>
 
             <div class="toolbar">
-              <div class="field" style="width:128px">
-                <label>Firm Fee ($)</label>
+              <div class="field" style="width:124px">
+                <label>Gross Fee ($)</label>
                 <input id="comm-fee" type="number" value="100000" step="5000" />
               </div>
-              <div class="field" style="width:92px">
+              <div class="field" style="width:88px">
+                <label>Co-Broke %</label>
+                <input id="comm-cobroke" type="number" value="0" min="0" max="90" />
+              </div>
+              <div class="field" style="width:88px">
+                <label>Referral %</label>
+                <input id="comm-referral" type="number" value="0" min="0" max="50" />
+              </div>
+              <div class="field" style="width:86px">
+                <label>Team %</label>
+                <input id="comm-team" type="number" value="0" min="0" max="90" />
+              </div>
+              <div class="field" style="width:84px">
                 <label>Agent %</label>
                 <input id="comm-pct" type="number" value="70" min="1" max="100" />
               </div>
-              <div class="field" style="width:118px">
+              <div class="field" style="width:112px">
                 <label>Annual Cap ($)</label>
                 <input id="comm-cap" type="number" value="25000" step="1000" />
               </div>
-              <div class="field" style="width:128px">
+              <div class="field" style="width:118px">
                 <label>House YTD ($)</label>
                 <input id="comm-ytd" type="number" value="20000" step="1000" />
               </div>
               <button class="btn btn-gold" id="btn-comm-calc">Recalculate</button>
             </div>
+            <div id="comm-waterfall-line" class="muted mono" style="font-size:0.73rem;margin-bottom:0.6rem;padding:0.42rem 0.6rem;border-radius:7px;background:var(--surface-2);border:1px solid var(--border)"></div>
 
             <div class="comm-metrics" id="comm-visual">
               <div class="mini-stat">
@@ -1925,7 +1948,7 @@
       <!-- Growth KPI Strip -->
       <section class="kpis-4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.9rem;margin-bottom:1.1rem">
         <div class="kpi"><div class="kpi-label">Active API Keys</div><div class="kpi-val gold num" id="gr-kpi-keys">—</div><div class="kpi-sub">SHA-256 hashed · circuit-breaker protected</div></div>
-        <div class="kpi"><div class="kpi-label">Metered MCP Calls</div><div class="kpi-val emerald num" id="gr-kpi-calls">—</div><div class="kpi-sub">67 live tools · zero runaway margin burn</div></div>
+        <div class="kpi"><div class="kpi-label">Metered MCP Calls</div><div class="kpi-val emerald num" id="gr-kpi-calls">—</div><div class="kpi-sub">73 live MCP &amp; A2A tools · zero runaway margin burn</div></div>
         <div class="kpi"><div class="kpi-label">Hot Brokerage PQLs</div><div class="kpi-val gold num" id="gr-kpi-pqls">—</div><div class="kpi-sub">Auto-clustered by corporate email domain</div></div>
         <div class="kpi"><div class="kpi-label">Private Briefings</div><div class="kpi-val num" id="gr-kpi-briefings">—</div><div class="kpi-sub">Institutional brokerage &amp; owner requests</div></div>
       </section>
