@@ -893,7 +893,7 @@ export function buildOpenApiDocument(
       title: "FactLot Unified CRE AI OS API",
       version: "2.0.0",
       description:
-        `Agent-first Commercial Real Estate operating system exposing ${selected.length} typed operations over 2.08M AI-cleared US commercial parcels (including 1,099,275 Texas parcels and 123,690 in Greater Houston), deterministic CRE calculators, sender-key Sealed FactLot Packets, and 10-stakeholder OS workflows.`,
+        `Agent-first Commercial Real Estate operating system exposing ${selected.length} typed operations over 1,099,275 verified US commercial parcels across 87 hosted counties (including 323,785 Texas parcels across 18 counties and 87,717 in Harris County HCAD), deterministic CRE calculators, sender-key Sealed FactLot Packets, and 10-stakeholder OS workflows.`,
     },
     servers: [{ url: opts.serverUrl }],
     ...(isBedrock

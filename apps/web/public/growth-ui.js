@@ -1,5 +1,5 @@
 /**
- * FactLot Dual-Funnel Growth, Developer API Metering & Product-Led Sales (PLS) Command Center UI
+ * FactLot OS Workspace Plans, API Key Metering & Organization Directory UI
  * Connects live to `/api/v1/growth/*` (PostgreSQL 17 FORCE RLS).
  */
 (function () {
@@ -72,7 +72,7 @@
       if ($("gr-kpi-pqls")) $("gr-kpi-pqls").textContent = String(s.hot_pql_count ?? 0);
       if ($("gr-kpi-briefings")) $("gr-kpi-briefings").textContent = String(s.open_briefings ?? 0);
 
-      // Render Public Pricing Ladder + Stripe Checkout buttons (Solo Pro $149/mo, Dev API $49-$199/mo)
+      // Render FactLot OS Workspace Plans & Stripe Checkout buttons (Pro $49/seat/mo · Team $599/mo · 100k calls)
       const plansGrid = $("gr-plans-grid");
       if (plansGrid && Array.isArray(j.plans)) {
         plansGrid.innerHTML = j.plans
@@ -253,7 +253,7 @@
         });
       }
 
-      // Render Hot Brokerage PQL Account Graph (Product-Led Sales)
+      // Render Organization Workspace Directory & Team Rollup
       const pBody = $("gr-pql-rows");
       if (pBody) {
         const nextStageMap = {

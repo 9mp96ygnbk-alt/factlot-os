@@ -326,7 +326,7 @@ const PLATFORM_OPERATIONAL_TOOLS: McpToolDef[] = [
   {
     name: "platform_factlot_db_lookup",
     description:
-      "Query the live FactLot public-record database (cre-record-pg, 2.08M parcels / 123,690 Greater Houston) scoped to Owner, PM, Tenant, Broker, or Tax Consultant role.",
+      "Query the live FactLot public-record registry (1,099,275 hosted US commercial parcels across 87 counties / 323,785 TX / 87,717 Harris County HCAD) scoped to Owner, PM, Tenant, Broker, or Tax Consultant role.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1078,7 +1078,7 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
     return c.json({
       name: "FactLot Unified 10-Stakeholder CRE AI Agent",
       description:
-        `Agent-first Commercial Real Estate operating system uniting 2,084,112 AI-cleared US commercial parcels (including 1,099,275 in Texas and 123,690 in Greater Houston), ${allTools.length} MCP tools (${callableCount} REST OpenAPI operations), sender-key Sealed FactLot Packets, and 10-stakeholder CRM/Owner/Tax/Custody workflows.`,
+        `Agent-first Commercial Real Estate operating system uniting 1,099,275 verified US commercial parcels across 87 hosted counties (including 323,785 in Texas across 18 counties and 87,717 in Harris County HCAD), ${allTools.length} MCP tools (${callableCount} REST OpenAPI operations), sender-key Sealed FactLot Packets, and 10-stakeholder CRM/Owner/Tax/Custody workflows.`,
       url: base,
       version: "2.0.0",
       authentication: {
@@ -1220,8 +1220,8 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       `> ${allTools.length} MCP tools (${callableCount} REST OpenAPI operations) over Streamable HTTP MCP (${base}/mcp) and REST (${base}/tools/<name>).`,
       "",
       "## Coverage & Reconciliation",
-      "- US AI-Cleared Commercial Registry: 2,084,112 parcels (46.8M archived raw source rows in BigQuery)",
-      "- Texas Commercial Parcels: 1,099,275 parcels (including 123,690 in Greater Houston / HCAD)",
+      "- US Hosted Commercial Registry: 1,099,275 verified commercial parcels across 87 counties in 13 states + DC",
+      "- Texas Commercial Parcels: 323,785 hosted commercial parcels across 18 Texas counties (including 87,717 in Harris County HCAD and 10,088 in Galveston County)",
       "- Texas Non-Disclosure Note: Public county rolls provide appraised tax values, SF, vintage, and entity owners; private closed sale prices and private executed lease comps are not public record in Texas unless contributed to a firm's opt-in workspace vault.",
       "",
       "## Authentication & Rate Limits",
@@ -1248,7 +1248,7 @@ export function createAiMcpApp(config: AiMcpConfig = {}) {
       name: "FactLot Unified 10-Stakeholder CRE OS MCP Server",
       identifier: "@factlot/mcp-os",
       description:
-        "Agent-first Commercial Real Estate OS MCP server uniting 2.08M public parcels, deterministic underwriting calculators, RFC 6962 custody, and 10-stakeholder operational tools.",
+        "Agent-first Commercial Real Estate OS MCP server uniting 1,099,275 verified US commercial parcels across 87 hosted counties (323,785 TX / 87,717 Harris County HCAD), deterministic underwriting calculators, RFC 6962 custody, and 10-stakeholder operational tools.",
       homepage: "https://factlot.com",
       documentation: "https://factlot.com/llms.txt",
       transports: [

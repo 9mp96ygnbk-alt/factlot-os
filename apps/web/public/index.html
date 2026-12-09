@@ -52,7 +52,7 @@
           <div class="page-kicker">Houston CRE Brokerage Operating System &middot; Deals, Listings, Commissions &amp; Sealed Packets</div>
           <h1 class="page-title" id="broker-hero-title">Bayou Commercial Partners — Deal &amp; Domain OS</h1>
           <p class="page-sub">
-            Your custom-domain public brokerage website, active deal pipeline, annual commission cap calculator, and Draft-First AI review queue — connected to 123,690 Greater Houston commercial parcels.
+            Your custom-domain public brokerage website, active deal pipeline, annual commission cap calculator, and Draft-First AI review queue — connected to 87,717 Harris County (HCAD) and 1,099,275 U.S. verified commercial parcels.
           </p>
         </div>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
@@ -88,18 +88,18 @@
         </div>
         <div class="kpi">
           <div class="kpi-label">Houston Parcel Backbone</div>
-          <div class="kpi-val num" id="kpi-hou-parcels">123,690</div>
-          <div class="kpi-sub">$411.3B value &middot; 5-yr HCAD history</div>
+          <div class="kpi-val num" id="kpi-hou-parcels">87,717</div>
+          <div class="kpi-sub">Harris County (HCAD) &middot; 5-yr roll history</div>
         </div>
       </section>
 
-      <!-- Day-1 Clean-Slate Brokerage Launchpad (Shown automatically for newly onboarded real brokerages) -->
-      <div class="card" id="broker-day1-launchpad" style="display:none;border-color:rgba(52,211,153,0.48);background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(200,162,83,0.06))">
+      <!-- Day-1 Clean-Slate Brokerage Launchpad (Populated and shown by app.js only for newly onboarded real brokerages) -->
+      <div class="card" id="broker-day1-launchpad" hidden style="display:none;border-color:rgba(52,211,153,0.48);background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(200,162,83,0.06))">
         <div class="card-head">
           <div>
-            <span class="tag green" style="margin-bottom:0.35rem;display:inline-block">&#10003; Isolated Cloud SQL Workspace Active &middot; Zero Demo Data</span>
-            <h2 id="day1-launchpad-title">Welcome to Your Live Commercial Brokerage OS</h2>
-            <div class="muted" id="day1-launchpad-sub">Your brokerage workspace is isolated with PostgreSQL 17 Row-Level Security, your completed 2026 TREC Form IABS 1-2 is live, and you are connected directly to 2.69M verified commercial parcels.</div>
+            <span class="tag green" id="day1-launchpad-badge" style="margin-bottom:0.35rem;display:inline-block"></span>
+            <h2 id="day1-launchpad-title"></h2>
+            <div class="muted" id="day1-launchpad-sub"></div>
           </div>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
             <a class="btn btn-secondary btn-sm" id="day1-iabs-link" href="/api/v1/broker/public-site/iabs" target="_blank" rel="noopener">2026 TREC IABS 1-2 &#8599;</a>
@@ -119,7 +119,7 @@
         <div class="card-head">
           <div>
             <h2>FactLot Public-Record Database &mdash; Pull Live Property into Workflow</h2>
-            <div class="muted">Search any commercial parcel across Greater Houston (`cre-record-pg` &middot; 123,690 Houston / 2.69M US parcels) by address, HCAD APN, or entity owner — then launch a <strong>BPO</strong>, <strong>Pipeline Deal</strong>, <strong>Property Page + 4-Page Flyer</strong>, <strong>Sealed Packet</strong>, or <strong>Verified Comp</strong> in 1 click.</div>
+            <div class="muted">Search commercial parcels across Greater Houston (87,717 Harris County HCAD / 323,785 TX / 1,099,275 hosted US commercial parcels across 87 counties) by address, HCAD APN, or entity owner — then launch a <strong>BPO</strong>, <strong>Pipeline Deal</strong>, <strong>Property Page + 4-Page Flyer</strong>, <strong>Sealed Packet</strong>, or <strong>Verified Comp</strong> in 1 click.</div>
           </div>
           <div style="display:flex;gap:0.45rem;align-items:center">
             <span class="tag gold" id="bk-db-count-pill">Live FactLot DB</span>
@@ -979,13 +979,13 @@
     <section class="view" id="view-houston">
       <div class="page-hero">
         <div>
-          <div class="page-kicker">Greater Houston 9-County Commercial Appraisal Backbone</div>
+          <div class="page-kicker">Greater Houston &amp; Texas Commercial Appraisal Backbone</div>
           <h1 class="page-title">Houston Public-Record Intelligence</h1>
           <p class="page-sub">
-            Live search across 123,690 commercial properties (\$411.3B total value) with 5-year HCAD assessment history, taxing jurisdictions, Texas Comptroller commercial tenants, and instant same-county comp benchmarks.
+            Live search across 87,717 Harris County (HCAD) and 10,088 Galveston County commercial properties (part of 323,785 Texas and 1,099,275 U.S. hosted commercial parcels) with 5-year CAD assessment history, taxing jurisdictions, and same-county comp benchmarks.
           </p>
         </div>
-        <span class="tag green">Live GCP Cloud SQL &middot; cre-record-pg</span>
+        <span class="tag green">Live Cited Public Records</span>
       </div>
 
       <div class="card">
@@ -993,14 +993,14 @@
           <div class="field" style="min-width:225px">
             <label>Houston MSA County</label>
             <select id="hou-county">
-              <option value="201">Harris County (77,080 · AI+Human)</option>
-              <option value="339">Montgomery County (14,266 · AI+Human)</option>
-              <option value="039">Brazoria County (9,798 · AI+Human)</option>
-              <option value="157">Fort Bend County (9,078 · Human View)</option>
-              <option value="167">Galveston County (7,867 · AI+Human)</option>
-              <option value="291">Liberty County (2,497 · AI+Human)</option>
-              <option value="071">Chambers County (1,754 · AI+Human)</option>
-              <option value="473">Waller County (1,350 · AI+Human)</option>
+              <option value="201">Harris County (HCAD · 87,717 hosted)</option>
+              <option value="167">Galveston County (GCAD · 10,088 hosted)</option>
+              <option value="339">Montgomery County (MCAD)</option>
+              <option value="039">Brazoria County (BCAD)</option>
+              <option value="157">Fort Bend County (FBCAD)</option>
+              <option value="291">Liberty County</option>
+              <option value="071">Chambers County</option>
+              <option value="473">Waller County</option>
             </select>
           </div>
           <div class="field" style="min-width:165px">
@@ -1361,7 +1361,7 @@
           <div class="card-head">
             <div>
               <h2>Broker Activity Rollup &amp; Live FactLot Database Access</h2>
-              <div class="muted">Real-time snapshot of your Brokerage team's market activity plus direct live queries into FactLot's 123,690-parcel Houston public-record database.</div>
+              <div class="muted">Real-time snapshot of your Brokerage team's market activity plus direct live queries into FactLot's 87,717-parcel Harris County (HCAD) &amp; 1,099,275-parcel national commercial database.</div>
             </div>
             <span class="tag gold">cre-record-pg Live</span>
           </div>
@@ -2032,18 +2032,19 @@
     </section>
 
     <!-- =========================================================
-         VIEW 7: OPEN-CORE GROWTH, DEVELOPER API & PLS COMMAND CENTER
+         VIEW 7: FACTLOT OS WORKSPACE PLANS & DEVELOPER API
          ========================================================= -->
     <section class="view" id="view-growth">
       <div class="page-hero">
         <div>
-          <div class="page-kicker">Open-Core Distribution (Apache 2.0 + FSL 1.1) &middot; Dual Free Funnel &middot; Product-Led Sales</div>
-          <h1 class="page-title">Developer API, Metering &amp; Brokerage Growth Engine</h1>
+          <div class="page-kicker">FactLot OS Workspace Plans &middot; Open-Core (Apache-2.0 + FSL-1.1) &middot; Developer API</div>
+          <h1 class="page-title">Workspace Plans, API Keys &amp; Usage Metering</h1>
           <p class="page-sub">
-            Mint live <code>fl_live_*</code> MCP/A2A keys for Solo Agents and external AI Agents with hard circuit-breaker protection, cluster corporate brokerage signups into Hot PQLs, and launch bespoke firm demos in 1 click.
+            Mint live <code>fl_live_*</code> MCP/A2A keys with hard monthly quota caps and no overage charges, compare FactLot OS Workspace plans, or launch standalone API plans at <a href="https://factlot.com/pricing/" target="_blank" rel="noopener" style="color:var(--gold-bright);text-decoration:underline">factlot.com/pricing</a>.
           </p>
         </div>
         <div style="display:flex;gap:0.55rem;flex-wrap:wrap">
+          <a class="btn btn-secondary" href="https://factlot.com/pricing/" target="_blank" rel="noopener">Standalone API Plans &#8599;</a>
           <a class="btn btn-secondary" href="/.well-known/agent.json" target="_blank">A2A agent.json &#8599;</a>
           <a class="btn btn-gold" href="/openapi.json" target="_blank">OpenAPI 3.1 Spec &#8599;</a>
         </div>
@@ -2051,20 +2052,20 @@
 
       <!-- Growth KPI Strip -->
       <section class="kpis-4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.9rem;margin-bottom:1.1rem">
-        <div class="kpi"><div class="kpi-label">Active API Keys</div><div class="kpi-val gold num" id="gr-kpi-keys">—</div><div class="kpi-sub">SHA-256 hashed · circuit-breaker protected</div></div>
-        <div class="kpi"><div class="kpi-label">Metered MCP Calls</div><div class="kpi-val emerald num" id="gr-kpi-calls">—</div><div class="kpi-sub">73 live MCP &amp; A2A tools · zero runaway margin burn</div></div>
-        <div class="kpi"><div class="kpi-label">Hot Brokerage PQLs</div><div class="kpi-val gold num" id="gr-kpi-pqls">—</div><div class="kpi-sub">Auto-clustered by corporate email domain</div></div>
+        <div class="kpi"><div class="kpi-label">Active API Keys</div><div class="kpi-val gold num" id="gr-kpi-keys">—</div><div class="kpi-sub">SHA-256 hashed · hard quota caps</div></div>
+        <div class="kpi"><div class="kpi-label">Metered MCP Calls</div><div class="kpi-val emerald num" id="gr-kpi-calls">—</div><div class="kpi-sub">63+ live MCP &amp; A2A tools · no overage charges</div></div>
+        <div class="kpi"><div class="kpi-label">Organization Teams</div><div class="kpi-val gold num" id="gr-kpi-pqls">—</div><div class="kpi-sub">Grouped by verified work email domain</div></div>
         <div class="kpi"><div class="kpi-label">Private Briefings</div><div class="kpi-val num" id="gr-kpi-briefings">—</div><div class="kpi-sub">Institutional brokerage &amp; owner requests</div></div>
       </section>
 
-      <!-- Dual Free Funnel & Self-Serve Tiers -->
+      <!-- OS Workspace Plans & Institutional Briefing Tiers -->
       <div class="card">
         <div class="card-head">
           <div>
-            <h2>Self-Serve Dual Free Funnel &amp; Institutional Briefing Tiers</h2>
-            <div class="muted">Open CRE Standard (<code>Apache 2.0</code>) + Fair-Code OS (<code>FSL 1.1</code>) + Proprietary Verified Data &amp; Custody Cloud. Institutional Brokerage transformations are quoted exclusively by private briefing.</div>
+            <h2>FactLot OS Workspace Plans (Multi-Seat CRE OS + Hosted API)</h2>
+            <div class="muted">Core Fact Layer (<code>Apache-2.0 / MIT</code>) + FactLot OS (<code>FSL-1.1</code>) + Hosted Data &amp; Custody Cloud. Need standalone API &amp; MCP access without OS workspaces? See <a href="https://factlot.com/pricing/" target="_blank" rel="noopener" style="color:var(--gold-bright);text-decoration:underline">factlot.com/pricing</a> (same 5,000 Pro and 100,000 Team monthly API/MCP quotas).</div>
           </div>
-          <span class="tag green">Open-Core + Fair-Code</span>
+          <span class="tag green">OS Workspace Plans</span>
         </div>
         <div id="gr-plans-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.7rem"></div>
         <div id="gr-checkout-result" style="display:none;margin-top:0.85rem;padding:0.85rem;border:1px solid rgba(201,168,106,0.55);border-radius:10px;background:var(--surface-2)"></div>
@@ -2076,7 +2077,7 @@
           <div class="card-head">
             <div>
               <h2>Mint Live FactLot MCP / API Key (60-Second Quickstart)</h2>
-              <div class="muted">Corporate work emails automatically cluster into the PQL Account Graph below. Keys are displayed once and stored strictly as SHA-256 hashes.</div>
+              <div class="muted">Keys are displayed once at creation and stored strictly as SHA-256 hashes with hard HTTP 429 quota protection.</div>
             </div>
             <span class="tag gold">x-factlot-api-key</span>
           </div>
@@ -2087,12 +2088,12 @@
             </div>
             <div class="form-row-2">
               <div class="field">
-                <label>Tier &amp; Monthly Circuit Breaker</label>
+                <label>Tier &amp; Monthly Quota Cap</label>
                 <select name="tier">
-                  <option value="free_dev">AI Agent / Developer Free — $0/mo (500 calls/mo)</option>
-                  <option value="free_agent">Starter CRE Agent Free — $0/mo (100 calls/mo)</option>
-                  <option value="solo_pro">FactLot Pro — $49/seat/mo (5,000 calls/mo · Upgrade via Stripe)</option>
-                  <option value="api_pro">FactLot Team &amp; Brokerage — $599/mo (15 seats · 50,000 calls/mo)</option>
+                  <option value="free_dev">AI Agent / Developer Free — $0/mo (500 OS API calls/mo)</option>
+                  <option value="free_agent">Starter CRE Agent Free — $0/mo (100 OS API calls/mo)</option>
+                  <option value="solo_pro">FactLot OS Pro — $49/seat/mo (5,000 API/MCP calls/mo · Stripe)</option>
+                  <option value="api_pro">FactLot OS Team &amp; Brokerage — $599/mo (15 seats · 5 API keys · 100,000 calls/mo)</option>
                 </select>
               </div>
               <div class="field"><label>Firm / Brokerage Name (Optional)</label><input name="firm_name" placeholder="e.g., Stream Commercial Houston" /></div>
@@ -2105,10 +2106,10 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Active API Keys &amp; Real-Time Circuit-Breaker Metering</h2>
-              <div class="muted">Every metered call updates Postgres atomically and trips <code>HTTP 429</code> at quota to guarantee 80%+ gross margins against autonomous agent loops.</div>
+              <h2>Active API Keys &amp; Real-Time Quota Metering</h2>
+              <div class="muted">Every metered call updates Postgres atomically and returns <code>HTTP 429</code> at quota with hard caps and zero surprise overage charges.</div>
             </div>
-            <span class="tag green">Margin Protected</span>
+            <span class="tag green">Hard-Cap Protected</span>
           </div>
           <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
             <table>
@@ -2119,12 +2120,12 @@
         </div>
       </div>
 
-      <!-- Automated 2+ Domain Founder PQL Alerts -->
+      <!-- Multi-User Organization Activity Alerts (Admin Only) -->
       <div class="card" style="border-color:rgba(251,191,36,0.55)">
         <div class="card-head">
           <div>
-            <h2>Automated Founder PQL Alerts &middot; 2+ Same-Domain Free Signups</h2>
-            <div class="muted">Fires automatically whenever 2 or more distinct commercial agents from the same brokerage domain join the Free Tier (plus optional Slack/Discord webhook dispatch).</div>
+            <h2>Team Consolidation Alerts &middot; Multi-User Domain Activity</h2>
+            <div class="muted">Notifies workspace admins when 2 or more team members from the same corporate email domain create individual accounts so they can consolidate into one shared workspace.</div>
           </div>
           <span class="tag warn" id="gr-unread-alerts-pill">Loading alerts...</span>
         </div>
@@ -2133,14 +2134,14 @@
         </div>
       </div>
 
-      <!-- Founder Product-Led Sales (PLS) PQL Account Graph -->
+      <!-- Organization Workspace Directory (Admin Only) -->
       <div class="card" style="border-color:rgba(201,168,106,0.45)">
         <div class="card-head">
           <div>
-            <h2>Founder Product-Led Sales (PLS) &middot; Hot Brokerage PQL Account Graph</h2>
-            <div class="muted">Automatically clusters free Solo Agents by corporate domain. Click <strong>Live Firm Demo &#8599;</strong> to open a bespoke, pre-branded preview of their exact brokerage in 1 second!</div>
+            <h2>Organization Workspace Directory &amp; Team Rollup</h2>
+            <div class="muted">Groups individual team signups by corporate domain and lets admins preview a branded brokerage workspace.</div>
           </div>
-          <span class="tag gold">Negative-CAC Engine</span>
+          <span class="tag gold">Admin Directory</span>
         </div>
         <div style="overflow-x:auto;border:1px solid var(--border);border-radius:10px">
           <table>

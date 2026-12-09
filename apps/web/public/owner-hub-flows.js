@@ -564,7 +564,7 @@
   async function runFactlotDbLookup(role, targetTbodyId, queryInputId, typeSelectId) {
     const tbody = $(targetTbodyId);
     if (!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">Querying live FactLot database (cre-record-pg · 123,690 Houston parcels)...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="muted">Querying live FactLot registry (87,717 Harris County HCAD / 1,099,275 U.S. parcels)...</td></tr>`;
     const q = $(queryInputId)?.value?.trim() || "";
     const type = $(typeSelectId)?.value || "";
     try {

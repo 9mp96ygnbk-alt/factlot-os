@@ -111,7 +111,7 @@ export class ReportInputError extends Error {
 
 /** Where a report request's shape is documented (each kind's arguments are its tool's). */
 export const REPORTS_DOCS =
-  "https://github.com/9mp96ygnbk-alt/factlot/blob/main/docs/reports.md";
+  "https://github.com/factlot/factlot/blob/main/docs/reports.md";
 export const TOOLS_URL = "https://api.factlot.com/v1/tools";
 
 /** "missing" for a required field that was not sent, else the message as given. */

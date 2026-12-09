@@ -460,7 +460,7 @@ export function buildBrokerLlmsTxt(
     `  - XML Sitemap: ${baseUrl}/api/v1/broker/public-site/sitemap.xml?slug=${encodeURIComponent(slug)}`,
     `  - AI Deal Concierge API (POST): ${baseUrl}/api/v1/broker/public-site/concierge`,
     `  - Tour / Inquiry Intake API (POST): ${baseUrl}/api/v1/broker/public-site/inquire`,
-    `  - FactLot MCP Server (73 CRE Tools): ${baseUrl}/mcp`,
+    `  - FactLot MCP Server (63+ CRE Tools): ${baseUrl}/mcp`,
     `  - OpenAPI 3.1 Specification: ${baseUrl}/openapi.json`,
     "",
     `## Active Commercial Real Estate Offerings (${published.length} Published)`,

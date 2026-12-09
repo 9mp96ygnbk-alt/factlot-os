@@ -500,9 +500,9 @@
         </div>
       </div>
       <div class="telemetry">
-        <span class="tele-item"><span class="tele-dot"></span><span id="pill-parcels">123,690 Houston CRE Parcels (1.10M TX &middot; 2.08M US)</span></span>
+        <span class="tele-item"><span class="tele-dot"></span><span id="pill-parcels">87,717 Harris County (HCAD) &middot; 323,785 TX &middot; 1,099,275 US Commercial Parcels</span></span>
         <span class="tele-sep"></span>
-        <span class="tele-item">73 MCP &amp; A2A Tools</span>
+        <span class="tele-item">63+ MCP &amp; A2A Tools</span>
         <span class="tele-sep"></span>
         <span class="tele-item">Per-Org Ed25519 + Merkle Sealed Packets</span>
       </div>
@@ -1019,17 +1019,6 @@
     });
 
     syncLinks();
-
-    fetch("/app?op=stats")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const count = d?.parcels ?? d?.total_parcels ?? d?.stats?.parcels;
-        if (count) {
-          const millions = (Number(count) / 1e6).toFixed(2);
-          document.getElementById("pill-parcels").textContent = `123,690 Houston CRE Parcels (${millions}M Registry)`;
-        }
-      })
-      .catch(() => {});
   </script>
 </body>
 </html>

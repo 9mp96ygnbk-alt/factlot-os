@@ -9,7 +9,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/9mp96ygnbk-alt/factlot.git",
+    "url": "git+https://github.com/factlot/factlot.git",
     "directory": "packages/id"
   },
   "homepage": "https://factlot.com",

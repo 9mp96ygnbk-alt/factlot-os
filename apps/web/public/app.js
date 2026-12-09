@@ -501,11 +501,23 @@ function renderBrokerAdmin(data) {
   const day1Box = $("broker-day1-launchpad");
   if (day1Box) {
     const isEmptyFirm = isRealFirm && (data.deals || []).length === 0 && (data.listings || []).length === 0;
+    day1Box.hidden = !isEmptyFirm;
     day1Box.style.display = isEmptyFirm ? "block" : "none";
     if (isEmptyFirm) {
+      if ($("day1-launchpad-badge")) {
+        $("day1-launchpad-badge").textContent = "✓ Isolated Cloud SQL Workspace Active · Clean Slate";
+      }
       if ($("day1-launchpad-title")) $("day1-launchpad-title").textContent = `Welcome to ${f.name} — Live Commercial Brokerage OS`;
+      if ($("day1-launchpad-sub")) {
+        $("day1-launchpad-sub").textContent =
+          "Your brokerage workspace is isolated with PostgreSQL 17 Row-Level Security, your completed 2026 TREC Form IABS 1-2 is live, and you are connected directly to 1,099,275 verified commercial parcels across 87 hosted U.S. counties.";
+      }
       if ($("day1-iabs-link")) $("day1-iabs-link").href = `/api/v1/broker/public-site/iabs?slug=${encodeURIComponent(orgSlug)}`;
       if ($("day1-listings-link")) $("day1-listings-link").href = `/listings?org=${encodeURIComponent(orgSlug)}`;
+    } else {
+      if ($("day1-launchpad-badge")) $("day1-launchpad-badge").textContent = "";
+      if ($("day1-launchpad-title")) $("day1-launchpad-title").textContent = "";
+      if ($("day1-launchpad-sub")) $("day1-launchpad-sub").textContent = "";
     }
   }
 

@@ -2233,7 +2233,7 @@ export function createBrokerRoutes(opts: {
       offline_seal_verification: "Apache-2.0 open-source @factlot/tools RFC 8785 + RFC 6962 Merkle + Ed25519 verifier runs 100% offline without FactLot servers",
       signing_key_custody: "Per-organization sender Ed25519 keypair isolated in Cloud SQL internal_keystore with FORCE ROW LEVEL SECURITY",
       infrastructure_resilience: "Google Cloud Run (us-east1) + PostgreSQL 17 automated point-in-time backups & TLS 1.3 / HSTS preload",
-      public_pricing_alignment: "$0 Starter Free · $49/seat/mo FactLot Pro · $599/mo Team & Brokerage (15 seats included)",
+      public_pricing_alignment: "$0 Starter Free · $49/seat/mo FactLot OS Pro (5,000 calls/mo) · $599/mo FactLot OS Team & Brokerage (up to 15 seats, 5 API keys, 100,000 calls/mo — aligned with factlot.com/pricing)",
     };
 
     const payload = {

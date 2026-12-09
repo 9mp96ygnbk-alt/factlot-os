@@ -24,4 +24,4 @@ const outcome = runTool("calc_debt_sizing", {
 // { ok: true, result: { value, formula, steps, warnings, provenance } } | { ok: false, error: { error, message, issues } }
 ```
 
-Part of [FactLot](https://github.com/9mp96ygnbk-alt/factlot). License: MIT.
+Part of [FactLot](https://github.com/factlot/factlot). License: MIT.

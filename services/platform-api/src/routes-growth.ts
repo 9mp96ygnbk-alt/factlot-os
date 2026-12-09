@@ -1,12 +1,11 @@
 /**
- * Dual-Funnel Open-Core Growth, API Key Metering, Stripe Billing, PQL Account Graph & Founder Alerts (`/api/v1/growth`).
+ * FactLot OS Workspace Plans, API Key Metering, Stripe Billing & Organization Directory (`/api/v1/growth`).
  *
- * Implements FactLot's Cash-Flow-First Hyper-Scale Architecture:
- *  - Dual Free Tier (Solo CRE Agents + External AI Agents/Developers) with hard HTTP 429 circuit breakers
+ *  - Free Starter & Developer tiers with hard HTTP 429 quota caps
  *  - SHA-256 hashed `fl_live_*` API keys (zero plaintext storage)
- *  - Stripe Checkout, Billing Portal & HMAC-SHA256 verified Webhook for Solo Broker Pro ($149/mo) & Developer API ($49–$199/mo)
- *  - Automatic PQL Account Graphing + Automated Founder Alerts whenever 2+ emails from the same brokerage domain sign up!
- *  - Private Institutional Briefing intake (zero unpublished flagship pricing exposed)
+ *  - Stripe Checkout, Billing Portal & HMAC-SHA256 verified Webhook for OS Pro ($49/seat/mo, 5,000 calls/mo) & OS Team ($599/mo, up to 15 seats, 5 API keys, 100,000 calls/mo)
+ *  - Multi-user domain consolidation alerts & organization workspace rollup
+ *  - Enterprise briefing intake
  */
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
@@ -24,22 +23,22 @@ const CONSUMER_EMAIL_DOMAINS = new Set([
 const TIER_LIMITS: Record<string, number> = {
   free_agent: 100,
   free_dev: 500,
-  solo_pro: 2500,
+  solo_pro: 5000,
   api_starter: 5000,
-  api_pro: 25000,
-  brokerage_flagship: 50000,
-  owner_os: 25000,
+  api_pro: 100000,
+  brokerage_flagship: 100000,
+  owner_os: 100000,
   enterprise_api: 250000,
 };
 
 const STRIPE_PLANS = {
   solo_pro: {
     code: "solo_pro" as const,
-    name: "FactLot Pro",
-    monthly_price_cents: 4900, // $49/seat/mo (aligned with factlot.com)
+    name: "FactLot OS Pro",
+    monthly_price_cents: 4900, // $49/seat/mo (aligned with factlot.com Pro API quota)
     monthly_call_limit: 5000,
     price_env: "STRIPE_PRICE_SOLO_PRO",
-    description: "Unlimited TX parcel lookups, 10-minute BPO & Sealed Packets, white-label PDF/XLSX deliverables, 25 active Deal OS cards, 5,000 MCP/AI calls/mo.",
+    description: "Individual OS workspace + 5,000 monthly API/MCP calls, 10-minute BPO & Sealed Packets, white-label PDF/XLSX deliverables, and 25 active Deal OS cards.",
   },
   api_starter: {
     code: "api_starter" as const,
@@ -47,15 +46,15 @@ const STRIPE_PLANS = {
     monthly_price_cents: 4900, // $49/mo
     monthly_call_limit: 5000,
     price_env: "STRIPE_PRICE_API_STARTER",
-    description: "5,000 monthly hosted MCP & Google A2A operational calls with programmable budget circuit breakers.",
+    description: "5,000 monthly hosted MCP & Google A2A operational calls with hard quota caps (also available standalone at factlot.com/pricing).",
   },
   api_pro: {
     code: "api_pro" as const,
-    name: "FactLot Team & Brokerage",
-    monthly_price_cents: 59900, // $599/mo Team plan (aligned with factlot.com)
-    monthly_call_limit: 50000,
+    name: "FactLot OS Team & Brokerage",
+    monthly_price_cents: 59900, // $599/mo Team plan (aligned with factlot.com Team 100,000 quota)
+    monthly_call_limit: 100000,
     price_env: "STRIPE_PRICE_API_PRO",
-    description: "Up to 15 seats included, custom-domain AI-native brokerage website, full Multi-Tenant RLS Broker Deal OS, commission waterfalls & accounting CSV export, 50,000 MCP/A2A calls/mo.",
+    description: "Up to 15 OS workspace seats + up to 5 API keys, custom-domain AI-native brokerage website, full Multi-Tenant RLS Broker Deal OS, commission waterfalls & accounting CSV export, and 100,000 monthly API/MCP calls.",
   },
 };
 
@@ -370,53 +369,53 @@ export function createGrowthRoutes(opts: {
     const publicPlans = [
       {
         id: "free_agent",
-        name: "FactLot Starter Free",
+        name: "FactLot OS Starter Free",
         audience: "Individual Commercial Agents, Owners & AI Builders",
         price_label: "$0 / month",
         monthly_calls: 500,
         checkout_plan_code: null,
         highlights: [
-          "25 Houston/TX parcel dossiers & 5-yr HCAD rolls/mo + 500 MCP/A2A calls/mo",
-          "10 deterministic underwriting PDFs/mo (@factlot/calc) & offline packet verifier",
-          "3 active Deal OS cards + 1 personal MCP API key with HTTP 429 circuit breaker",
+          "Hosted API free tier (25 registry lookups/day, 60 req/min) + up to 500 OS API/MCP calls/mo",
+          "Deterministic underwriting calculators (@factlot/calc) & offline packet verifier",
+          "3 active Deal OS cards + 1 personal MCP API key with hard HTTP 429 quota cap",
         ],
       },
       {
         id: "solo_pro",
-        name: "FactLot Pro",
-        audience: "Individual Commercial Brokers, Agents & Power Builders",
+        name: "FactLot OS Pro",
+        audience: "Individual Commercial Brokers, Agents & Power Builders (1 Seat · 1 API Key)",
         price_label: "$49 / seat / month",
         monthly_calls: 5000,
         checkout_plan_code: "solo_pro",
         highlights: [
-          "Unlimited TX parcel lookups, multi-factor comps & 10-minute BPO builder",
-          "Sender-key Sealed FactLot Packets, white-label PDF/XLSX & 25 active deals",
-          "5,000 monthly hosted MCP & Google A2A calls via Stripe Checkout",
+          "5,000 monthly hosted API & MCP lookups/calls (aligned with factlot.com/pricing Pro)",
+          "Full multi-year TX appraisal rolls, 10-minute BPO builder & Sender-key Sealed Packets",
+          "White-label PDF/XLSX deliverables & 25 active Deal OS cards via Stripe Checkout",
         ],
       },
       {
         id: "api_pro",
-        name: "FactLot Team & Brokerage",
-        audience: "Commercial Brokerages & Owner-Operators (Up to 15 Seats Included)",
+        name: "FactLot OS Team & Brokerage",
+        audience: "Commercial Brokerages & Owner-Operators (Up to 15 Seats · Up to 5 API Keys)",
         price_label: "$599 / month",
-        monthly_calls: 50000,
+        monthly_calls: 100000,
         checkout_plan_code: "api_pro",
         highlights: [
-          "Up to 15 seats ($49/mo per additional seat) + custom-domain AI-native brokerage site",
-          "Full CRM, Sale + Leasing pipelines, commission waterfalls & accounting CSV export",
-          "50,000 monthly MCP/A2A calls, Rent Roll CSV import & 1-click full workspace export",
+          "Up to 15 OS workspace seats ($49/mo per additional seat) + up to 5 API keys",
+          "100,000 monthly hosted API & MCP calls/lookups (aligned with factlot.com/pricing Team)",
+          "Custom-domain AI-native brokerage site, Sale + Leasing CRM, commission waterfalls & full workspace export",
         ],
       },
       {
         id: "institutional_private",
         name: "Enterprise & Portfolio Custom",
         audience: "Large Regional Brokerages (50+ Seats) & Institutional Funds",
-        price_label: "Private Briefing",
+        price_label: "By Quote",
         monthly_calls: 250000,
         checkout_plan_code: null,
         highlights: [
-          "Dedicated per-organization Ed25519 custody key escrow & SLA attestation",
-          "Yardi / AppFolio / MRI data migration & live launch in under 14 days",
+          "Dedicated per-organization Ed25519 custody key escrow & private deployment",
+          "Yardi / AppFolio / MRI data migration & live brokerage launch",
           "250,000+ monthly operational MCP & A2A calls with custom rate limits",
         ],
       },

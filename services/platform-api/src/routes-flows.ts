@@ -1589,7 +1589,7 @@ export function createFlowRoutes(opts: {
         ok: true,
         role,
         scope_label: scopeNotes[role] ?? "FactLot Live Public-Record Database",
-        source: "cre-record-pg (2.08M national / 123,690 Greater Houston parcels)",
+        source: "FactLot Hosted Public-Record Registry (1,099,275 US / 323,785 TX / 87,717 Harris County commercial parcels)",
         rows: json.result?.rows ?? [],
         total: json.result?.total ?? (json.result?.rows?.length ?? 0),
       });
