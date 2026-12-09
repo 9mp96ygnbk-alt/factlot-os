@@ -34,6 +34,33 @@
         ]
       },
       {
+        "source": "/property.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://tile.openstreetmap.org https://storage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
+        ]
+      },
+      {
+        "source": "/flyer.html",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
+        ]
+      },
+      {
+        "source": "/listings/**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://tile.openstreetmap.org https://storage.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self';"
+          }
+        ]
+      },
+      {
         "source": "/packet.html",
         "headers": [
           { "key": "X-Frame-Options", "value": "DENY" },
@@ -63,7 +90,10 @@
       { "source": "/registry", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/registry/**", "run": { "serviceId": "cre-record-public", "region": "us-east1" } },
       { "source": "/exchange", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
-      { "source": "/exchange/**", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } }
+      { "source": "/exchange/**", "run": { "serviceId": "cre-custody-exchange", "region": "us-east1" } },
+      { "source": "/listings", "destination": "/broker-site.html" },
+      { "source": "/listings/*/flyer", "destination": "/flyer.html" },
+      { "source": "/listings/*", "destination": "/property.html" }
     ]
   }
 }

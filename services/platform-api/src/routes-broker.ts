@@ -39,7 +39,14 @@ import {
   resolveCompletedIabsUrl,
   runBrokerConcierge,
 } from "./broker-seo-ai.ts";
-import { verifyListingAgainstParcel } from "./parcel-registry.ts";
+import { fetchRegistryParcel, verifyListingAgainstParcel } from "./parcel-registry.ts";
+import {
+  buildHydratedListingDraft,
+  enrichBrokerListing,
+  generateFourPageListingFlyerPdf,
+  type EnrichedListingFields,
+  type PropertyPageMode,
+} from "./property-flyer-engine.ts";
 
 /** Pure deterministic commission split calculation respecting annual house cap (0058). */
 export function computeCommissionSplit(input: {
@@ -113,7 +120,7 @@ export interface BrokerAgent {
   created_at: string;
 }
 
-export interface BrokerWebsiteListing {
+export interface BrokerWebsiteListing extends EnrichedListingFields {
   id: string;
   slug: string;
   name: string;
@@ -1238,15 +1245,23 @@ export function createBrokerRoutes(opts: {
     const publishedListings = (ws.listings || []).filter((l) => l.status === "published" && !l.archived_at);
     const verifiedListings = await Promise.all(
       publishedListings.map(async ({ listing_agreement: _la, entered_fields: _ef, archived_at: _aa, retention_until: _ru, ...publicListing }) => {
-        const v = await verifyListingAgainstParcel(publicListing, { allowOfflineFixture: !opts.appPool });
+        const [v, parcelSnap] = await Promise.all([
+          verifyListingAgainstParcel(publicListing, { allowOfflineFixture: !opts.appPool }),
+          publicListing.record_id
+            ? fetchRegistryParcel(publicListing.record_id, { allowOfflineFixture: !opts.appPool })
+            : Promise.resolve(null),
+        ]);
+        const enriched = enrichBrokerListing(publicListing as unknown as Record<string, unknown>, parcelSnap);
         return {
-          ...publicListing,
+          ...enriched,
           parcel_verified: v.parcel_verified,
-          parcel_apn: v.parcel_apn,
+          parcel_apn: v.parcel_apn ?? parcelSnap?.apn ?? null,
+          hcad_latest_roll_dollars: parcelSnap?.latest_total_value ?? null,
+          hcad_latest_tax_year: parcelSnap?.latest_tax_year ?? null,
         };
       }),
     );
-    const jsonLd = buildBrokerJsonLd(firmWithIabs, slug, verifiedListings as BrokerWebsiteListing[], ws.agents || [], baseUrl);
+    const jsonLd = buildBrokerJsonLd(firmWithIabs, slug, verifiedListings as unknown as BrokerWebsiteListing[], ws.agents || [], baseUrl);
     if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
     return c.json({
       ok: true,
@@ -1313,6 +1328,485 @@ export function createBrokerRoutes(opts: {
     };
     if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
     return new Response(html, { status: 200, headers });
+  });
+
+  /** Single-Property Public Dossier (For Lease, For Sale & Flagship Showcase + Live 5-Yr HCAD Roll + JSON-LD). */
+  r.get("/public-site/listings/:ListingSlug", async (c) => {
+    const listingSlug = String(c.req.param("ListingSlug") ?? "").trim().toLowerCase();
+    const { orgId, slug, domainStatus, ws, baseUrl } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
+    const completedIabsUrl = resolveCompletedIabsUrl(ws.firm.trec_iabs_url, slug);
+    const published = (ws.listings || []).filter((l) => l.status === "published" && !l.archived_at);
+    const found = published.find((l) => l.slug.toLowerCase() === listingSlug || l.id.toLowerCase() === listingSlug);
+    if (!found) {
+      return c.json({ ok: false, code: "LISTING_NOT_FOUND", error: `Published listing '${listingSlug}' was not found.` }, 404);
+    }
+
+    await recordAnalyticsEvent(c, {
+      orgId,
+      eventType: "listing_view",
+      path: `/listings/${found.slug}`,
+      listingSlug: found.slug,
+      listingName: found.name,
+      agentId: found.agent_id,
+    });
+
+    const { listing_agreement: _la, entered_fields: _ef, archived_at: _aa, retention_until: _ru, ...publicListing } = found;
+    const [v, parcelSnap] = await Promise.all([
+      verifyListingAgainstParcel(publicListing, { allowOfflineFixture: !opts.appPool }),
+      publicListing.record_id
+        ? fetchRegistryParcel(publicListing.record_id, { allowOfflineFixture: !opts.appPool })
+        : Promise.resolve(null),
+    ]);
+    const enriched = enrichBrokerListing(publicListing as unknown as Record<string, unknown>, parcelSnap);
+
+    const publicAgents = (ws.agents || [])
+      .filter((a) => a.active && a.show_on_website)
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        title: a.title,
+        role: a.role,
+        specialty: a.specialty,
+        license_number: a.license_number,
+        email: a.email,
+        phone: a.phone,
+        photo_url: a.photo_url || null,
+        bio: a.bio,
+      }));
+    const primaryAdvisor =
+      publicAgents.find((a) => a.id === found.agent_id) ??
+      publicAgents[0] ?? {
+        id: found.agent_id,
+        name: found.agent_name,
+        title: "Commercial Advisor",
+        role: "managing_broker",
+        specialty: found.asset_class,
+        license_number: found.agent_license,
+        email: `advisory@${ws.firm.domain}`,
+        phone: ws.firm.phone,
+        photo_url: null,
+        bio: "",
+      };
+    const secondaryAdvisor =
+      (enriched.secondary_agent_id ? publicAgents.find((a) => a.id === enriched.secondary_agent_id) : null) ??
+      publicAgents.find((a) => a.id !== primaryAdvisor.id) ??
+      null;
+
+    const relatedListings = await Promise.all(
+      published
+        .filter((l) => l.id !== found.id)
+        .slice(0, 3)
+        .map(async ({ listing_agreement: _a1, entered_fields: _e1, archived_at: _ar1, retention_until: _rt1, ...rel }) => {
+          const rv = await verifyListingAgainstParcel(rel, { allowOfflineFixture: !opts.appPool });
+          const rSnap = rel.record_id ? await fetchRegistryParcel(rel.record_id, { allowOfflineFixture: !opts.appPool }) : null;
+          return {
+            ...enrichBrokerListing(rel as unknown as Record<string, unknown>, rSnap),
+            parcel_verified: rv.parcel_verified,
+            parcel_apn: rv.parcel_apn ?? rSnap?.apn ?? null,
+          };
+        }),
+    );
+
+    const listingUrl = `${baseUrl}/listings/${encodeURIComponent(found.slug)}`;
+    const flyerPrintUrl = `/flyer.html?slug=${encodeURIComponent(found.slug)}${slug ? `&org=${encodeURIComponent(slug)}` : ""}`;
+    const flyerPdfUrl = `/api/v1/broker/public-site/listings/${encodeURIComponent(found.slug)}/flyer.pdf?slug=${encodeURIComponent(slug)}`;
+    const sealedPacketUrl = enriched.sealed_packet_token
+      ? `/packet.html?t=${encodeURIComponent(enriched.sealed_packet_token)}`
+      : null;
+
+    const propertyJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "RealEstateListing",
+          "@id": `${listingUrl}#listing`,
+          name: found.name,
+          url: listingUrl,
+          description: enriched.tagline || found.description,
+          datePosted: found.published_at || found.created_at,
+          image: `${baseUrl}${found.image}`,
+          additionalProperty: [
+            { "@type": "PropertyValue", name: "PageMode", value: enriched.page_mode },
+            { "@type": "PropertyValue", name: "ListingType", value: found.listing_type },
+            { "@type": "PropertyValue", name: "Submarket", value: found.submarket },
+            { "@type": "PropertyValue", name: "FactLotRecordId", value: found.record_id || "unlinked" },
+            { "@type": "PropertyValue", name: "AskingTermsReported", value: found.price_main },
+          ],
+          broker: {
+            "@type": "RealEstateAgent",
+            name: ws.firm.name,
+            telephone: ws.firm.phone,
+            identifier: ws.firm.trec_broker_license,
+          },
+        },
+        ...(Array.isArray(enriched.faqs) && enriched.faqs.length > 0
+          ? [
+              {
+                "@type": "FAQPage",
+                "@id": `${listingUrl}#faq`,
+                mainEntity: enriched.faqs.map((fq) => ({
+                  "@type": "Question",
+                  name: fq.q,
+                  acceptedAnswer: { "@type": "Answer", text: fq.a },
+                })),
+              },
+            ]
+          : []),
+      ],
+    };
+
+    if (isDemo) c.header("X-Robots-Tag", "noindex, nofollow");
+    return c.json({
+      ok: true,
+      org_id: orgId,
+      org_slug: slug,
+      is_demo: isDemo,
+      domain_status: domainStatus,
+      firm: {
+        ...ws.firm,
+        trec_iabs_url: completedIabsUrl,
+      },
+      listing: {
+        ...enriched,
+        parcel_verified: v.parcel_verified,
+        parcel_apn: v.parcel_apn ?? parcelSnap?.apn ?? null,
+      },
+      parcel_snapshot: parcelSnap,
+      primary_advisor: primaryAdvisor,
+      secondary_advisor: secondaryAdvisor,
+      related_listings: relatedListings,
+      links: {
+        listing_url: listingUrl,
+        listings_directory_url: "/listings",
+        flyer_print_url: flyerPrintUrl,
+        flyer_pdf_url: flyerPdfUrl,
+        iabs_url: `${completedIabsUrl}${completedIabsUrl.includes("?") ? "&" : "?"}agent_id=${encodeURIComponent(primaryAdvisor.id)}`,
+        sealed_packet_url: sealedPacketUrl,
+      },
+      json_ld: propertyJsonLd,
+    });
+  });
+
+  /** Auto-Generated 4-Page CRECO-Style Vector PDF Flyer (or Custom Uploaded OM Override) + Page 4 2026 TREC IABS 1-2. */
+  r.get("/public-site/listings/:ListingSlug/flyer.pdf", async (c) => {
+    const listingSlug = String(c.req.param("ListingSlug") ?? "").trim().toLowerCase();
+    const { orgId, slug, ws } = await resolvePublicSiteState(c);
+    const isDemo = isDemoOrgId(orgId);
+    const found = (ws.listings || []).find(
+      (l) => !l.archived_at && (l.slug.toLowerCase() === listingSlug || l.id.toLowerCase() === listingSlug),
+    );
+    if (!found) {
+      return c.json({ ok: false, code: "LISTING_NOT_FOUND", error: `Listing '${listingSlug}' not found.` }, 404);
+    }
+
+    await recordAnalyticsEvent(c, {
+      orgId,
+      eventType: "om_download",
+      path: `/listings/${found.slug}/flyer.pdf`,
+      listingSlug: found.slug,
+      listingName: found.name,
+      agentId: found.agent_id,
+    });
+
+    if (found.om_pdf_url && c.req.query("generated") !== "1") {
+      return c.redirect(found.om_pdf_url, 302);
+    }
+
+    const parcelSnap = found.record_id
+      ? await fetchRegistryParcel(found.record_id, { allowOfflineFixture: !opts.appPool })
+      : null;
+    const enriched = enrichBrokerListing(found as unknown as Record<string, unknown>, parcelSnap);
+
+    const agents = ws.agents || [];
+    const designated =
+      agents.find((a) => a.role === "managing_broker") ??
+      agents[0] ?? {
+        name: found.agent_name || ws.firm.name,
+        title: "Designated Managing Broker",
+        license_number: ws.firm.trec_broker_license,
+        email: `broker@${ws.firm.domain}`,
+        phone: ws.firm.phone,
+      };
+    const primary =
+      agents.find((a) => a.id === found.agent_id) ?? {
+        name: found.agent_name || designated.name,
+        title: "Listing Advisor",
+        license_number: found.agent_license || ws.firm.trec_broker_license,
+        email: designated.email,
+        phone: ws.firm.phone,
+      };
+    const secondary = enriched.secondary_agent_id
+      ? agents.find((a) => a.id === enriched.secondary_agent_id) ?? null
+      : null;
+
+    const pdfBytes = generateFourPageListingFlyerPdf({
+      listing: enriched,
+      firm: {
+        name: ws.firm.name,
+        domain: ws.firm.domain,
+        trec_broker_license: ws.firm.trec_broker_license,
+        office_address: ws.firm.office_address,
+        phone: ws.firm.phone,
+      },
+      primaryAdvisor: {
+        name: primary.name,
+        title: primary.title,
+        license_number: primary.license_number,
+        email: primary.email,
+        phone: primary.phone || ws.firm.phone,
+      },
+      secondaryAdvisor: secondary
+        ? {
+            name: secondary.name,
+            title: secondary.title,
+            license_number: secondary.license_number,
+            email: secondary.email,
+            phone: secondary.phone || ws.firm.phone,
+          }
+        : null,
+      designatedBroker: {
+        name: designated.name,
+        license_number: designated.license_number,
+        email: designated.email,
+        phone: designated.phone || ws.firm.phone,
+      },
+      parcel: parcelSnap,
+      isDemo,
+    });
+
+    const headers: Record<string, string> = {
+      "content-type": "application/pdf",
+      "content-disposition": `inline; filename="${found.slug}-4page-flyer.pdf"`,
+      "cache-control": "public, max-age=180",
+    };
+    if (isDemo) headers["x-robots-tag"] = "noindex, nofollow";
+    return new Response(pdfBytes as unknown as BodyInit, { status: 200, headers });
+  });
+
+  /**
+   * Bidirectional FactLot OS Deal-Flow Intake from Property Pages & Listings Directory:
+   *  - `tour_request` | `space_inquiry` | `flyer_unlock` | `submit_loi` | `off_market_requirement`
+   *  - Auto-creates/updates CRM Contact + Inbound Lead + Analytics Event, and stages a linked
+   *    Sales or Leasing Kanban Deal for `submit_loi` and `tour_request`!
+   */
+  r.post("/public-site/listings/:ListingSlug/deal-flow", async (c) => {
+    const listingSlug = String(c.req.param("ListingSlug") ?? "").trim().toLowerCase();
+    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    // Honeypot trap
+    if (typeof b.website_url === "string" && b.website_url.trim()) {
+      return c.json({ ok: true, trapped: true }, 200);
+    }
+
+    const name = String(b.name ?? "").trim();
+    const email = String(b.email ?? "").trim();
+    if (!name || !email || !email.includes("@")) {
+      return c.json({ ok: false, error: "Valid name and work email are required." }, 400);
+    }
+
+    const actionKind = (
+      ["tour_request", "space_inquiry", "flyer_unlock", "submit_loi", "off_market_requirement"].includes(String(b.action_kind))
+        ? String(b.action_kind)
+        : "space_inquiry"
+    ) as "tour_request" | "space_inquiry" | "flyer_unlock" | "submit_loi" | "off_market_requirement";
+
+    const { orgId: resolvedPublicOrgId, slug: publicOrgSlug, ws: publicWs } = await resolvePublicSiteState(c);
+    const checkCtx = await resolveWorkspaceContext(c.req.raw, opts.appPool, {
+      kind: "broker",
+      firebaseProjectId: opts.firebaseProjectId,
+      testBypassAuth: opts.testBypassAuth,
+    });
+    const targetOrgId = !checkCtx.isDemo ? checkCtx.orgId : resolvedPublicOrgId;
+    const targetListing =
+      (publicWs.listings || []).find((l) => l.slug.toLowerCase() === listingSlug || l.id.toLowerCase() === listingSlug) ?? null;
+
+    const flyerPrintUrl = targetListing ? `/flyer.html?slug=${encodeURIComponent(targetListing.slug)}&org=${encodeURIComponent(publicOrgSlug)}` : null;
+    const flyerPdfUrl = targetListing
+      ? `/api/v1/broker/public-site/listings/${encodeURIComponent(targetListing.slug)}/flyer.pdf?slug=${encodeURIComponent(publicOrgSlug)}`
+      : null;
+
+    if (isDemoOrgId(targetOrgId) && checkCtx.isDemo && !opts.allowDemoWrites) {
+      return c.json(
+        {
+          ok: false,
+          code: "DEMO_READ_ONLY",
+          error:
+            "Live demo sandbox is read-only — sign in or create a free brokerage workspace to persist CRM contacts, leads, and Kanban deals.",
+          demo_preview:
+            actionKind === "flyer_unlock"
+              ? { unlocked_preview: true, flyer_print_url: flyerPrintUrl, flyer_pdf_url: flyerPdfUrl }
+              : null,
+        },
+        403,
+      );
+    }
+
+    const ws = await loadWorkspaceState(opts.appPool, targetOrgId, "broker", createInitialBrokerWorkspace);
+    if (!Array.isArray(ws.contacts)) ws.contacts = [];
+    if (!Array.isArray(ws.inquiries)) ws.inquiries = [];
+    if (!Array.isArray(ws.deals)) ws.deals = [];
+    if (!Array.isArray(ws.activity)) ws.activity = [];
+
+    const wsListing =
+      (ws.listings || []).find((l) => l.slug.toLowerCase() === listingSlug || l.id.toLowerCase() === listingSlug) ??
+      targetListing;
+    const enrichedListing = wsListing ? enrichBrokerListing(wsListing as unknown as Record<string, unknown>, null) : null;
+    const isSale = wsListing?.listing_type === "for_sale" || String(b.offer_type) === "sale";
+    const company = String(b.company ?? "").trim() || "Private Principal";
+    const phone = String(b.phone ?? "").trim();
+    const spaceCategory = String(b.space_category ?? b.suite ?? "").trim();
+    const useType = String(b.use_type ?? "").trim();
+    const sfNeeded = String(b.sf_needed ?? "").trim();
+    const timeline = String(b.timeline ?? "").trim();
+    const tourDate = String(b.preferred_tour_date ?? "").trim();
+    const rawMsg = String(b.message ?? "").trim();
+
+    const detailParts = [
+      spaceCategory ? `Space: ${spaceCategory}` : "",
+      useType ? `Use: ${useType}` : "",
+      sfNeeded ? `SF: ${sfNeeded}` : "",
+      timeline ? `Timeline: ${timeline}` : "",
+      tourDate ? `Preferred Tour: ${tourDate}` : "",
+      b.offer_price_dollars ? `Offer Price: $${Number(b.offer_price_dollars).toLocaleString("en-US")}` : "",
+      b.asking_rate_psf ? `Proposed Rate: $${Number(b.asking_rate_psf).toFixed(2)}/SF/yr` : "",
+      b.term_months ? `Term: ${Number(b.term_months)} mos` : "",
+      rawMsg,
+    ].filter(Boolean);
+
+    const interestLabel =
+      actionKind === "flyer_unlock"
+        ? "Offering Flyer / OM Unlock"
+        : actionKind === "submit_loi"
+          ? isSale
+            ? "Purchase LOI Submitted"
+            : "Lease Proposal / LOI Submitted"
+          : actionKind === "tour_request"
+            ? "Property Tour Request"
+            : actionKind === "off_market_requirement"
+              ? "Off-Market Requirement"
+              : isSale
+                ? "Investment Acquisition Inquiry"
+                : "Space Leasing Inquiry";
+
+    const assignedAdvisor =
+      (wsListing ? (ws.agents || []).find((a) => a.id === wsListing.agent_id) : null) ?? ws.agents?.[0] ?? null;
+
+    // 1. Upsert CRM Contact
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const followupIso = addDays(todayIso, 2);
+    let crmContact = ws.contacts.find((ct) => ct.email.toLowerCase() === email.toLowerCase());
+    if (crmContact) {
+      crmContact.last_touch_on = todayIso;
+      crmContact.next_followup_on = followupIso;
+      crmContact.notes = `${interestLabel}${wsListing ? ` (${wsListing.name})` : ""}: ${detailParts.join(" · ")}`.slice(0, 500);
+    } else {
+      crmContact = {
+        id: `ct_${Date.now().toString(36)}`,
+        name,
+        title: String(b.title ?? "Principal"),
+        company,
+        role_type: isSale ? "investor_buyer" : "tenant_prospect",
+        email,
+        phone,
+        assigned_agent_id: assignedAdvisor?.id ?? null,
+        assigned_agent_name: assignedAdvisor?.name ?? null,
+        linked_deal_id: null,
+        last_touch_on: todayIso,
+        next_followup_on: followupIso,
+        notes: `${interestLabel}${wsListing ? ` (${wsListing.name})` : ""}: ${detailParts.join(" · ")}`.slice(0, 500),
+        created_at: new Date().toISOString(),
+      };
+      ws.contacts.unshift(crmContact);
+    }
+
+    // 2. Create Inbound Lead
+    const lead: BrokerInboundLead = {
+      id: `ld_${Date.now().toString(36)}`,
+      name,
+      company,
+      email,
+      phone,
+      interest: interestLabel,
+      message: detailParts.join(" · ") || interestLabel,
+      listing_slug: wsListing?.slug ?? (listingSlug !== "directory" ? listingSlug : null),
+      agent_id: assignedAdvisor?.id ?? null,
+      agent_name: assignedAdvisor?.name ?? null,
+      created_at: new Date().toISOString(),
+    };
+    ws.inquiries.unshift(lead);
+
+    // 3. Stage Kanban Deal automatically on Structured LOI or Tour Request
+    let createdDeal: BrokerDealItem | null = null;
+    if (actionKind === "submit_loi" || actionKind === "tour_request" || Boolean(b.auto_stage_deal)) {
+      const parsedSfNum = Number(String(sfNeeded || wsListing?.sf || "0").replace(/[^0-9.]/g, "")) || 0;
+      const offerDollars = Number(b.offer_price_dollars || 0);
+      const ratePsf = Number(b.asking_rate_psf || 0);
+      const termMos = Number(b.term_months || 60);
+      const estVolume = isSale
+        ? Math.max(0, Math.round(offerDollars))
+        : ratePsf > 0 && parsedSfNum > 0
+          ? Math.round(ratePsf * parsedSfNum * (termMos / 12))
+          : 0;
+      const estFee = estVolume > 0 ? Math.round(estVolume * (isSale ? 0.02 : 0.04)) : 0;
+
+      createdDeal = {
+        id: `d_flow_${Date.now().toString(36)}`,
+        title: `${company} — ${wsListing ? wsListing.name : interestLabel}`,
+        submarket: wsListing?.submarket ?? String(b.submarket ?? "Greater Houston"),
+        asset_class: wsListing?.asset_class ?? String(b.asset_class ?? "Commercial"),
+        deal_side: isSale ? "sale_buyer" : "lease_tenant",
+        volume: estVolume,
+        fee: estFee,
+        stage: actionKind === "submit_loi" ? "loi_negotiation" : "touring",
+        record_id: wsListing?.record_id ?? "",
+        trec:
+          actionKind === "submit_loi"
+            ? "Structured Proposal / LOI Received · Deliver IABS 1-2 & Written Rep (§1101.806)"
+            : "Property Tour Scheduled · SB 1968 IABS 1-2 Delivered",
+        iabs_delivered_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+      };
+      ws.deals.unshift(createdDeal);
+      crmContact.linked_deal_id = createdDeal.id;
+    }
+
+    ws.activity.unshift({
+      id: `act_${Date.now().toString(36)}`,
+      time: new Date().toISOString().slice(11, 16) + " UTC",
+      action_text: `${interestLabel} on ${wsListing?.name ?? "Listings Directory"} from ${name} (${company})${createdDeal ? ` -> staged in Kanban (${createdDeal.stage})` : ""}`,
+      badge: actionKind === "submit_loi" ? "LOI -> Kanban" : actionKind === "flyer_unlock" ? "Flyer Unlock" : "Property Lead",
+      badge_class: actionKind === "submit_loi" ? "gold" : "green",
+    });
+
+    await saveWorkspaceState(opts.appPool, targetOrgId, "broker", ws);
+    await recordAnalyticsEvent(c, {
+      orgId: targetOrgId,
+      eventType: actionKind === "flyer_unlock" ? "om_download" : "lead_submit",
+      path: wsListing ? `/listings/${wsListing.slug}` : "/listings",
+      listingSlug: wsListing?.slug ?? null,
+      listingName: wsListing?.name ?? null,
+      agentId: assignedAdvisor?.id ?? null,
+    });
+
+    return c.json(
+      {
+        ok: true,
+        action_kind: actionKind,
+        lead,
+        crm_contact: crmContact,
+        deal: createdDeal,
+        unlocked_flyer: {
+          flyer_print_url: wsListing ? `/flyer.html?slug=${encodeURIComponent(wsListing.slug)}` : flyerPrintUrl,
+          flyer_pdf_url: wsListing
+            ? `/api/v1/broker/public-site/listings/${encodeURIComponent(wsListing.slug)}/flyer.pdf`
+            : flyerPdfUrl,
+        },
+        sealed_packet_url: enrichedListing?.sealed_packet_token
+          ? `/packet.html?t=${encodeURIComponent(enrichedListing.sealed_packet_token)}`
+          : null,
+      },
+      201,
+    );
   });
 
   /** Privacy-safe visitor & AI-agent event beacon (pageviews, listing opens, OM downloads). */
@@ -1711,7 +2205,8 @@ export function createBrokerRoutes(opts: {
     const activeListings = await Promise.all(
       rawActiveListings.map(async (l) => {
         const v = await verifyListingAgainstParcel(l, { allowOfflineFixture: !opts.appPool });
-        return { ...l, parcel_verified: v.parcel_verified, parcel_apn: v.parcel_apn };
+        const enriched = enrichBrokerListing(l as unknown as Record<string, unknown>, null) as unknown as BrokerWebsiteListing;
+        return { ...enriched, parcel_verified: v.parcel_verified, parcel_apn: v.parcel_apn };
       }),
     );
     const activeInquiries = (ws.inquiries || []).filter((x) => !x.archived_at);
@@ -2079,15 +2574,91 @@ export function createBrokerRoutes(opts: {
       created_at: new Date().toISOString(),
     };
     ws.deals.unshift(deal);
+
+    // Upstream OS Backbone Loop: Auto-provision a linked Draft Property Page & 4-Page Flyer from accepted Owner Mandate!
+    const existingListing = (ws.listings || []).find(
+      (l) => !l.archived_at && ((deal.record_id && l.record_id === deal.record_id) || l.linked_deal_id === deal.id),
+    );
+    let draftListing: BrokerWebsiteListing | null = existingListing ?? null;
+    if (!draftListing) {
+      const parcelSnap = deal.record_id
+        ? await fetchRegistryParcel(deal.record_id, { allowOfflineFixture: !opts.appPool })
+        : null;
+      const isLeaseMandate = (deal.deal_side ?? "").startsWith("lease");
+      const hydrated = buildHydratedListingDraft(
+        {
+          name: title,
+          submarket: deal.submarket,
+          asset_class: deal.asset_class.toLowerCase(),
+          listing_type: isLeaseMandate ? "for_lease" : "for_sale",
+          page_mode: isLeaseMandate ? "for_lease" : "for_sale",
+          record_id: deal.record_id,
+          price_main: !isLeaseMandate && volume > 0 ? `$${volume.toLocaleString("en-US")}` : "Contact Advisor for Terms",
+        },
+        parcelSnap,
+      ).hydrated;
+      const leadAgent = ws.agents[0];
+      draftListing = {
+        id: `lst_mnd_${Date.now().toString(36)}`,
+        slug: `${slugify(title)}-${Date.now().toString(36).slice(-3)}`,
+        name: title,
+        submarket: deal.submarket,
+        address: String(hydrated.address || `${deal.submarket} · Houston, TX`),
+        asset_class: (["industrial", "office", "retail"].includes(deal.asset_class.toLowerCase())
+          ? deal.asset_class.toLowerCase()
+          : "industrial") as "industrial" | "office" | "retail",
+        listing_type: isLeaseMandate ? "for_lease" : "for_sale",
+        page_mode: isLeaseMandate ? "for_lease" : "for_sale",
+        flyer_email_gated: !isLeaseMandate,
+        badge: isLeaseMandate ? `For Lease · ${deal.asset_class}` : `Investment Sale · ${deal.asset_class}`,
+        price_main: String(hydrated.price_main),
+        price_sub: isLeaseMandate
+          ? "Owner Mandate Accepted · Landlord's Exclusive Broker"
+          : "Owner Mandate Accepted · Seller's Exclusive Broker",
+        sf: String(hydrated.sf || ""),
+        spec2_val: String(hydrated.spec2_val || ""),
+        spec2_lbl: String(hydrated.spec2_lbl || ""),
+        spec3_val: String(hydrated.spec3_val || ""),
+        spec3_lbl: String(hydrated.spec3_lbl || ""),
+        record_id: deal.record_id,
+        image: defaultListingImage(
+          (["industrial", "office", "retail"].includes(deal.asset_class.toLowerCase())
+            ? deal.asset_class.toLowerCase()
+            : "industrial") as "industrial" | "office" | "retail",
+          isLeaseMandate ? "for_lease" : "for_sale",
+        ),
+        description: String(hydrated.description || ""),
+        agent_id: leadAgent?.id ?? "ag_1",
+        agent_name: leadAgent?.name ?? ws.firm.name,
+        agent_license: leadAgent?.license_number ?? ws.firm.trec_broker_license,
+        linked_deal_id: deal.id,
+        listing_agreement: {
+          signed: true,
+          starts_on: deal.representation_agreement?.starts_on ?? new Date().toISOString().slice(0, 10),
+          expires_on: deal.representation_agreement?.expires_on ?? null,
+        },
+        highlights: hydrated.highlights,
+        strong_fits: hydrated.strong_fits,
+        suites: hydrated.suites,
+        demographics: hydrated.demographics,
+        nearby_anchors: hydrated.nearby_anchors,
+        faqs: hydrated.faqs,
+        status: "draft",
+        published_at: null,
+        created_at: new Date().toISOString(),
+      };
+      ws.listings.unshift(draftListing);
+    }
+
     ws.activity.unshift({
       id: `act_${Date.now().toString(36)}`,
       time: new Date().toISOString().slice(11, 16) + " UTC",
-      action_text: `Accepted Owner listing agreement into Deal Pipeline: ${deal.title}`,
+      action_text: `Accepted Owner listing agreement into Deal Pipeline & staged Draft Property Page: ${deal.title}`,
       badge: "Agreement Accepted",
       badge_class: "green",
     });
     await saveWorkspaceState(opts.appPool, ctx.orgId, "broker", ws);
-    return c.json({ ok: true, deal, mandate_id: id }, 201);
+    return c.json({ ok: true, deal, draft_listing: draftListing, mandate_id: id }, 201);
   });
 
   /** Convert an Inbound Website Lead into a persisted Deal in Broker Kanban (zero invented volume/fee/parcel!). */
@@ -2627,6 +3198,36 @@ export function createBrokerRoutes(opts: {
     return c.json({ ok: true, firm: ws.firm });
   });
 
+  /** 1-Click CMS Auto-Hydration from Live HCAD Parcel Snapshot + Greater Houston Submarket Intelligence. */
+  r.post("/workspace/listings/hydrate", async (c) => {
+    const { ctx } = await loadBrokerWs(c);
+    const readCheck = guardWorkspaceRead(ctx, {
+      allowedRoles: ["broker", "agent", "assistant"],
+      surfaceLabel: "Listing HCAD & Submarket Hydration",
+    });
+    if (!readCheck.ok) return c.json(readCheck.body, readCheck.status);
+
+    const b = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const recordId = String(b.record_id ?? "").trim();
+    const parcelSnap = recordId
+      ? await fetchRegistryParcel(recordId, { allowOfflineFixture: !opts.appPool })
+      : null;
+    const out = buildHydratedListingDraft(
+      {
+        name: typeof b.name === "string" ? b.name : undefined,
+        address: typeof b.address === "string" ? b.address : undefined,
+        submarket: typeof b.submarket === "string" ? b.submarket : undefined,
+        asset_class: typeof b.asset_class === "string" ? b.asset_class : undefined,
+        listing_type: typeof b.listing_type === "string" ? b.listing_type : undefined,
+        page_mode: typeof b.page_mode === "string" ? b.page_mode : undefined,
+        record_id: recordId || undefined,
+        price_main: typeof b.price_main === "string" ? b.price_main : undefined,
+      },
+      parcelSnap,
+    );
+    return c.json({ ok: true, ...out });
+  });
+
   /**
    * Add a commercial property listing (F1 & F2 Fix):
    *  - ZERO invented defaults ("50,000 SF", "32' Clear", "par_GKAQ9YCGEMN95", or "Verified" stamps on user-typed pricing!)
@@ -2753,6 +3354,48 @@ export function createBrokerRoutes(opts: {
         override_reason: overrideReason,
       },
       entered_fields: enteredFields,
+      ...(b.page_mode === "flagship" || b.page_mode === "for_sale" || b.page_mode === "for_lease"
+        ? { page_mode: b.page_mode as PropertyPageMode }
+        : {}),
+      ...(typeof b.flyer_email_gated === "boolean" ? { flyer_email_gated: b.flyer_email_gated } : {}),
+      ...(typeof b.banner_strip === "string" && b.banner_strip.trim() ? { banner_strip: b.banner_strip.trim() } : {}),
+      ...(typeof b.tagline === "string" && b.tagline.trim() ? { tagline: b.tagline.trim() } : {}),
+      ...(typeof b.lot_acres === "number" && b.lot_acres > 0 ? { lot_acres: b.lot_acres } : {}),
+      ...(typeof b.year_built_num === "number" && b.year_built_num > 1800 ? { year_built_num: b.year_built_num } : {}),
+      ...(typeof b.clear_height === "string" && b.clear_height.trim() ? { clear_height: b.clear_height.trim() } : {}),
+      ...(typeof b.dock_doors === "string" && b.dock_doors.trim() ? { dock_doors: b.dock_doors.trim() } : {}),
+      ...(typeof b.parking_ratio === "string" && b.parking_ratio.trim() ? { parking_ratio: b.parking_ratio.trim() } : {}),
+      ...(typeof b.traffic_vpd === "string" && b.traffic_vpd.trim() ? { traffic_vpd: b.traffic_vpd.trim() } : {}),
+      ...(typeof b.zoning_or_restrictions === "string" && b.zoning_or_restrictions.trim()
+        ? { zoning_or_restrictions: b.zoning_or_restrictions.trim() }
+        : {}),
+      ...(typeof b.secondary_agent_id === "string" && b.secondary_agent_id.trim()
+        ? { secondary_agent_id: b.secondary_agent_id.trim() }
+        : {}),
+      ...(typeof b.linked_deal_id === "string" && b.linked_deal_id.trim()
+        ? { linked_deal_id: b.linked_deal_id.trim() }
+        : {}),
+      ...(typeof b.sealed_packet_token === "string" && b.sealed_packet_token.trim()
+        ? { sealed_packet_token: b.sealed_packet_token.trim() }
+        : {}),
+      ...(Array.isArray(b.highlights) ? { highlights: b.highlights.map(String).filter(Boolean) } : {}),
+      ...(Array.isArray(b.strong_fits) ? { strong_fits: b.strong_fits.map(String).filter(Boolean) } : {}),
+      ...(Array.isArray(b.gallery) ? { gallery: b.gallery as BrokerWebsiteListing["gallery"] } : {}),
+      ...(Array.isArray(b.suites) ? { suites: b.suites as BrokerWebsiteListing["suites"] } : {}),
+      ...(b.investment_metrics && typeof b.investment_metrics === "object"
+        ? { investment_metrics: b.investment_metrics as BrokerWebsiteListing["investment_metrics"] }
+        : {}),
+      ...(Array.isArray(b.flagship_components)
+        ? { flagship_components: b.flagship_components as BrokerWebsiteListing["flagship_components"] }
+        : {}),
+      ...(Array.isArray(b.why_cards) ? { why_cards: b.why_cards as BrokerWebsiteListing["why_cards"] } : {}),
+      ...(b.demographics && typeof b.demographics === "object"
+        ? { demographics: b.demographics as BrokerWebsiteListing["demographics"] }
+        : {}),
+      ...(Array.isArray(b.nearby_anchors)
+        ? { nearby_anchors: b.nearby_anchors as BrokerWebsiteListing["nearby_anchors"] }
+        : {}),
+      ...(Array.isArray(b.faqs) ? { faqs: b.faqs as BrokerWebsiteListing["faqs"] } : {}),
       status: requestedStatus,
       published_at: requestedStatus === "published" ? new Date().toISOString() : null,
       created_at: new Date().toISOString(),
@@ -2855,6 +3498,44 @@ export function createBrokerRoutes(opts: {
     if (typeof b.om_pdf_url === "string" && (b.om_pdf_url.startsWith("/api/v1/media/") || b.om_pdf_url.startsWith("https://"))) {
       item.om_pdf_url = b.om_pdf_url.trim();
     }
+    if (b.asset_class && ["industrial", "office", "retail"].includes(String(b.asset_class))) {
+      item.asset_class = String(b.asset_class) as "industrial" | "office" | "retail";
+    }
+    if (b.listing_type === "for_sale" || b.listing_type === "for_lease") {
+      item.listing_type = b.listing_type;
+    }
+    if (b.page_mode === "flagship" || b.page_mode === "for_sale" || b.page_mode === "for_lease") {
+      item.page_mode = b.page_mode;
+    }
+    if (typeof b.flyer_email_gated === "boolean") item.flyer_email_gated = b.flyer_email_gated;
+    if (typeof b.banner_strip === "string") item.banner_strip = b.banner_strip.trim() || null;
+    if (typeof b.tagline === "string") item.tagline = b.tagline.trim() || null;
+    if (typeof b.lot_acres === "number") item.lot_acres = b.lot_acres > 0 ? b.lot_acres : null;
+    if (typeof b.year_built_num === "number") item.year_built_num = b.year_built_num > 1800 ? b.year_built_num : null;
+    if (typeof b.clear_height === "string") item.clear_height = b.clear_height.trim() || null;
+    if (typeof b.dock_doors === "string") item.dock_doors = b.dock_doors.trim() || null;
+    if (typeof b.parking_ratio === "string") item.parking_ratio = b.parking_ratio.trim() || null;
+    if (typeof b.traffic_vpd === "string") item.traffic_vpd = b.traffic_vpd.trim() || null;
+    if (typeof b.zoning_or_restrictions === "string") item.zoning_or_restrictions = b.zoning_or_restrictions.trim() || null;
+    if (typeof b.secondary_agent_id === "string") item.secondary_agent_id = b.secondary_agent_id.trim() || null;
+    if (typeof b.linked_deal_id === "string") item.linked_deal_id = b.linked_deal_id.trim() || null;
+    if (typeof b.sealed_packet_token === "string") item.sealed_packet_token = b.sealed_packet_token.trim() || null;
+    if (Array.isArray(b.highlights)) item.highlights = b.highlights.map(String).filter(Boolean);
+    if (Array.isArray(b.strong_fits)) item.strong_fits = b.strong_fits.map(String).filter(Boolean);
+    if (Array.isArray(b.gallery)) item.gallery = b.gallery as BrokerWebsiteListing["gallery"];
+    if (Array.isArray(b.suites)) item.suites = b.suites as BrokerWebsiteListing["suites"];
+    if (b.investment_metrics && typeof b.investment_metrics === "object") {
+      item.investment_metrics = b.investment_metrics as BrokerWebsiteListing["investment_metrics"];
+    }
+    if (Array.isArray(b.flagship_components)) {
+      item.flagship_components = b.flagship_components as BrokerWebsiteListing["flagship_components"];
+    }
+    if (Array.isArray(b.why_cards)) item.why_cards = b.why_cards as BrokerWebsiteListing["why_cards"];
+    if (b.demographics && typeof b.demographics === "object") {
+      item.demographics = b.demographics as BrokerWebsiteListing["demographics"];
+    }
+    if (Array.isArray(b.nearby_anchors)) item.nearby_anchors = b.nearby_anchors as BrokerWebsiteListing["nearby_anchors"];
+    if (Array.isArray(b.faqs)) item.faqs = b.faqs as BrokerWebsiteListing["faqs"];
     if (typeof b.agent_id === "string") {
       const ag = ws.agents.find((a) => a.id === b.agent_id);
       if (ag) {

@@ -536,13 +536,19 @@ syncStudioBranding();
           const toggleBtn = isLive
             ? `<button class="btn btn-secondary btn-sm" data-toggle-listing="${esc(l.id)}" data-next-status="draft">Unpublish</button>`
             : `<button class="btn btn-emerald btn-sm" data-toggle-listing="${esc(l.id)}" data-next-status="published">Publish Live</button>`;
+          const modeTag =
+            l.page_mode === "flagship"
+              ? `<span class="tag gold" style="font-size:0.63rem">★ Flagship</span>`
+              : l.listing_type === "for_sale"
+                ? `<span class="tag" style="font-size:0.63rem">For Sale</span>`
+                : `<span class="tag" style="font-size:0.63rem">For Lease</span>`;
           return `
             <tr>
               <td>
                 <div class="listing-cell">
                   <img class="listing-thumb" src="${esc(l.image)}" alt="${esc(l.name)}" />
                   <div>
-                    <strong>${esc(l.name)}</strong><br />
+                    <strong>${esc(l.name)}</strong> ${modeTag}<br />
                     <span class="muted" style="font-size:0.75rem">${esc(l.submarket)} &middot; <code>${esc(l.record_id)}</code>${l.parcel_verified !== false ? ' <span style="color:#34d399" title="Matched to County Appraisal Roll">&#10003;</span>' : ""}</span>
                   </div>
                 </div>
@@ -561,7 +567,10 @@ syncStudioBranding();
               </td>
               <td>${statusPill}</td>
               <td>
-                <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+                <div style="display:flex;gap:0.35rem;flex-wrap:wrap">
+                  <a class="btn btn-gold btn-sm" href="/listings/${encodeURIComponent(l.slug)}" target="_blank">Page &#8599;</a>
+                  <a class="btn btn-secondary btn-sm" href="/flyer.html?slug=${encodeURIComponent(l.slug)}" target="_blank">Flyer &#8599;</a>
+                  <button class="btn btn-secondary btn-sm" type="button" data-edit-listing="${esc(l.id)}">Edit</button>
                   ${toggleBtn}
                   <button class="btn btn-rose btn-sm" data-del-listing="${esc(l.id)}">Delete</button>
                 </div>
@@ -609,6 +618,44 @@ syncStudioBranding();
         } else {
           showToast(j.error || "Live demo is read-only — sign in to archive website listings.");
         }
+      });
+    });
+
+    lBody.querySelectorAll("[data-edit-listing]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const l = (brokerWorkspace?.listings || []).find((x) => x.id === btn.dataset.editListing);
+        if (!l) return;
+        if ($("listing-modal-title")) $("listing-modal-title").textContent = `Edit Property Page & Flyer — ${l.name}`;
+        if ($("listing-edit-id")) $("listing-edit-id").value = l.id;
+        if ($("lst-in-name")) $("lst-in-name").value = l.name || "";
+        if ($("lst-in-submarket")) $("lst-in-submarket").value = l.submarket || "";
+        if ($("lst-in-pagemode")) $("lst-in-pagemode").value = l.page_mode || (l.listing_type === "for_sale" ? "for_sale" : "for_lease");
+        if ($("lst-in-address")) $("lst-in-address").value = l.address || "";
+        if ($("lst-in-record")) $("lst-in-record").value = l.record_id || "";
+        if ($("lst-in-class")) $("lst-in-class").value = l.asset_class || "industrial";
+        if ($("lst-in-type")) $("lst-in-type").value = l.listing_type || "for_lease";
+        if ($("lst-in-sf")) $("lst-in-sf").value = l.sf || "";
+        if ($("lst-in-price")) $("lst-in-price").value = l.price_main || "";
+        if ($("lst-in-pricesub")) $("lst-in-pricesub").value = l.price_sub || "";
+        if ($("lst-in-spec2")) $("lst-in-spec2").value = l.spec2_val || "";
+        if ($("lst-in-spec3")) $("lst-in-spec3").value = l.spec3_val || "";
+        if ($("listing-agent-select")) $("listing-agent-select").value = l.agent_id || "";
+        if ($("lst-in-banner")) $("lst-in-banner").value = l.banner_strip || "";
+        if ($("lst-in-pkt")) $("lst-in-pkt").value = l.sealed_packet_token || "";
+        if ($("lst-in-gated")) $("lst-in-gated").checked = Boolean(l.flyer_email_gated);
+        if ($("lst-in-highlights")) $("lst-in-highlights").value = Array.isArray(l.highlights) ? l.highlights.join("\n") : "";
+        if ($("lst-in-suites")) {
+          $("lst-in-suites").value = Array.isArray(l.suites)
+            ? l.suites.map((s) => `${s.suite} | ${s.sf} | ${s.rate_label} | ${s.space_type} · ${s.availability}`).join("\n")
+            : "";
+        }
+        const descEl = document.querySelector('#add-listing-form textarea[name="description"]');
+        if (descEl) descEl.value = l.description || "";
+        const imgSel = document.querySelector('#add-listing-form select[name="image"]');
+        if (imgSel && l.image) imgSel.value = l.image;
+        const stSel = document.querySelector('#add-listing-form select[name="status"]');
+        if (stSel && l.status) stSel.value = l.status;
+        $("add-listing-modal")?.classList.add("open");
       });
     });
   }
@@ -965,9 +1012,56 @@ $("btn-jump-admin")?.addEventListener("click", () => {
 });
 ["btn-quick-add-listing", "btn-open-listing-modal", "btn-open-listing-modal-2"].forEach((id) => {
   $(id)?.addEventListener("click", () => {
+    $("add-listing-form")?.reset();
+    if ($("listing-edit-id")) $("listing-edit-id").value = "";
+    if ($("listing-modal-title")) $("listing-modal-title").textContent = "Property Page & 4-Page Flyer CMS Builder";
     if ($("listing-form-err")) $("listing-form-err").style.display = "none";
+    window.__lastHydratedListingDraft = null;
     $("add-listing-modal").classList.add("open");
   });
+});
+
+$("btn-hydrate-listing")?.addEventListener("click", async () => {
+  const r = await fetch("/api/v1/broker/workspace/listings/hydrate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: $("lst-in-name")?.value,
+      address: $("lst-in-address")?.value,
+      submarket: $("lst-in-submarket")?.value,
+      asset_class: $("lst-in-class")?.value,
+      listing_type: $("lst-in-type")?.value,
+      page_mode: $("lst-in-pagemode")?.value,
+      record_id: $("lst-in-record")?.value,
+      price_main: $("lst-in-price")?.value,
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) {
+    showToast(j.error || "Unable to hydrate listing from HCAD.");
+    return;
+  }
+  const h = j.hydrated || {};
+  window.__lastHydratedListingDraft = h;
+  if (h.name && !$("lst-in-name").value) $("lst-in-name").value = h.name;
+  if (h.address) $("lst-in-address").value = h.address;
+  if (h.sf) $("lst-in-sf").value = h.sf;
+  if (h.spec2_val) $("lst-in-spec2").value = h.spec2_val;
+  if (h.spec3_val) $("lst-in-spec3").value = h.spec3_val;
+  if (h.banner_strip) $("lst-in-banner").value = h.banner_strip;
+  if (Array.isArray(h.highlights)) $("lst-in-highlights").value = h.highlights.join("\n");
+  if (Array.isArray(h.suites)) {
+    $("lst-in-suites").value = h.suites
+      .map((s) => `${s.suite} | ${s.sf} | ${s.rate_label} | ${s.space_type} · ${s.availability}`)
+      .join("\n");
+  }
+  const descEl = document.querySelector('#add-listing-form textarea[name="description"]');
+  if (descEl && h.description) descEl.value = h.description;
+  showToast(
+    j.parcel_matched
+      ? `✓ Hydrated HCAD roll (${h.building_sf_num?.toLocaleString() || ""} SF · ${h.lot_acres || ""} ac) + 1/3/5-Mi demographics & flyer schedule!`
+      : "✓ Hydrated Houston submarket 1/3/5-Mi demographics, corridors, highlights & flyer schedule!",
+  );
 });
 ["btn-close-listing-modal", "btn-cancel-listing"].forEach((id) => {
   $(id)?.addEventListener("click", () => $("add-listing-modal").classList.remove("open"));
@@ -995,31 +1089,68 @@ $("btn-refresh-admin")?.addEventListener("click", async () => {
 $("add-listing-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
+  const editId = String(fd.get("edit_listing_id") || "").trim();
   const errEl = $("listing-form-err");
   if (errEl) errEl.style.display = "none";
-  const r = await fetch("/api/v1/broker/workspace/listings", {
-    method: "POST",
+
+  const rawHighlights = String(fd.get("highlights_text") || "")
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const rawSuites = String(fd.get("suites_text") || "")
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [suite, sfStr, rateLabel, useAvail] = line.split("|").map((p) => (p || "").trim());
+      return {
+        suite: suite || "Available Suite",
+        sf: Number(String(sfStr || "0").replace(/[^0-9.]/g, "")) || 0,
+        rate_label: rateLabel || String(fd.get("price_main") || "Call for Terms"),
+        space_type: useAvail || "Commercial Space",
+        availability: "Immediate",
+        status: "available",
+      };
+    });
+  const hyd = window.__lastHydratedListingDraft || {};
+  const payload = {
+    name: fd.get("name"),
+    submarket: fd.get("submarket"),
+    address: fd.get("address"),
+    record_id: fd.get("record_id"),
+    asset_class: fd.get("asset_class"),
+    listing_type: fd.get("listing_type"),
+    page_mode: fd.get("page_mode"),
+    flyer_email_gated: fd.get("flyer_email_gated") === "on",
+    banner_strip: fd.get("banner_strip") || undefined,
+    sealed_packet_token: fd.get("sealed_packet_token") || undefined,
+    sf: fd.get("sf"),
+    price_main: fd.get("price_main"),
+    price_sub: fd.get("price_sub"),
+    spec2_val: fd.get("spec2_val"),
+    spec3_val: fd.get("spec3_val"),
+    agent_id: fd.get("agent_id"),
+    image: fd.get("uploaded_image_url") || fd.get("image"),
+    om_pdf_url: fd.get("om_pdf_url") || null,
+    status: fd.get("status"),
+    listing_agreement_signed: fd.get("listing_agreement_signed") === "on",
+    listing_agreement_expires_on: fd.get("listing_agreement_expires_on") || null,
+    description: fd.get("description"),
+    ...(rawHighlights.length ? { highlights: rawHighlights } : {}),
+    ...(rawSuites.length ? { suites: rawSuites } : {}),
+    ...(hyd.demographics ? { demographics: hyd.demographics } : {}),
+    ...(hyd.nearby_anchors ? { nearby_anchors: hyd.nearby_anchors } : {}),
+    ...(hyd.flagship_components && fd.get("page_mode") === "flagship" ? { flagship_components: hyd.flagship_components } : {}),
+    ...(hyd.faqs ? { faqs: hyd.faqs } : {}),
+  };
+
+  const url = editId
+    ? `/api/v1/broker/workspace/listings/${encodeURIComponent(editId)}`
+    : "/api/v1/broker/workspace/listings";
+  const r = await fetch(url, {
+    method: editId ? "PATCH" : "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      name: fd.get("name"),
-      submarket: fd.get("submarket"),
-      address: fd.get("address"),
-      record_id: fd.get("record_id"),
-      asset_class: fd.get("asset_class"),
-      listing_type: fd.get("listing_type"),
-      sf: fd.get("sf"),
-      price_main: fd.get("price_main"),
-      price_sub: fd.get("price_sub"),
-      spec2_val: fd.get("spec2_val"),
-      spec3_val: fd.get("spec3_val"),
-      agent_id: fd.get("agent_id"),
-      image: fd.get("uploaded_image_url") || fd.get("image"),
-      om_pdf_url: fd.get("om_pdf_url") || null,
-      status: fd.get("status"),
-      listing_agreement_signed: fd.get("listing_agreement_signed") === "on",
-      listing_agreement_expires_on: fd.get("listing_agreement_expires_on") || null,
-      description: fd.get("description"),
-    }),
+    body: JSON.stringify(payload),
   });
   const j = await r.json();
   if (!r.ok || !j.ok) {

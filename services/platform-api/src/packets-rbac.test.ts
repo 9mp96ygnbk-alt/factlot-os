@@ -1245,4 +1245,79 @@ describe("7. Security Review (#1–#10), Fetch-Agent Packet SSR, Per-Org Sender 
     const res = await demoApp.request("http://localhost/api/v1/does-not-exist");
     assert.equal(res.status, 404);
   });
+
+  it("serves CRECO-style Flagship/Lease/Sale property dossiers, 4-page vector PDF flyers, HCAD hydration, and bidirectional deal flow", async () => {
+    const flagRes = await demoApp.request("http://localhost/api/v1/broker/public-site/listings/town-country-retail-pavilion");
+    assert.equal(flagRes.status, 200);
+    const flagJson = (await flagRes.json()) as {
+      ok: boolean;
+      listing: { page_mode: string; flagship_components: unknown[]; demographics: { income_1mi: number } };
+    };
+    assert.equal(flagJson.ok, true);
+    assert.equal(flagJson.listing.page_mode, "flagship");
+    assert.ok(flagJson.listing.flagship_components.length >= 3);
+    assert.ok(flagJson.listing.demographics.income_1mi > 150000);
+
+    const pdfRes = await demoApp.request("http://localhost/api/v1/broker/public-site/listings/town-country-retail-pavilion/flyer.pdf");
+    assert.equal(pdfRes.status, 200);
+    assert.ok((pdfRes.headers.get("content-type") || "").includes("application/pdf"));
+    const pdfStr = new TextDecoder().decode(await pdfRes.arrayBuffer());
+    assert.ok(pdfStr.startsWith("%PDF-1.4"));
+    assert.ok(pdfStr.includes("/Count 4"));
+    assert.ok(pdfStr.includes("IABS 1-2"));
+
+    const broker = appAs("broker", "00000000-0000-4000-8000-000000000081", "broker@firm81.example");
+    const hydRes = await broker.request("http://localhost/api/v1/broker/workspace/listings/hydrate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Memorial Plaza Test",
+        submarket: "Memorial / West Belt",
+        asset_class: "retail",
+        listing_type: "for_lease",
+        page_mode: "flagship",
+        record_id: "par_PBREYYN9ER3SX",
+      }),
+    });
+    assert.equal(hydRes.status, 200);
+    const hydJson = (await hydRes.json()) as { ok: boolean; parcel_matched: boolean; hydrated: { building_sf_num: number } };
+    assert.equal(hydJson.parcel_matched, true);
+    assert.equal(hydJson.hydrated.building_sf_num, 35108);
+
+    const mndRes = await broker.request("http://localhost/api/v1/broker/workspace/mandates/mnd_unit_1/accept", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Beltway Logistics Annex",
+        mandate_type: "Leasing Mandate",
+        submarket: "North Beltway 8 / Port Feeder",
+        asset_class: "Industrial",
+        record_id: "par_BDHND3J3CFSFE",
+      }),
+    });
+    assert.equal(mndRes.status, 201);
+    const mndJson = (await mndRes.json()) as { draft_listing?: { slug: string } };
+    assert.ok(mndJson.draft_listing?.slug);
+
+    const flowRes = await broker.request(
+      `http://localhost/api/v1/broker/public-site/listings/${encodeURIComponent(mndJson.draft_listing!.slug)}/deal-flow`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action_kind: "submit_loi",
+          name: "Avery Quinn",
+          email: "aquinn@quinn3pl.example",
+          company: "Quinn 3PL Corp",
+          sf_needed: "45000",
+          asking_rate_psf: 10.95,
+          term_months: 60,
+        }),
+      },
+    );
+    assert.equal(flowRes.status, 201);
+    const flowJson = (await flowRes.json()) as { crm_contact?: { id: string }; deal?: { stage: string } };
+    assert.ok(flowJson.crm_contact?.id);
+    assert.equal(flowJson.deal?.stage, "loi_negotiation");
+  });
 });

@@ -474,6 +474,9 @@ export function buildBrokerLlmsTxt(
     lines.push(`- Space & Specs: ${l.sf} | ${l.spec2_lbl}: ${l.spec2_val} | ${l.spec3_lbl}: ${l.spec3_val}`);
     lines.push(`- Verified FactLot Record ID: ${l.record_id}`);
     lines.push(`- Listing Advisor: ${l.agent_name} (${l.agent_license})`);
+    lines.push(`- Property Page URL: ${baseUrl}/listings/${encodeURIComponent(l.slug)}`);
+    lines.push(`- Property JSON Dossier API: ${baseUrl}/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}?slug=${encodeURIComponent(slug)}`);
+    lines.push(`- 4-Page Downloadable Flyer PDF: ${baseUrl}/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}/flyer.pdf?slug=${encodeURIComponent(slug)}`);
     if (l.om_pdf_url) {
       const fullOm = l.om_pdf_url.startsWith("http") ? l.om_pdf_url : `${baseUrl}${l.om_pdf_url}`;
       lines.push(`- Offering Memorandum PDF: ${fullOm}`);
@@ -556,6 +559,9 @@ export function buildBrokerFactsJson(
       sf: l.sf,
       specs: { [l.spec2_lbl]: l.spec2_val, [l.spec3_lbl]: l.spec3_val },
       image: l.image.startsWith("http") ? l.image : `${baseUrl}${l.image}`,
+      property_page_url: `${baseUrl}/listings/${encodeURIComponent(l.slug)}`,
+      dossier_api_url: `${baseUrl}/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}?slug=${encodeURIComponent(slug)}`,
+      flyer_pdf_url: `${baseUrl}/api/v1/broker/public-site/listings/${encodeURIComponent(l.slug)}/flyer.pdf?slug=${encodeURIComponent(slug)}`,
       om_pdf_url: l.om_pdf_url ? (l.om_pdf_url.startsWith("http") ? l.om_pdf_url : `${baseUrl}${l.om_pdf_url}`) : null,
       advisor: { id: l.agent_id, name: l.agent_name, license_number: l.agent_license },
       description: l.description,

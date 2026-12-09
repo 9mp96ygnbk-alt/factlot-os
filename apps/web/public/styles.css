@@ -388,7 +388,7 @@ details.proof-json pre {
   max-width: 520px; width: 100%; padding: 1.5rem; box-shadow: 0 28px 70px rgba(0,0,0,0.55);
 }
 .form-stack { display: grid; gap: 0.85rem; margin-top: 1rem; }
-.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.form-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
 
 /* ---- OWNER ASSET OS DASHBOARD ---- */
 .kpis-6 {
@@ -500,9 +500,11 @@ details.proof-json pre {
   background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
   padding: 0.85rem 0.95rem; margin-bottom: 0.65rem;
 }
-.modal-box.wide { max-width: 680px; max-height: 92vh; overflow-y: auto; }
-.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; }
-@media (max-width: 640px) { .form-row-3 { grid-template-columns: 1fr; } }
+.modal-box.wide { max-width: 860px; max-height: 92vh; overflow-y: auto; overflow-x: hidden; }
+.modal-box .field { min-width: 0; }
+.modal-box input, .modal-box select, .modal-box textarea { width: 100%; min-width: 0; max-width: 100%; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+@media (max-width: 780px) { .form-row-3, .form-row-2 { grid-template-columns: 1fr; } }
 .check-row {
   display: flex; align-items: center; gap: 0.55rem; font-size: 0.84rem; color: var(--text-soft);
   padding: 0.45rem 0.65rem; background: var(--bg); border: 1px solid var(--border); border-radius: 7px;

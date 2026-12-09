@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Commercial Property Offering — FactLot CRE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link href="/vendor/maplibre-gl.css" rel="stylesheet" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
+  <script src="/vendor/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+  <script type="application/ld+json" id="prop-jsonld">{}</script>
+  <style>
+    :root {
+      --cream: #faf8f5;
+      --white: #ffffff;
+      --charcoal: #1a1917;
+      --charcoal-soft: #252420;
+      --gold: #c5a55a;
+      --gold-dark: #967730;
+      --gold-soft: rgba(197, 165, 90, 0.14);
+      --ink: #1a1917;
+      --ink-soft: #43403a;
+      --muted: #6e6a63;
+      --hairline: #e4dfd5;
+      --verified: #157347;
+      --serif: "Cormorant Garamond", Georgia, serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "JetBrains Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.58;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    .sandbox-bar {
+      background: #141a26; color: rgba(255,255,255,0.88);
+      border-bottom: 1px solid rgba(197,165,90,0.35);
+      font-size: 0.72rem; padding: 0.38rem 1rem; text-align: center;
+    }
+    .sandbox-bar strong { color: #e8cc88; }
+
+    /* Sticky White CRECO Top Navigation */
+    .site-header {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(255, 255, 255, 0.97);
+      border-bottom: 1px solid var(--hairline);
+      backdrop-filter: blur(10px);
+    }
+    .header-inner {
+      max-width: 1280px; margin: 0 auto; padding: 0.78rem 1.25rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: nowrap;
+    }
+    .brand-link { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+    .brand-mono {
+      width: 34px; height: 34px; border: 1.5px solid var(--gold);
+      background: var(--charcoal); color: var(--gold);
+      display: grid; place-items: center; font-family: var(--serif); font-size: 1.1rem; font-weight: 700;
+    }
+    .brand-name { font-family: var(--serif); font-size: 1.16rem; font-weight: 700; color: var(--charcoal); line-height: 1.05; white-space: nowrap; }
+    .brand-sub { font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+    .header-nav { display: flex; align-items: center; gap: 0.9rem; font-size: 0.79rem; font-weight: 500; color: var(--ink-soft); white-space: nowrap; }
+    .header-nav a:hover { color: var(--gold-dark); }
+    .header-ctas { display: flex; align-items: center; gap: 0.45rem; flex-wrap: nowrap; flex-shrink: 0; }
+    .header-ctas .btn-pill { padding: 0.46rem 0.86rem; font-size: 0.74rem; }
+    @media (max-width: 1120px) {
+      .header-inner { flex-wrap: wrap; }
+      .header-ctas { flex-wrap: wrap; }
+    }
+
+    .btn-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      padding: 0.58rem 1.15rem; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.03em;
+      cursor: pointer; border: 1px solid transparent; transition: all 0.18s ease; font-family: inherit; white-space: nowrap;
+    }
+    .btn-gold { background: var(--gold); color: var(--charcoal); border-color: var(--gold); }
+    .btn-gold:hover { background: #d4b468; }
+    .btn-white { background: var(--white); color: var(--charcoal); border-color: var(--white); }
+    .btn-white:hover { background: var(--cream); }
+    .btn-dark { background: var(--charcoal); color: var(--white); border-color: var(--charcoal); }
+    .btn-dark:hover { background: #2d2b27; }
+    .btn-outline-dark { background: transparent; color: var(--charcoal); border-color: #c8c1b4; }
+    .btn-outline-dark:hover { border-color: var(--charcoal); }
+    .btn-outline-glass {
+      background: rgba(26, 25, 23, 0.55); color: #fff;
+      border-color: rgba(255, 255, 255, 0.38); backdrop-filter: blur(6px);
+    }
+    .btn-outline-glass:hover { border-color: var(--gold); color: #f3dfb0; }
+
+    /* Floating Sticky Bottom-Right CTA (CRECO Signature) */
+    .floating-inquire {
+      position: fixed; right: 22px; bottom: 22px; z-index: 55;
+      box-shadow: 0 14px 32px rgba(26, 25, 23, 0.34);
+    }
+
+    /* Hero */
+    .prop-hero {
+      position: relative; min-height: 540px;
+      background: var(--charcoal); color: #fff;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      overflow: hidden;
+    }
+    .prop-hero-bg {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      transform: scale(1.015);
+    }
+    .prop-hero-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(18,17,15,0.42) 0%, rgba(18,17,15,0.34) 38%, rgba(18,17,15,0.92) 100%);
+    }
+    .prop-hero-inner {
+      position: relative; z-index: 2;
+      max-width: 1240px; width: 100%; margin: 0 auto; padding: 3.5rem 1.5rem 3rem;
+    }
+    .breadcrumb {
+      font-size: 0.76rem; color: rgba(255,255,255,0.74); margin-bottom: 1rem;
+      display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;
+    }
+    .breadcrumb a:hover { color: var(--gold); text-decoration: underline; }
+    .hero-overline {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-size: 0.74rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--gold); margin-bottom: 0.65rem;
+    }
+    .hero-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.85rem; }
+    .badge-pill {
+      padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase;
+    }
+    .badge-gold { background: var(--gold); color: var(--charcoal); }
+    .badge-white { background: rgba(255,255,255,0.92); color: var(--charcoal); }
+    .badge-verified { background: rgba(21, 115, 71, 0.92); color: #fff; }
+
+    .hero-grid {
+      display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; flex-wrap: wrap;
+    }
+    .prop-hero h1 {
+      font-family: var(--serif); font-size: clamp(2.4rem, 4.6vw, 3.85rem);
+      font-weight: 600; line-height: 1.05; margin: 0 0 0.75rem; letter-spacing: -0.01em;
+    }
+    .hero-subtitle {
+      max-width: 66ch; font-size: 1.03rem; color: rgba(255,255,255,0.86); margin: 0 0 1.4rem;
+    }
+    .hero-cta-row { display: flex; gap: 0.65rem; flex-wrap: wrap; }
+    .hero-price-box {
+      background: rgba(26, 25, 23, 0.84); border: 1px solid rgba(197, 165, 90, 0.55);
+      border-radius: 12px; padding: 1.1rem 1.35rem; min-width: 265px; backdrop-filter: blur(10px);
+    }
+    .hero-price-lbl { font-size: 0.68rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
+    .hero-price-val { font-family: var(--serif); font-size: 2rem; font-weight: 700; color: #fff; line-height: 1.15; margin-top: 2px; }
+    .hero-price-sub { font-size: 0.76rem; color: rgba(255,255,255,0.74); margin-top: 4px; }
+
+    /* Full-Width Gold Accent Banner Strip */
+    .gold-strip {
+      background: var(--gold); color: var(--charcoal);
+      padding: 0.72rem 9.5rem; text-align: center;
+      font-size: 0.76rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    }
+    @media (max-width: 900px) {
+      .gold-strip { padding: 0.72rem 1.25rem; }
+    }
+
+    /* Sections & Editorial Headers */
+    .sec { padding: 4.25rem 1.5rem; }
+    .sec-cream { background: var(--cream); }
+    .sec-white { background: var(--white); border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+    .sec-dark { background: var(--charcoal); color: #fff; }
+    .container { max-width: 1240px; margin: 0 auto; }
+
+    .sec-header-center { text-align: center; max-width: 720px; margin: 0 auto 2.5rem; }
+    .overline {
+      display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.2em;
+      text-transform: uppercase; color: var(--gold-dark);
+      padding-top: 0.55rem; border-top: 2px solid var(--gold); margin-bottom: 0.6rem;
+    }
+    .sec-dark .overline { color: var(--gold); }
+    .sec-title {
+      font-family: var(--serif); font-size: clamp(1.95rem, 3.2vw, 2.75rem);
+      font-weight: 600; line-height: 1.12; margin: 0 0 0.65rem;
+    }
+    .sec-lead { font-size: 0.98rem; color: var(--muted); margin: 0; }
+    .sec-dark .sec-lead { color: rgba(255,255,255,0.75); }
+
+    /* 6-Column Key Specs / Investment Underwriting Bar */
+    .specs-bar {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.85rem;
+    }
+    .spec-tile {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 10px;
+      padding: 1rem 1.05rem;
+    }
+    .sec-white .spec-tile { background: var(--cream); }
+    .spec-lbl { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); font-weight: 600; }
+    .spec-val { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; color: var(--charcoal); line-height: 1.18; margin-top: 0.25rem; }
+    .spec-note { font-size: 0.7rem; color: var(--muted); margin-top: 0.18rem; }
+
+    /* Flagship 3-Column Building/Component Cards */
+    .comp-cards-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.35rem; }
+    .comp-card {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 14px;
+      overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 10px 28px rgba(26, 25, 23, 0.05);
+    }
+    .comp-card img { width: 100%; height: 215px; object-fit: cover; }
+    .comp-card-body { padding: 1.35rem; display: flex; flex-direction: column; flex: 1; }
+    .comp-badge { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-dark); }
+    .comp-card h3 { font-family: var(--serif); font-size: 1.5rem; margin: 0.3rem 0 0.25rem; line-height: 1.18; }
+    .comp-sub { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 0.65rem; }
+    .comp-desc { font-size: 0.88rem; color: var(--muted); margin: 0 0 1rem; flex: 1; }
+
+    /* 2x2 Why Thesis Cards */
+    .why-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .why-card {
+      background: var(--cream); border: 1px solid var(--hairline); border-radius: 12px;
+      padding: 1.45rem 1.55rem; display: flex; gap: 1rem; align-items: flex-start;
+    }
+    .why-icon {
+      width: 38px; height: 38px; border-radius: 9px; background: var(--gold-soft);
+      border: 1px solid rgba(197,165,90,0.45); color: var(--gold-dark);
+      display: grid; place-items: center; font-weight: 700; flex-shrink: 0;
+    }
+    .why-card h3 { font-family: var(--serif); font-size: 1.38rem; margin: 0 0 0.35rem; }
+    .why-card p { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }
+
+    /* Asymmetric Site-Shot Photo Gallery */
+    .gallery-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem;
+    }
+    .gal-item {
+      position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 4 / 3;
+      background: var(--charcoal); border: 1px solid var(--hairline);
+    }
+    .gal-item.wide { grid-column: span 2; aspect-ratio: 16 / 9; }
+    .gal-item img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
+    .gal-item:hover img { transform: scale(1.03); }
+    .gal-cap {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 0.65rem 0.95rem;
+      background: linear-gradient(180deg, transparent 0%, rgba(18,17,15,0.88) 100%);
+      color: #fff; font-size: 0.78rem; font-weight: 500;
+    }
+
+    /* Alternating 2-Column Space Spotlights */
+    .spotlight-split {
+      display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 2.25rem; align-items: center;
+    }
+    .spotlight-box-dark {
+      background: var(--charcoal); color: #fff; border-radius: 16px; padding: 2rem;
+      border: 1px solid rgba(197,165,90,0.4);
+    }
+    .spotlight-box-cream {
+      background: var(--cream); color: var(--charcoal); border-radius: 16px; padding: 2rem;
+      border: 1px solid var(--hairline);
+    }
+    .gold-bullets { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.7rem; font-size: 0.9rem; }
+    .gold-bullets li { position: relative; padding-left: 1.25rem; }
+    .gold-bullets li::before {
+      content: ""; position: absolute; left: 0; top: 0.55rem;
+      width: 7px; height: 7px; border-radius: 50%; background: var(--gold);
+    }
+    .fits-pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 1rem 0 1.35rem; }
+    .fit-pill {
+      padding: 0.34rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 500;
+      background: var(--white); border: 1px solid var(--hairline); color: var(--ink-soft);
+    }
+
+    /* Tables (Suites Schedule & HCAD 5-Year Roll) */
+    .table-card {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden;
+    }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .data-table th {
+      background: var(--charcoal); color: var(--gold); text-align: left;
+      padding: 0.78rem 1rem; font-size: 0.7rem; letter-spacing: 0.13em; text-transform: uppercase;
+    }
+    .data-table td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .status-tag {
+      display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    }
+    .status-available { background: rgba(21, 115, 71, 0.12); color: var(--verified); }
+    .status-leased { background: #ece8df; color: var(--muted); }
+
+    /* Trade-Area MapLibre + Demographics Split */
+    .location-split { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 1.5rem; }
+    .map-frame {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    #prop-map-canvas { width: 100%; height: 420px; background: #eae4d8; }
+
+    /* Inquiry & OS Deal-Flow Section */
+    .inquire-split { display: grid; grid-template-columns: 1.4fr 0.85fr; gap: 1.75rem; align-items: flex-start; }
+    .form-card {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 16px;
+      padding: 2rem; box-shadow: 0 16px 40px rgba(26, 25, 23, 0.06);
+    }
+    .mode-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.35rem; border-bottom: 1px solid var(--hairline); padding-bottom: 0.85rem; flex-wrap: wrap; }
+    .mode-tab {
+      padding: 0.5rem 1rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--hairline); background: var(--cream); color: var(--ink-soft); cursor: pointer;
+    }
+    .mode-tab.active { background: var(--charcoal); color: var(--gold); border-color: var(--charcoal); }
+
+    .choice-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+    .choice-card {
+      padding: 0.7rem 0.8rem; border-radius: 10px; border: 1.5px solid var(--hairline);
+      background: var(--cream); font-size: 0.8rem; font-weight: 600; cursor: pointer; text-align: left;
+    }
+    .choice-card.selected { border-color: var(--gold); background: var(--gold-soft); color: var(--charcoal); }
+
+    .use-pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1rem; }
+    .use-pill {
+      padding: 0.34rem 0.78rem; border-radius: 999px; border: 1px solid var(--hairline);
+      background: var(--cream); font-size: 0.76rem; font-weight: 500; cursor: pointer;
+    }
+    .use-pill.selected { background: var(--charcoal); color: var(--gold); border-color: var(--charcoal); }
+
+    .input-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 0.85rem; }
+    .field label { display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 0.3rem; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 0.68rem 0.85rem; border-radius: 8px;
+      border: 1px solid #cfc9bc; background: var(--white); font-family: inherit; font-size: 0.88rem; color: var(--ink);
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--gold-dark); }
+
+    .aside-stack { display: grid; gap: 1rem; }
+    .aside-card {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 14px; padding: 1.35rem;
+    }
+    .aside-card.dark { background: var(--charcoal); color: #fff; border-color: rgba(197,165,90,0.45); }
+    .advisor-row { display: flex; gap: 0.85rem; align-items: center; padding-bottom: 0.85rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--hairline); }
+    .advisor-row:last-of-type { border-bottom: 0; margin-bottom: 0.5rem; padding-bottom: 0; }
+    .adv-avatar {
+      width: 48px; height: 48px; border-radius: 50%; background: var(--charcoal); color: var(--gold);
+      border: 1.5px solid var(--gold); display: grid; place-items: center;
+      font-family: var(--serif); font-size: 1.15rem; font-weight: 700; flex-shrink: 0; object-fit: cover;
+    }
+
+    /* FAQ Accordions */
+    .faq-list { max-width: 880px; margin: 0 auto; display: grid; gap: 0.75rem; }
+    .faq-item {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 12px;
+      padding: 1.05rem 1.3rem; transition: border-color 0.18s ease;
+    }
+    .faq-item[open] { border-color: var(--gold); }
+    .faq-item summary {
+      cursor: pointer; font-weight: 600; font-size: 0.96rem; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-plus { color: var(--gold-dark); font-size: 1.25rem; font-weight: 500; }
+    .faq-item[open] .faq-plus { transform: rotate(45deg); }
+    .faq-ans { margin-top: 0.7rem; font-size: 0.9rem; color: var(--ink-soft); padding-top: 0.7rem; border-top: 1px solid var(--hairline); }
+
+    /* Related Properties Grid */
+    .related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+    .rel-card {
+      background: var(--white); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden;
+      display: flex; flex-direction: column; transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .rel-card:hover { transform: translateY(-2px); border-color: var(--gold); }
+    .rel-card img { width: 100%; height: 185px; object-fit: cover; }
+    .rel-body { padding: 1.15rem; flex: 1; display: flex; flex-direction: column; }
+
+    /* Footer */
+    .site-footer { background: var(--charcoal); color: rgba(255,255,255,0.78); padding: 3rem 1.5rem; font-size: 0.82rem; }
+    .footer-inner { max-width: 1240px; margin: 0 auto; }
+
+    /* Email-Gated Flyer Unlock Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 90; background: rgba(12, 14, 20, 0.72);
+      backdrop-filter: blur(5px); display: none; place-items: center; padding: 1rem;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-card {
+      background: var(--white); border: 1px solid var(--gold); border-radius: 16px;
+      max-width: 480px; width: 100%; padding: 1.75rem; box-shadow: 0 28px 70px rgba(0,0,0,0.45);
+    }
+
+    @media (max-width: 980px) {
+      .specs-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .comp-cards-3, .why-grid, .spotlight-split, .location-split, .inquire-split, .related-grid { grid-template-columns: 1fr; }
+      .gallery-grid { grid-template-columns: 1fr; }
+      .gal-item.wide { grid-column: span 1; aspect-ratio: 4 / 3; }
+      .header-nav { display: none; }
+    }
+    @media (max-width: 560px) {
+      .specs-bar, .choice-cards, .input-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sandbox-bar" id="demo-banner" style="display:none">
+    <strong>FACTLOT DEMO SANDBOX:</strong> Sample brokerage property page (<span id="demo-firm-span">Bayou Commercial Partners</span>) anchored to live Harris County public appraisal records.
+  </div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="/listings" id="hdr-brand-link">
+        <div class="brand-mono" id="hdr-monogram">BC</div>
+        <div>
+          <div class="brand-name" id="hdr-firm-name">Bayou Commercial Partners</div>
+          <div class="brand-sub" id="hdr-firm-lic">Greater Houston Commercial Real Estate</div>
+        </div>
+      </a>
+      <nav class="header-nav">
+        <a href="/listings">&larr; All Properties</a>
+        <a href="#overview">Overview</a>
+        <a href="#spaces">Spaces &amp; Specs</a>
+        <a href="#gallery">Photos</a>
+        <a href="#location">Trade Area</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="header-ctas">
+        <a class="btn-pill btn-outline-dark" id="hdr-phone" href="tel:+17135550194">(713) 555-0194</a>
+        <button class="btn-pill btn-outline-dark" type="button" id="hdr-flyer-btn">Download 4-Page Flyer</button>
+        <a class="btn-pill btn-dark" href="/#broker">Broker OS &rarr;</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="property-main">
+    <div style="padding:5rem 1.5rem;text-align:center;color:var(--muted)">Loading commercial property offering &amp; live HCAD provenance…</div>
+  </main>
+
+  <a class="btn-pill btn-gold floating-inquire" href="#inquire">Inquire now &rarr;</a>
+
+  <!-- Email-Gated Offering Flyer Unlock Modal -->
+  <div class="modal-backdrop" id="flyer-gate-modal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem">
+        <div>
+          <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:var(--gold-dark)">Offering Brochure &amp; TREC IABS 1-2</div>
+          <h2 style="font-family:var(--serif);font-size:1.7rem;margin:0.2rem 0 0.35rem" id="gate-modal-title">Unlock 4-Page Offering Flyer</h2>
+        </div>
+        <button type="button" class="btn-pill btn-outline-dark" id="btn-close-flyer-gate" style="padding:0.28rem 0.65rem">&times;</button>
+      </div>
+      <p style="font-size:0.85rem;color:var(--muted);margin:0 0 1rem">
+        Enter your contact details to unlock the 4-page Offering Flyer (including investment underwriting, 5-year HCAD roll, 1/3/5-mile trade-area map, and completed 2026 TREC IABS 1-2) and log your registration with the listing advisor.
+      </p>
+      <form id="flyer-gate-form">
+        <div class="field" style="margin-bottom:0.75rem"><label>Full Name *</label><input name="name" required placeholder="e.g. Morgan Vance" /></div>
+        <div class="field" style="margin-bottom:0.75rem"><label>Work Email *</label><input name="email" type="email" required placeholder="principal@capitalfirm.com" /></div>
+        <div class="field" style="margin-bottom:0.9rem"><label>Company / Investment Entity *</label><input name="company" required placeholder="e.g. Brazos Industrial Capital LP" /></div>
+        <div id="flyer-gate-feedback" style="font-size:0.8rem;margin-bottom:0.75rem;display:none"></div>
+        <div style="display:flex;justify-content:flex-end;gap:0.55rem">
+          <button type="button" class="btn-pill btn-outline-dark" id="btn-cancel-flyer-gate">Cancel</button>
+          <button type="submit" class="btn-pill btn-gold">Unlock &amp; Open 4-Page Flyer &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem;flex-wrap:wrap;padding-bottom:1.5rem;border-bottom:1px solid rgba(255,255,255,0.12)">
+        <div>
+          <div style="font-family:var(--serif);font-size:1.35rem;font-weight:700;color:#fff" id="ft-firm-name">Bayou Commercial Partners</div>
+          <div style="margin-top:0.25rem;color:rgba(255,255,255,0.62)" id="ft-firm-addr">Greater Houston Commercial Real Estate Advisory</div>
+        </div>
+        <div style="display:flex;gap:1.25rem;flex-wrap:wrap">
+          <a href="/listings" style="color:#fff">All Properties</a>
+          <a href="/#broker">Broker Deal OS &rarr;</a>
+          <a href="/#admin">Property CMS &rarr;</a>
+          <a href="/#owner">Owner Asset OS &rarr;</a>
+        </div>
+      </div>
+      <div style="margin-top:1.25rem;display:grid;gap:0.45rem;font-size:0.78rem;color:rgba(255,255,255,0.68)">
+        <div>
+          <strong style="color:#fff">Texas Real Estate Commission Statutory Notices:</strong>
+          <a id="ft-iabs" href="/api/v1/broker/public-site/iabs?slug=bayou-commercial" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600;text-decoration:underline;margin-left:0.35rem">Texas Real Estate Commission Information About Brokerage Services (IABS 1-2)</a>
+          &middot;
+          <a id="ft-cpn" href="https://www.trec.texas.gov/forms/consumer-protection-notice" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600;text-decoration:underline">Consumer Protection Notice</a>
+        </div>
+        <div>Figures shown carry explicit provenance: Harris County Appraisal District (HCAD) roll and parcel dimensions are Public Record; asking rents, sale prices, NOI, cap rates, and TI allowances are Reported by the listing brokerage. Verify independently.</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/auth-client.js?v=5"></script>
+  <script src="/property-page.js?v=2"></script>
+</body>
+</html>

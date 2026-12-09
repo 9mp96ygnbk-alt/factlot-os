@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="/vendor/maplibre-gl.css" rel="stylesheet" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
+  <script src="/vendor/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
   <style>
     :root {
       --canvas: #faf9f6;
@@ -480,22 +482,94 @@
   <section class="section" id="offerings">
     <div class="sec-head">
       <div>
-        <div class="sec-kicker">Curated Exclusive Inventory</div>
-        <h2 class="sec-title">Featured Houston Offerings</h2>
+        <div class="sec-kicker">Curated Exclusive Inventory &middot; Sale, Lease &amp; Flagship</div>
+        <h2 class="sec-title">Greater Houston Commercial Properties</h2>
       </div>
       <p class="sec-note">
-        Click any property to inspect live Harris County 5-year assessed value history, taxing jurisdictions, verified <code>facts.json</code> provenance, and request the Offering Memorandum.
+        Open any property page for full suite schedules, 5-year HCAD certified tax rolls, 1/3/5-mile demographics, 4-page printable brochures (+ TREC IABS 1-2), and direct FactLot Deal OS tour &amp; LOI routing.
       </p>
     </div>
 
-    <div class="filter-pills" id="filter-pills">
-      <button class="fpill active" data-class="" id="fpill-all">All Offerings (4)</button>
-      <button class="fpill" data-class="industrial">Industrial &amp; Logistics</button>
-      <button class="fpill" data-class="office">Office (All Classes)</button>
-      <button class="fpill" data-class="retail">Retail &amp; Mixed-Use</button>
+    <!-- CRECO-Style Directory Filter, Size Pills & Grid/Map Toolbar -->
+    <div style="background:var(--surface);border:1px solid var(--hairline);border-radius:12px;padding:1rem 1.15rem;margin-bottom:1.25rem;display:grid;gap:0.8rem">
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:0.65rem;align-items:center" class="form-grid">
+        <input id="dir-q" type="text" placeholder="Search address, submarket, keyword, or par_... ID" style="width:100%;padding:0.62rem 0.85rem;border:1px solid var(--hairline);border-radius:7px;font-family:inherit;font-size:0.84rem;background:var(--canvas);color:var(--ink)" />
+        <select id="dir-mode" aria-label="Page Mode or Transaction Type" style="width:100%;padding:0.62rem 0.75rem;border:1px solid var(--hairline);border-radius:7px;font-family:inherit;font-size:0.84rem;background:var(--canvas);color:var(--ink)">
+          <option value="">Sale, Lease or Flagship (All)</option>
+          <option value="flagship">Flagship Showcase Microsites</option>
+          <option value="for_lease">For Lease</option>
+          <option value="for_sale">Investment Sale</option>
+        </select>
+        <select id="dir-submarket" aria-label="Houston Submarket" style="width:100%;padding:0.62rem 0.75rem;border:1px solid var(--hairline);border-radius:7px;font-family:inherit;font-size:0.84rem;background:var(--canvas);color:var(--ink)">
+          <option value="">All Houston Submarkets</option>
+          <option value="Memorial">Memorial / West Belt</option>
+          <option value="Beltway">North Beltway 8 / Port Feeder</option>
+          <option value="West Loop">West Loop / Uptown</option>
+          <option value="Bayport">Port / Bayport Corridor</option>
+        </select>
+        <div style="display:flex;gap:0.35rem">
+          <button type="button" class="fpill active" id="btn-dir-grid" style="padding:0.52rem 0.85rem">Grid View</button>
+          <button type="button" class="fpill" id="btn-dir-map" style="padding:0.52rem 0.85rem">Map View</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+        <div class="filter-pills" id="filter-pills" style="margin:0">
+          <button class="fpill active" data-class="" id="fpill-all">All Offerings (4)</button>
+          <button class="fpill" data-class="industrial">Industrial &amp; Logistics</button>
+          <button class="fpill" data-class="office">Office (All Classes)</button>
+          <button class="fpill" data-class="retail">Retail &amp; Mixed-Use</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap" id="dir-size-pills">
+          <span style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--ink-muted);margin-right:0.2rem">Size:</span>
+          <button type="button" class="fpill active" data-size="" style="padding:0.32rem 0.68rem;font-size:0.74rem">Any Size</button>
+          <button type="button" class="fpill" data-size="0-20000" style="padding:0.32rem 0.68rem;font-size:0.74rem">&lt; 20K SF</button>
+          <button type="button" class="fpill" data-size="20000-75000" style="padding:0.32rem 0.68rem;font-size:0.74rem">20K–75K SF</button>
+          <button type="button" class="fpill" data-size="75000-9999999" style="padding:0.32rem 0.68rem;font-size:0.74rem">75K+ SF</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.9rem;font-size:0.82rem;color:var(--ink-muted);flex-wrap:wrap;gap:0.5rem">
+      <span id="dir-results-count">Showing 4 Greater Houston properties</span>
+      <span>Click any card to open its full property page &amp; 4-page brochure</span>
+    </div>
+
+    <div id="dir-map-wrap" style="display:none;margin-bottom:1.5rem;border:1px solid var(--hairline);border-radius:12px;overflow:hidden">
+      <div id="dir-map-canvas" style="width:100%;height:460px;background:#eae4d8"></div>
     </div>
 
     <div class="prop-grid" id="prop-grid"></div>
+
+    <!-- CRECO Below-Grid Module: "Don't see the right space?" Off-Market Requirement Intake -->
+    <div style="margin-top:2rem;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:1.6rem 1.85rem;display:grid;grid-template-columns:1.05fr 1.25fr;gap:1.5rem;align-items:center" class="cta-panel">
+      <div>
+        <div class="sec-kicker">Off-Market &amp; Custom Site Selection</div>
+        <h3 style="font-family:var(--serif);font-size:1.85rem;margin:0.2rem 0 0.45rem">Don’t see the exact Houston space?</h3>
+        <p style="margin:0;font-size:0.88rem;color:var(--ink-soft)">
+          Our advisors screen 123,690 Greater Houston commercial parcels across Harris and Fort Bend counties. Tell us your SF, clear-height, or cap-rate target and we will route off-market candidates into your inbox.
+        </p>
+      </div>
+      <form id="offmarket-req-form" class="form-grid" style="margin:0">
+        <input name="name" placeholder="Your Name *" required />
+        <input name="email" type="email" placeholder="Work Email *" required />
+        <input name="company" placeholder="Company / Fund *" required />
+        <input name="sf_needed" placeholder="Target SF &amp; Submarket (e.g. 40K SF Beltway 8)" required />
+        <div class="full" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap">
+          <button type="submit" class="btn-gold">Submit Space / Acquisition Requirement &rarr;</button>
+          <span id="offmarket-req-status" style="font-size:0.8rem;font-weight:600;color:var(--verified)"></span>
+        </div>
+      </form>
+    </div>
+
+    <!-- Sticky Property Comparison Drawer -->
+    <div id="compare-tray" style="display:none;position:fixed;left:16px;right:16px;bottom:4.6rem;z-index:95;max-width:980px;margin:0 auto;background:#1a1917;color:#fff;border:1px solid #c5a55a;border-radius:12px;padding:0.9rem 1.15rem;box-shadow:0 20px 50px rgba(0,0,0,0.45)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:0.65rem">
+        <strong style="font-size:0.82rem;letter-spacing:0.08em;text-transform:uppercase;color:#e7c986" id="compare-tray-title">Side-by-Side Property Comparison</strong>
+        <button type="button" id="btn-clear-compare" style="background:transparent;border:1px solid rgba(255,255,255,0.25);color:#fff;padding:0.25rem 0.65rem;border-radius:5px;font-size:0.73rem;cursor:pointer">Clear Compare</button>
+      </div>
+      <div id="compare-tray-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.75rem;font-size:0.78rem"></div>
+    </div>
   </section>
 
   <section class="band-dark" id="submarkets">
@@ -938,47 +1012,183 @@
       return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(Number(n));
     }
 
-    function renderOfferings(filter = {}) {
+    const COMPARE_KEY = "factlot_property_compare_v1";
+    const dirFilterState = { assetClass: "", mode: "", submarket: "", sizeRange: "", q: "" };
+    let dirMap = null;
+    let dirMarkers = [];
+
+    function getCompareSlugs() {
+      try { return JSON.parse(sessionStorage.getItem(COMPARE_KEY) || "[]"); } catch { return []; }
+    }
+    function toggleCompareSlug(slug) {
+      const cur = getCompareSlugs();
+      const next = cur.includes(slug) ? cur.filter((x) => x !== slug) : [...cur.slice(-2), slug];
+      sessionStorage.setItem(COMPARE_KEY, JSON.stringify(next));
+      renderCompareTray();
+      renderOfferings();
+    }
+    function parseSfNumber(o) {
+      if (typeof o.availableSfNum === "number" && o.availableSfNum > 0) return o.availableSfNum;
+      if (typeof o.buildingSfNum === "number" && o.buildingSfNum > 0) return o.buildingSfNum;
+      const m = String(o.sf || "").replace(/,/g, "").match(/(\d+)/);
+      return m ? Number(m[1]) : 0;
+    }
+
+    function renderCompareTray() {
+      const tray = document.getElementById("compare-tray");
+      const grid = document.getElementById("compare-tray-grid");
+      if (!tray || !grid) return;
+      const slugs = getCompareSlugs();
+      const items = slugs.map((s) => OFFERINGS.find((o) => o.slug === s)).filter(Boolean);
+      if (!items.length) {
+        tray.style.display = "none";
+        return;
+      }
+      tray.style.display = "block";
+      document.getElementById("compare-tray-title").textContent = `Side-by-Side Property Comparison (${items.length} / 3 Selected)`;
+      grid.innerHTML = items.map((o) => `
+        <div style="padding:0.6rem 0.75rem;border-radius:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14)">
+          <div style="font-weight:700;color:#fff;margin-bottom:2px">${escHtml(o.name)}</div>
+          <div style="color:#e7c986;font-weight:600">${escHtml(o.priceMain)} &middot; ${escHtml(o.sf)}</div>
+          <div style="font-size:0.71rem;color:rgba(255,255,255,0.7);margin:2px 0 6px">${escHtml(o.submarket)} &middot; ${escHtml(o.spec2Val)} &middot; ${escHtml(o.recordId || "")}</div>
+          <div style="display:flex;gap:0.5rem">
+            <a href="/listings/${encodeURIComponent(o.slug)}" style="color:#e7c986;font-weight:600;text-decoration:underline">Open Page &rarr;</a>
+            <a href="/flyer.html?slug=${encodeURIComponent(o.slug)}" target="_blank" rel="noopener" style="color:#fff;text-decoration:underline">4-Page Flyer</a>
+          </div>
+        </div>
+      `).join("");
+    }
+    document.getElementById("btn-clear-compare")?.addEventListener("click", () => {
+      sessionStorage.removeItem(COMPARE_KEY);
+      renderCompareTray();
+      renderOfferings();
+    });
+
+    function syncDirectoryMap(list) {
+      const wrap = document.getElementById("dir-map-wrap");
+      const canvas = document.getElementById("dir-map-canvas");
+      if (!wrap || wrap.style.display === "none" || !canvas || !window.maplibregl) return;
+      if (!dirMap) {
+        dirMap = new window.maplibregl.Map({
+          container: canvas,
+          style: {
+            version: 8,
+            sources: {
+              osm: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, attribution: "&copy; OpenStreetMap" }
+            },
+            layers: [{ id: "osm", type: "raster", source: "osm", paint: { "raster-saturation": -0.3 } }]
+          },
+          center: [-95.38, 29.77],
+          zoom: 9.6,
+        });
+        dirMap.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      }
+      dirMarkers.forEach((m) => m.remove());
+      dirMarkers = [];
+      list.forEach((o, idx) => {
+        const lng = typeof o.lng === "number" ? o.lng : -95.45 + idx * 0.08;
+        const lat = typeof o.lat === "number" ? o.lat : 29.76 + idx * 0.04;
+        const pin = document.createElement("div");
+        pin.style.cssText = "padding:4px 8px;border-radius:999px;background:#1a1917;color:#e7c986;border:1.5px solid #c5a55a;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.35)";
+        const compactPrice = String(o.priceMain || "").replace(/\s*\/\s*/g, "/").split(/\s+/).slice(0, 2).join(" ");
+        pin.textContent = o.pageMode === "flagship" ? `★ Flagship · ${compactPrice.split(" ")[0]}` : compactPrice;
+        const mk = new window.maplibregl.Marker({ element: pin })
+          .setLngLat([lng, lat])
+          .setPopup(
+            new window.maplibregl.Popup({ offset: 14 }).setHTML(
+              `<div style="font-family:sans-serif;font-size:12.5px"><strong>${escHtml(o.name)}</strong><br/><span style="color:#666">${escHtml(o.submarket)} · ${escHtml(o.sf)}</span><br/><strong style="color:#8c6a2f">${escHtml(o.priceMain)}</strong><br/><a href="/listings/${encodeURIComponent(o.slug)}" style="color:#1a1917;font-weight:700;text-decoration:underline">Open Property Page &rarr;</a></div>`
+            )
+          )
+          .addTo(dirMap);
+        dirMarkers.push(mk);
+      });
+      setTimeout(() => dirMap.resize(), 60);
+    }
+
+    function renderOfferings(override = null) {
+      if (override) Object.assign(dirFilterState, override);
       const grid = document.getElementById("prop-grid");
+      const compareSlugs = getCompareSlugs();
       const list = OFFERINGS.filter((o) => {
-        if (filter.assetClass && o.assetClass !== filter.assetClass) return false;
-        if (filter.listingType && o.listingType !== filter.listingType) return false;
-        if (filter.submarket && !o.submarket.toLowerCase().includes(filter.submarket.toLowerCase())) return false;
-        if (filter.q) {
+        if (dirFilterState.assetClass && o.assetClass !== dirFilterState.assetClass) return false;
+        if (dirFilterState.mode) {
+          if (dirFilterState.mode === "flagship" && o.pageMode !== "flagship") return false;
+          if (dirFilterState.mode !== "flagship" && o.listingType !== dirFilterState.mode) return false;
+        }
+        if (dirFilterState.submarket && !o.submarket.toLowerCase().includes(dirFilterState.submarket.toLowerCase())) return false;
+        if (dirFilterState.sizeRange) {
+          const [minS, maxS] = dirFilterState.sizeRange.split("-").map(Number);
+          const sfN = parseSfNumber(o);
+          if (sfN < minS || sfN > maxS) return false;
+        }
+        if (dirFilterState.q) {
           const hay = `${o.name} ${o.address} ${o.submarket} ${o.recordId} ${o.description}`.toLowerCase();
-          if (!hay.includes(filter.q.toLowerCase())) return false;
+          if (!hay.includes(dirFilterState.q.toLowerCase())) return false;
         }
         return true;
       });
-      grid.innerHTML = list.map((o) => `
+
+      const countEl = document.getElementById("dir-results-count");
+      if (countEl) countEl.textContent = `Showing ${list.length} of ${OFFERINGS.length} Greater Houston properties`;
+
+      grid.innerHTML = list.map((o) => {
+        const modePill = o.pageMode === "flagship"
+          ? "FLAGSHIP SHOWCASE"
+          : o.listingType === "for_sale"
+            ? "INVESTMENT SALE"
+            : "FOR LEASE";
+        const isCompared = compareSlugs.includes(o.slug);
+        const pageUrl = `/listings/${encodeURIComponent(o.slug)}`;
+        const flyerUrl = `/flyer.html?slug=${encodeURIComponent(o.slug)}`;
+        return `
         <article class="prop-card" data-slug="${escHtml(o.slug)}">
           <div class="prop-media">
-            <img src="${escHtml(safeUrl(o.image, "/images/prop-industrial.jpg"))}" alt="${escHtml(o.name)}" loading="lazy" />
+            <a href="${escHtml(pageUrl)}" style="display:block;height:100%">
+              <img src="${escHtml(safeUrl(o.image, "/images/prop-industrial.jpg"))}" alt="${escHtml(o.name)}" loading="lazy" />
+            </a>
             <div class="prop-badges">
-              <span class="pbadge">${escHtml(o.badge)}</span>
+              <span class="pbadge" style="${o.pageMode === "flagship" ? "background:#c5a55a;color:#1a1917;font-weight:700" : ""}">${escHtml(modePill)}</span>
+              <span class="pbadge" style="background:rgba(255,255,255,0.92);color:#1a1917">${escHtml(o.assetClass)}</span>
               ${o.recordId && o.parcelVerified !== false ? `<span class="pbadge-verified" title="Parcel class and building SF matched to county roll">&#10003; ${escHtml(o.recordId)}</span>` : ""}
             </div>
+            <button type="button" data-compare-slug="${escHtml(o.slug)}" style="position:absolute;bottom:12px;right:12px;z-index:3;padding:0.28rem 0.65rem;border-radius:999px;border:1px solid rgba(255,255,255,0.5);background:${isCompared ? "#c5a55a" : "rgba(18,17,15,0.78)"};color:${isCompared ? "#1a1917" : "#fff"};font-size:0.7rem;font-weight:700;cursor:pointer;backdrop-filter:blur(4px)">${isCompared ? "✓ Compare" : "+ Compare"}</button>
           </div>
           <div class="prop-body">
-            <div class="prop-sub">${escHtml(o.submarket)}</div>
-            <h3 class="prop-name">${escHtml(o.name)}</h3>
+            <div class="prop-sub">${escHtml(o.submarket)}${o.lotAcres ? ` &middot; ${escHtml(o.lotAcres)} Acres` : ""}</div>
+            <h3 class="prop-name"><a href="${escHtml(pageUrl)}">${escHtml(o.name)}</a></h3>
             <p class="prop-addr">${escHtml(o.address)}</p>
             <div class="prop-specs">
-              <div><div class="ps-val">${escHtml(o.sf)}</div><div class="ps-lbl">Available Area</div></div>
+              <div><div class="ps-val">${escHtml(o.sf)}</div><div class="ps-lbl">Offering Area</div></div>
               <div><div class="ps-val">${escHtml(o.spec2Val)}</div><div class="ps-lbl">${escHtml(o.spec2Lbl)}</div></div>
               <div><div class="ps-val">${escHtml(o.spec3Val)}</div><div class="ps-lbl">${escHtml(o.spec3Lbl)}</div></div>
             </div>
-            <div class="prop-foot">
+            <div class="prop-foot" style="flex-wrap:wrap;gap:0.65rem">
               <div><strong>${escHtml(o.priceMain)}</strong><div style="font-size:0.75rem;color:var(--ink-muted)">${escHtml(o.priceSub)}</div></div>
-              <span class="prop-link">View Verified Dossier &rarr;</span>
+              <div style="display:flex;gap:0.55rem;align-items:center;flex-wrap:wrap">
+                <a href="${escHtml(flyerUrl)}" target="_blank" rel="noopener" style="font-size:0.74rem;font-weight:700;padding:0.36rem 0.68rem;border-radius:5px;border:1px solid var(--hairline);color:var(--ink-soft)">${o.flyerEmailGated ? "Offering Flyer" : "4-Page Flyer"} &#8599;</a>
+                <button type="button" data-quick-dossier="${escHtml(o.slug)}" style="background:none;border:0;padding:0;font-size:0.74rem;color:var(--ink-muted);text-decoration:underline;cursor:pointer">HCAD Roll</button>
+                <a class="prop-link" href="${escHtml(pageUrl)}">Property Page &rarr;</a>
+              </div>
             </div>
           </div>
-        </article>
-      `).join("") || `<p style="color:var(--ink-soft)">No offerings match those filters. Clear filters to view all featured Houston properties.</p>`;
+        </article>`;
+      }).join("") || `<p style="color:var(--ink-soft)">No offerings match those filters. Clear filters to view all featured Houston properties.</p>`;
 
-      document.querySelectorAll(".prop-card").forEach((el) => {
-        el.addEventListener("click", () => openModal(OFFERINGS.find((x) => x.slug === el.dataset.slug)));
+      grid.querySelectorAll("[data-compare-slug]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          toggleCompareSlug(btn.getAttribute("data-compare-slug"));
+        });
       });
+      grid.querySelectorAll("[data-quick-dossier]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openModal(OFFERINGS.find((x) => x.slug === btn.getAttribute("data-quick-dossier")));
+        });
+      });
+
+      syncDirectoryMap(list);
+      renderCompareTray();
     }
 
     async function openModal(o) {
@@ -1090,24 +1300,77 @@
       if (e.target.id === "prop-modal") e.target.classList.remove("open");
     });
 
-    // Filters
-    document.querySelectorAll(".fpill").forEach((b) => {
+    // Filters & Directory Toolbar
+    document.querySelectorAll("#filter-pills .fpill").forEach((b) => {
       b.addEventListener("click", () => {
-        document.querySelectorAll(".fpill").forEach((x) => x.classList.remove("active"));
+        document.querySelectorAll("#filter-pills .fpill").forEach((x) => x.classList.remove("active"));
         b.classList.add("active");
-        renderOfferings({ assetClass: b.dataset.class });
+        renderOfferings({ assetClass: b.dataset.class || "" });
       });
+    });
+    document.querySelectorAll("#dir-size-pills .fpill").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("#dir-size-pills .fpill").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        renderOfferings({ sizeRange: b.dataset.size || "" });
+      });
+    });
+    document.getElementById("dir-q")?.addEventListener("input", (e) => renderOfferings({ q: e.target.value.trim() }));
+    document.getElementById("dir-mode")?.addEventListener("change", (e) => renderOfferings({ mode: e.target.value }));
+    document.getElementById("dir-submarket")?.addEventListener("change", (e) => renderOfferings({ submarket: e.target.value }));
+
+    document.getElementById("btn-dir-grid")?.addEventListener("click", () => {
+      document.getElementById("btn-dir-grid").classList.add("active");
+      document.getElementById("btn-dir-map").classList.remove("active");
+      document.getElementById("dir-map-wrap").style.display = "none";
+    });
+    document.getElementById("btn-dir-map")?.addEventListener("click", () => {
+      document.getElementById("btn-dir-map").classList.add("active");
+      document.getElementById("btn-dir-grid").classList.remove("active");
+      document.getElementById("dir-map-wrap").style.display = "block";
+      renderOfferings();
     });
 
     document.getElementById("hero-search-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      renderOfferings({
-        listingType: document.getElementById("hs-mode").value,
-        assetClass: document.getElementById("hs-class").value,
-        submarket: document.getElementById("hs-submarket").value,
-        q: document.getElementById("hs-q").value.trim(),
-      });
+      const modeVal = document.getElementById("hs-mode").value;
+      const clsVal = document.getElementById("hs-class").value;
+      const subVal = document.getElementById("hs-submarket").value;
+      const qVal = document.getElementById("hs-q").value.trim();
+      if (document.getElementById("dir-mode")) document.getElementById("dir-mode").value = modeVal;
+      if (document.getElementById("dir-submarket")) document.getElementById("dir-submarket").value = subVal;
+      if (document.getElementById("dir-q")) document.getElementById("dir-q").value = qVal;
+      renderOfferings({ mode: modeVal, assetClass: clsVal, submarket: subVal, q: qVal });
       document.getElementById("offerings").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("offmarket-req-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.currentTarget);
+      const st = document.getElementById("offmarket-req-status");
+      st.textContent = "Routing to Broker Deal OS…";
+      try {
+        const r = await fetch("/api/v1/broker/public-site/listings/directory/deal-flow", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action_kind: "off_market_requirement",
+            name: fd.get("name"),
+            email: fd.get("email"),
+            company: fd.get("company"),
+            sf_needed: fd.get("sf_needed"),
+          }),
+        });
+        const j = await r.json().catch(() => ({}));
+        st.textContent = j.ok
+          ? "✓ Logged in Broker CRM & Deal OS!"
+          : j.code === "DEMO_READ_ONLY"
+            ? "Demo sandbox is read-only — sign in to persist CRM requirements"
+            : j.error || "Unable to submit";
+      } catch {
+        st.textContent = "Demo sandbox is read-only — sign in to persist CRM requirements";
+      }
+      e.currentTarget.reset();
     });
 
     // Live Lead Submission -> flows directly into Broker Back-End OS Lead Inbox
@@ -1248,7 +1511,7 @@
 
     (async function checkSignedInForMockup() {
       try {
-        const raw = localStorage.getItem("factlot_auth_v1");
+        const raw = sessionStorage.getItem("factlot_auth_session_v1") || localStorage.getItem("factlot_auth_v1");
         const parsed = raw ? JSON.parse(raw) : null;
         if (!parsed?.idToken) return;
         const r = await fetch("/api/v1/auth/me", {
@@ -1410,6 +1673,13 @@
             address: l.address,
             assetClass: l.asset_class,
             listingType: l.listing_type,
+            pageMode: l.page_mode || (l.listing_type === "for_sale" ? "for_sale" : "for_lease"),
+            flyerEmailGated: Boolean(l.flyer_email_gated),
+            lotAcres: l.lot_acres || null,
+            buildingSfNum: l.building_sf_num || null,
+            availableSfNum: l.available_sf_num || null,
+            lat: l.lat || null,
+            lng: l.lng || null,
             badge: l.badge,
             priceMain: l.price_main,
             priceSub: l.price_sub,
@@ -1430,6 +1700,9 @@
           const allPill = document.getElementById("fpill-all");
           if (allPill) allPill.textContent = `All Offerings (${OFFERINGS.length})`;
           renderOfferings();
+          if (window.location.pathname === "/listings") {
+            setTimeout(() => document.getElementById("offerings")?.scrollIntoView({ behavior: "smooth" }), 120);
+          }
         }
         if (Array.isArray(j.agents) && j.agents.length && !inActiveMockup) {
           renderTeam(j.agents);

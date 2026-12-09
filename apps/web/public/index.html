@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=6" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
   <link rel="stylesheet" href="/vendor/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
   <script src="/vendor/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 </head>
@@ -417,6 +417,8 @@
 
             <div style="display:flex;gap:0.65rem;flex-wrap:wrap">
               <a class="btn btn-gold" id="btn-launch-broker-site" href="/broker-site.html" target="_blank">Launch Full Visitor Homepage &#8599;</a>
+              <a class="btn btn-emerald" href="/listings/town-country-retail-pavilion" target="_blank">Preview Flagship Property Page &#8599;</a>
+              <a class="btn btn-secondary" href="/flyer.html?slug=town-country-retail-pavilion" target="_blank">4-Page CRECO-Style Flyer &#8599;</a>
               <a class="btn btn-secondary" href="/api/v1/broker/public-site/iabs?slug=bayou-commercial" target="_blank">View Completed 2026 TREC IABS &#8599;</a>
             </div>
           </div>
@@ -2257,35 +2259,47 @@
   <div class="modal-backdrop" id="add-listing-modal">
     <div class="modal-box wide">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <h2 style="margin:0;font-family:var(--serif);font-size:1.65rem">Add Commercial Property Listing</h2>
+        <h2 id="listing-modal-title" style="margin:0;font-family:var(--serif);font-size:1.65rem">Property Page &amp; 4-Page Flyer CMS Builder</h2>
         <button class="btn btn-secondary btn-sm" id="btn-close-listing-modal">&times;</button>
       </div>
-      <p class="muted" style="margin:0.35rem 0 0">Publish a new property directly to your custom-domain visitor website with live FactLot HCAD provenance and compliance checks.</p>
+      <p class="muted" style="margin:0.35rem 0 0">Build or edit a For Lease, For Sale, or Flagship Showcase property page + 4-page printable flyer with 1-click HCAD &amp; Houston submarket auto-hydration.</p>
       <form class="form-stack" id="add-listing-form">
-        <div class="form-row-2">
+        <input type="hidden" name="edit_listing_id" id="listing-edit-id" value="" />
+        <div class="form-row-3">
           <div class="field">
-            <label>Property / Offering Headline</label>
-            <input name="name" placeholder="e.g., Katy Logistics Hub — Bldg C" required />
+            <label>Property / Offering Headline *</label>
+            <input name="name" id="lst-in-name" placeholder="e.g., Katy Logistics Hub — Bldg C" required />
           </div>
           <div class="field">
-            <label>Houston Submarket</label>
-            <input name="submarket" placeholder="e.g., Katy / West Houston" required />
+            <label>Houston Submarket *</label>
+            <input name="submarket" id="lst-in-submarket" placeholder="e.g., Memorial / West Belt" value="North Beltway 8 / Port Feeder" required />
+          </div>
+          <div class="field">
+            <label>Property Page Mode</label>
+            <select name="page_mode" id="lst-in-pagemode">
+              <option value="for_lease">For Lease Property Page</option>
+              <option value="for_sale">For Sale Investment Page</option>
+              <option value="flagship">Flagship Showcase Microsite (CRECO Model)</option>
+            </select>
           </div>
         </div>
-        <div class="form-row-2">
+        <div class="form-row-3">
           <div class="field">
-            <label>Street Address</label>
-            <input name="address" placeholder="e.g., 24500 Kingsland Blvd · Katy, TX 77494" required />
+            <label>Street Address *</label>
+            <input name="address" id="lst-in-address" placeholder="e.g., 500 N Sam Houston Pkwy W · Houston, TX 77067" required />
           </div>
           <div class="field">
             <label>Verified FactLot Parcel ID</label>
-            <input name="record_id" value="par_BDHND3J3CFSFE" />
+            <input name="record_id" id="lst-in-record" value="par_BDHND3J3CFSFE" />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end">
+            <button type="button" class="btn btn-emerald btn-sm" id="btn-hydrate-listing" style="width:100%">&#9889; 1-Click Auto-Hydrate HCAD + Submarket</button>
           </div>
         </div>
         <div class="form-row-3">
           <div class="field">
             <label>Asset Class</label>
-            <select name="asset_class">
+            <select name="asset_class" id="lst-in-class">
               <option value="industrial">Industrial &amp; Logistics</option>
               <option value="office">Office</option>
               <option value="retail">Retail &amp; Mixed-Use</option>
@@ -2293,38 +2307,61 @@
           </div>
           <div class="field">
             <label>Transaction Type</label>
-            <select name="listing_type">
+            <select name="listing_type" id="lst-in-type">
               <option value="for_lease">For Lease</option>
               <option value="for_sale">Investment Sale</option>
             </select>
           </div>
           <div class="field">
-            <label>Available Area</label>
-            <input name="sf" placeholder="e.g., 145,000 SF" value="145,000 SF" required />
+            <label>Available / Offering Area</label>
+            <input name="sf" id="lst-in-sf" placeholder="e.g., 93,888 Rentable SF" value="93,888 Rentable SF" required />
           </div>
         </div>
         <div class="form-row-2">
           <div class="field">
-            <label>Asking Rate / Sale Price</label>
-            <input name="price_main" placeholder="e.g., $11.25 / SF NNN or $24,500,000" value="$11.25 / SF NNN" required />
+            <label>Asking Rate / Sale Price (Reported)</label>
+            <input name="price_main" id="lst-in-price" placeholder="e.g., $11.25 / SF NNN or $24,500,000" value="$11.25 / SF NNN" required />
           </div>
           <div class="field">
             <label>Pricing Sub-Note</label>
-            <input name="price_sub" placeholder="e.g., Est. NNN $3.10/SF · Divisible to 35k SF" value="Est. NNN $3.10 / SF · Available Immediately" />
+            <input name="price_sub" id="lst-in-pricesub" placeholder="e.g., Est. NNN $3.10/SF · Divisible to 35k SF" value="Est. NNN $3.10 / SF · Available Immediately" />
           </div>
         </div>
         <div class="form-row-3">
           <div class="field">
             <label>Highlight Spec 2</label>
-            <input name="spec2_val" value="36' Clear" />
+            <input name="spec2_val" id="lst-in-spec2" value="32' Clear" />
           </div>
           <div class="field">
             <label>Highlight Spec 3</label>
-            <input name="spec3_val" value="28 Dock High" />
+            <input name="spec3_val" id="lst-in-spec3" value="28 Dock High" />
           </div>
           <div class="field">
-            <label>Assigned Listing Broker / Advisor</label>
+            <label>Primary Listing Broker / Advisor</label>
             <select name="agent_id" id="listing-agent-select"></select>
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="field">
+            <label>Gold Accent Banner Strip (Page &amp; Flyer)</label>
+            <input name="banner_strip" id="lst-in-banner" placeholder="NOW LEASING · Class-A Specs · Direct Freeway Access" />
+          </div>
+          <div class="field">
+            <label>Linked Sealed Packet Token (Optional)</label>
+            <input name="sealed_packet_token" id="lst-in-pkt" placeholder="e.g. demo_pitch_portway_v1" />
+          </div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:0.35rem">
+            <label class="check-row" style="margin:0"><input type="checkbox" name="flyer_email_gated" id="lst-in-gated" /><span>Email-Gate 4-Page Flyer (CRM Capture)</span></label>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Key Highlights (One Bullet Per Line — Page &amp; Flyer Page 1)</label>
+            <textarea name="highlights_text" id="lst-in-highlights" rows="2" placeholder="One highlight per line..."></textarea>
+          </div>
+          <div class="field">
+            <label>Suites / Space Schedule (Suite | SF | Rate | Use &amp; Availability)</label>
+            <textarea name="suites_text" id="lst-in-suites" rows="2" placeholder="Suite 200 | 45000 | $11.25/SF NNN | Immediate Move-In"></textarea>
           </div>
         </div>
         <div class="form-row-2">
@@ -2612,7 +2649,7 @@
   <div class="toast-banner" id="toast-banner"></div>
 
   <script src="/auth-client.js?v=5"></script>
-  <script src="/app.js?v=15"></script>
+  <script src="/app.js?v=17"></script>
   <script src="/broker-admin-pro.js?v=3"></script>
   <script src="/stakeholders-ui.js?v=6"></script>
   <script src="/owner-hub-flows.js?v=4"></script>
